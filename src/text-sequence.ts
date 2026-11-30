@@ -7,6 +7,7 @@ import { sequenceGroupCaption, sequenceGroupOpener } from './text-sequence-group
 import { selectsCreole } from './display-text.js';
 import { closesSequenceAnnotation, readSequenceAnnotationHeader } from './text-sequence-annotations.js';
 import { readSequenceAnchorLine } from './text-sequence-anchors.js';
+import { readSequenceBoxTitle, sequenceBoxClose } from './text-sequence-boxes.js';
 import { participantIdentifier, readSequenceParticipant, sequenceParticipantHeaderBracket } from './text-sequence-names.js';
 import { readSequenceNumbering } from './text-sequence-numbering.js';
 import { readActivationPaint, readSequenceBackground } from './text-sequence-paints.js';
@@ -20,7 +21,7 @@ import { isMainframeDirective, TextMainframe } from './text-mainframe.js';
 import { TextExportSizing } from './text-export-size.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
-import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type BackgroundPaint, type Hyperlink, type MessageEndpoint, type Participant, type SequenceArrow, type SequenceEventInput, type SequenceNote, type SequenceView } from './model.js';
+import { fragmentOperators, participantKinds, ParticipantSchema, SequenceSchema, type BackgroundPaint, type Hyperlink, type MessageEndpoint, type Participant, type SequenceArrow, type SequenceEventInput, type SequenceNote, type SequenceView, type Style } from './model.js';
 import { resolveSequenceLifetimes } from './sequence-lifetimes.js';
 import { defaultUmlVersion, getUmlBackend, isSupportedUmlVersion } from './uml.js';
 import { reorderIndexedLocations, sourceIdentity, sourceLocation, type SourceMap, type TextCompilation, type TextDiagramInput } from './text-source.js';
@@ -213,6 +214,13 @@ interface SourceGroupFrame {
 }
 type SourceFrame = SourceOperandFrame | SourceGroupFrame;
 
+interface SourceParticipantBox {
+  caption: InlineDisplay;
+  style?: Style;
+  location: SourceLocation;
+  members: Set<string>;
+}
+
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
 // Lower nested authored regions into the same ordered operands as canonical
 // CombinedFragment input (OMG UML 2.5.1 §§17.6.3 and 17.6.4).
@@ -283,6 +291,21 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
 function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'display'): TextCompilation {
   const nodes: Participant[] = [];
   const participantOrder = new Set<number>();
+  const boxes: SourceParticipantBox[] = [];
+  const openBoxes: SourceParticipantBox[] = [];
+  const membership = new Map<string, SourceParticipantBox[]>();
+
+  // PlantUML 1.2026.8 puts the first appearance into every open box.
+  // An explicit redeclaration moves that lifeline into the current
+  // scope. Messages using an existing ID retain its earlier membership.
+  // See “Participants encompass” and “Declaring participant”.
+  // https://plantuml.com/sequence-diagram
+  const assignBoxMembership = (id: string) => {
+    for (const box of membership.get(id) ?? []) box.members.delete(id);
+    for (const box of openBoxes) box.members.add(id);
+    if (openBoxes.length) membership.set(id, [...openBoxes]);
+    else membership.delete(id);
+  };
   const events: SequenceEventInput[] = [];
   const acrossNotes: SequenceNote[] = [];
   const frames: SourceFrame[] = [];
@@ -452,7 +475,10 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       // kind and source origin still belong to that identity.
       // https://plantuml.com/sequence-diagram
       if (!deferred) {
-        if (move) participantOrder.delete(index);
+        if (move) {
+          participantOrder.delete(index);
+          assignBoxMembership(id);
+        }
         participantOrder.add(index);
       }
       return;
@@ -460,6 +486,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     const created = nodes.length;
     sourceMap[`participants.${created}`] = location;
     ids.set(id, created);
+    assignBoxMembership(id);
     if (!deferred) participantOrder.add(created);
     nodes.push({ id, ...(label !== undefined && { label }), kind: kind ?? 'participant' });
     return created;
@@ -577,6 +604,29 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     if (uml) {
       if ('diagnostic' in uml) return { ok: false, diagnostics: [uml.diagnostic] };
       umlVersion = uml.edition;
+      continue;
+    }
+
+    if (!match && sequenceBoxClose.test(line)) {
+      if (!openBoxes.length) return fail('end box requires an open participant box.',
+        'Use end box for participant boxes and end for combined fragments.');
+      openBoxes.pop();
+      continue;
+    }
+    const boxTitle = !match ? readSequenceBoxTitle(line, location) : undefined;
+    if (boxTitle) {
+      if (openBoxes.length >= 20) return fail('Participant boxes may nest at most 20 levels.');
+      if ('code' in boxTitle) return fail(boxTitle.message, boxTitle.hint,
+        { code: boxTitle.code, location: at(boxTitle.column) });
+      const { literalCaption, ...presentation } = boxTitle;
+      if (literalCaption) sourceWarnings.push(withSourceContext({
+        severity: 'warning', code: 'sequence-box-caption-literal', path: '$', location: literalCaption,
+        message: 'This participant box retains the quotes in its caption.',
+        hint: 'Use a complete quoted caption followed by an optional #color.',
+      }, lines));
+      const box = { ...presentation, location, members: new Set<string>() };
+      boxes.push(box);
+      openBoxes.push(box);
       continue;
     }
 
@@ -1738,6 +1788,37 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   const order = [...participantOrder];
   reorderIndexedLocations(sourceMap, 'participants', order);
   const participants = order.map(index => nodes[index]!);
+  const firstBox = boxes[0];
+  if (firstBox && !participants.length) return failAt(firstBox.location,
+    'Participant boxes need a participant declaration or reference.',
+    'Declare a participant or add a message. Empty boxes are omitted when other participants exist.');
+  const boxIndices = new Map<SourceParticipantBox, number>();
+  const visibleBoxes = boxes.flatMap(box => {
+    const { caption, style, location, members } = box;
+    if (!members.size) {
+      diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'sequence-empty-box', path: '$', location,
+        message: 'This participant box has no members and is omitted.',
+        hint: 'Declare or first reference a participant inside the box.',
+      }, lines));
+      return [];
+    }
+    const index = boxIndices.size;
+    boxIndices.set(box, index);
+    const path = 'boxes.' + index;
+    sourceMap[path] = location;
+    if (caption.text) mapInlineDisplay(sourceMap, path + '.label', caption);
+    return [{ participants: [...members], ...(caption.text && { label: caption.text }), ...(style && { style }) }];
+  });
+  for (const box of openBoxes.reverse()) {
+    const index = boxIndices.get(box);
+    if (index === undefined) continue;
+    diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'sequence-implicit-box-end', path: 'boxes.' + index, location: box.location,
+      message: 'The participant box closes implicitly at the diagram end.',
+      hint: 'Add end box to make the membership boundary explicit.',
+    }, lines));
+  }
   const underline = pageStyles.participantUnderlineAt;
   if (underline) participants.forEach((participant, index) => {
     participant.headerUnderline = true;
@@ -1780,6 +1861,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   const input: Extract<TextDiagramInput, { type: 'sequence' }> = {
     version: 1, type: 'sequence', participants, events, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(view && { view }),
+    ...(visibleBoxes.length && { boxes: visibleBoxes }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(numbering !== undefined && { numbering }),
     ...(groupCreole && { textFormat: 'creole' }),

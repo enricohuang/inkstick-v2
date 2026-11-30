@@ -480,6 +480,9 @@ Sequence supports ordered operand frames and passive InteractionUse references.
 Use `mainframe` for the Interaction heading and `fragment` for an operator
 with one or more ordered operands and optional guards. Reference boxes span
 their selected lifelines.
+[Compact participant boxes](../examples/sequence-box-source.ink) gather
+existing participant IDs and preserve the declaration order of nested scopes.
+
 [Parcel handoff Sequence](../examples/sequence-operands.json)
 [Canonical Sequence reference links](../examples/linked-sequence-references.json)
 cover the measured frame and preserve independent inline links and page selection.

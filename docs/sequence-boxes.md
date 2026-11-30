@@ -48,3 +48,18 @@ node examples/sequence-box-builder.mjs --model > pickup.json
 ```
 
 [Runnable Sequence box builder](../examples/sequence-box-builder.mjs)
+
+## Declare scopes in compact source
+
+Use `box` and `end box` to group the participants introduced inside a
+scope. Add a caption in quotes and an optional `#color` after `box`.
+A first reference inside a nested scope joins every open box.
+Redeclaring an existing participant moves it to the current scope
+while preserving its original ID, caption, and kind. A later message
+using the same participant keeps its existing scope.
+
+```sh
+npm run examples -- sequence-box-source
+```
+
+[Pickup service and controlled compartment](../examples/sequence-box-source.ink) · [PlantUML Sequence, Participants encompass](https://plantuml.com/sequence-diagram)

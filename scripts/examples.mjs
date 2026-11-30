@@ -10,6 +10,7 @@ import {
 const exampleEntries = [
   ['activity', 'activity.json'],
   ['sequence-participant-boxes', 'sequence-participant-boxes.json'],
+  ['sequence-box-source', 'sequence-box-source.ink'],
   ['source-legacy-workflow', 'source-legacy-workflow.ink'],
   ['source-legacy-endpoint-names', 'source-legacy-endpoint-names.ink'],
   ['source-legacy-synchronization', 'source-legacy-synchronization.ink'],
