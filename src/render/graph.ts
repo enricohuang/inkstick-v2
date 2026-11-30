@@ -305,17 +305,19 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
   const captionOptions = { wrapWidth: stateRegions ? 200 : 220, padding: diagram.swimlanes ? 8 : 12,
     omitEmptyRows: stateRegions || Boolean(diagram.swimlanes) };
   const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
+  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz';
+  const layoutUnits = useGraphviz ? layoutMeasuredGraphviz : (input: ElkNode) => new Elk().layout(input);
   if (stateRegions) {
-    return placeStateRegions(diagram, measurements, direction, captions, input => new Elk().layout(input));
+    return placeStateRegions(diagram, measurements, direction, captions, layoutUnits);
   }
   if (diagram.swimlanes) {
-    // Uniform boxes reveal ELK's ranks without size-based offsets. The lane
+    // Uniform boxes reveal the provider's ranks without size-based offsets. The lane
     // pass applies the actual measured widths and heights to those ranks.
     const lanes = new Set(diagram.swimlanes);
     const columns = direction === 'down' || direction === 'up';
     const cells = diagram.nodes.filter(node => !lanes.has(node.id));
     const rankIds = new Map(cells.map((node, index) => [node.id, 'cell-' + index]));
-    const ranked = await new Elk().layout({
+    const ranked = await layoutUnits({
       id: 'ranks',
       children: cells.map(node => ({ id: rankIds.get(node.id)!, width: 1, height: 1 })),
       edges: diagram.edges.filter(edge => edge.from !== edge.to).map((edge, index) => ({
@@ -421,7 +423,6 @@ async function placeGraphGeometry(projection: GraphView, text: TextMetrics): Pro
       : [{ id: `edge-${index}`, sources, targets, labels }];
   });
   const elk = new Elk();
-  const useGraphviz = diagram.layoutOptions?.engine === 'graphviz';
   const graphviz = hierarchy || graphNodes.some(node => node.ports?.length) ? layoutGraphvizScopes : layoutMeasuredGraphviz;
   const result = await layoutOvalScopes(root, ovalScopes, useGraphviz ? graphviz : node => elk.layout(node));
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();

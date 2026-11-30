@@ -80,3 +80,15 @@ node examples/graphviz-warehouse-ports.mjs > warehouse-ports.svg
 ```
 
 [Runnable connector with measured ports](../examples/graphviz-warehouse-ports.mjs)
+
+Ordered State regions and workflow lanes retain their authored boundary
+order. Graphviz places units within each State region and establishes
+ranks for workflow cells. The shared render pass draws the separators,
+attaches the transition ends, and routes flows across the lanes.
+
+```sh
+node examples/graphviz-behavioral-sheets.mjs state > regions.svg
+node examples/graphviz-behavioral-sheets.mjs activity excalidraw > lanes.svg
+```
+
+[Runnable behavioral sheets](../examples/graphviz-behavioral-sheets.mjs)
