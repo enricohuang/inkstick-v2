@@ -59,6 +59,7 @@ const exampleEntries = [
   ['source-workflow-list-actions', 'source-workflow-list-actions.ink'],
   ['workflow-conditional-chain', 'workflow-conditional-chain.json'],
   ['workflow-condition-view', 'workflow-condition-view.json'],
+  ['workflow-condition-typography', 'workflow-condition-typography.json'],
   ['workflow-merge-line', 'workflow-merge-line.json'],
   ['source-workflow-condition-views', 'source-workflow-condition-views.ink'],
   ['workflow-vertical-conditional-arms', 'workflow-vertical-conditional-arms.json'],

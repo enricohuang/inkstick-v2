@@ -27,6 +27,22 @@ Run `npm run examples -- workflow-merge-line` for a three-way reception
 with a separately measured caption.
 [Merge line example](../examples/workflow-merge-line.json) · [PlantUML Activity condition end style](https://plantuml.com/activity-diagram-beta#27fee13230d4c6de)
 
+## Predicate and merge typography
+
+Use a `node-header` style rule for Decision and Merge captions. Set
+`headerTextStyle` on a node to override individual caption properties.
+The resolved face and size determine the in-shape caption clearance
+or the reserved space beside a diamond or merge line. ControlFlow
+guards keep their own edge-caption style.
+
+```sh
+npm run examples -- workflow-condition-typography
+```
+
+[Styled inspection and convergence](../examples/workflow-condition-typography.json)
+· [PlantUML Activity condition style](https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02)
+· [OMG UML 2.5.1 §15.3.4.3](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 ## Compact source settings
 
 In an Activity or Flowchart, set `skinparam conditionStyle diamond`

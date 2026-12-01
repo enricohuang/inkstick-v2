@@ -1,0 +1,28 @@
+{
+  "type": "activity",
+  "title": "Inspection flow captions",
+  "seed": 41,
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "review", "kind": "decision", "label": "Inspect delivery seal?", "style": { "conditionStyle": "inside" } },
+    { "id": "open", "kind": "action", "label": "Open loading door" },
+    { "id": "hold", "kind": "action", "label": "Hold for review" },
+    { "id": "archive", "kind": "merge", "label": "Send to archive queue", "style": { "mergeStyle": "hline" },
+      "headerTextStyle": { "size": 21, "color": "#5d1239" } },
+    { "id": "end", "kind": "final" }
+  ],
+  "edges": [
+    { "from": "start", "to": "review", "kind": "control-flow" },
+    { "from": "review", "to": "open", "kind": "control-flow", "guard": "verified" },
+    { "from": "review", "to": "hold", "kind": "control-flow", "guard": "review" },
+    { "from": "open", "to": "archive", "kind": "control-flow" },
+    { "from": "hold", "to": "archive", "kind": "control-flow" },
+    { "from": "archive", "to": "end", "kind": "control-flow" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "node-header", "kind": "decision" },
+      "style": { "text": { "font": "mono", "size": 26, "color": "#274867" } } },
+    { "selector": { "target": "node-header", "kind": "merge" },
+      "style": { "text": { "font": "mono", "size": 19, "color": "#274867" } } }
+  ]
+}

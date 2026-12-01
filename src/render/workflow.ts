@@ -4,7 +4,7 @@ import { compactSymbolShadow } from './compact-shadow.js';
 import type { DiagramNode, Direction, FrameStyle, GraphDiagram, Style } from '../model.js';
 import { resolveStyle } from '../styles.js';
 import { withTextAppearance } from '../text-appearance.js';
-import { measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
+import { drawStyledCaption, measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawSmallStateSymbol, fitSmallStateSymbol, isStateHistory, measureHistoryMark, smallStateSymbols, stateConnectionPoint } from './state-pseudostates.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
@@ -122,9 +122,10 @@ export function measureWorkflow(
     return { node, header, width, height, headerHeight: height, compartments: [] };
   }
   if (externalConditionCaption(node)) return { node, header, width: 46, height: 46, headerHeight: 46, compartments: [] };
-  const lines = header.map(row => row.text);
-  const labelWidth = Math.max(...lines.map(line => text.measure(line, inside(node) ? 15 : undefined)), 0);
-  const labelHeight = lines.length * LINE_HEIGHT;
+  const condition = node.kind === 'decision' || node.kind === 'merge';
+  const defaultSize = inside(node) ? 15 : undefined;
+  const labelWidth = Math.max(0, ...header.map(row => (condition ? row.width : undefined) ?? text.measure(row.text, defaultSize)));
+  const labelHeight = condition ? captionRowsHeight(header) : header.length * LINE_HEIGHT;
   let width = Math.max(144, labelWidth + 40);
   let height = labelHeight + 24;
   if (inside(node)) {
@@ -210,8 +211,14 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
     else canvas.outline(corners(node), id, false, node.node.style);
     if (externalConditionCaption(node.node)) return;
     const captionHeight = kind === 'document' ? height - documentWaveBand : height;
-    const top = shape === 'time-event' ? y + 5 : y + (captionHeight - captionRowsHeight(node.header)) / 2;
-    node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
+    let top = shape === 'time-event' ? y + 5 : y + (captionHeight - captionRowsHeight(node.header)) / 2;
+    const measuredCondition = kind === 'decision' || kind === 'merge';
+    for (const row of node.header) {
+      if (measuredCondition && row.appearance)
+        drawStyledCaption(canvas, row, x + 18, x + width - 18, top, 'center', node.node.style?.background);
+      else canvas.text(row.text, x + width / 2, top, inside(node.node) ? 15 : undefined);
+      top += measuredCondition ? row.height ?? LINE_HEIGHT : LINE_HEIGHT;
+    }
   }, node.node.link, node);
 }
 

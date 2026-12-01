@@ -390,9 +390,22 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
     const arrangedLane = diagram.swimlanes?.includes(node.id);
     const containerShape = arrangedLane ? undefined : localContainerShape(node);
-    const styles = (classifier || useCase || scope || node.kind === 'state' || isDescriptionNode(node) || containerShape) && !text.terminal
+    const condition = (node.kind === 'decision' || node.kind === 'merge') &&
+      (diagram.type === 'activity' || diagram.type === 'flowchart' || diagram.type === 'interaction-overview');
+    const styles = (classifier || useCase || scope || node.kind === 'state' || isDescriptionNode(node) || containerShape || condition) && !text.terminal
       ? classifierTextStyles(node, node.kind === 'swimlane' && !arrangedLane ? partitionRules : diagramRules, scope) : undefined;
     const nameText = styles?.['node-header'];
+    if (condition && nameText) {
+      // UML 2.5.1 §15.3.4.3 separates the Decision or Merge from
+      // its incident ControlFlows. PlantUML Activity “Condition Style”
+      // can place the caption outside the shape. Carry the same resolved
+      // appearance into that external footprint and the in-shape rows.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      // https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02
+      node = { ...node, headerTextStyle: nameText };
+    }
+    const captionStyle = nameText && condition && node.style?.conditionStyle === 'inside' && node.style.mergeStyle === undefined
+      ? { size: 15, ...nameText } : nameText;
     const stereotypeText = styles?.['node-stereotype'];
     // Angle display keeps the authored rows and spacing. Other captions
     // use the measured stereotype rows required by Profile views.
@@ -410,7 +423,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
         : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading));
     const header: PlacedNode['header'] = [
       ...stereotypeRows,
-      ...(nameText ? measureStyledCaption(caption, captionLimit, text, nameText, nameStyle) : classifier || useCase
+      ...(captionStyle ? measureStyledCaption(caption, captionLimit, text, captionStyle, nameStyle) : classifier || useCase
         ? measureCaptionRows(caption, captionLimit, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
     ];
