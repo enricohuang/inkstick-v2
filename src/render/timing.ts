@@ -567,6 +567,18 @@ export function paintTiming(
         paintTimingCaption(canvas, label.rows, label.x + label.width / 2, label.y, Math.max(0, label.width - 12));
       });
     }
+    const grid = { color: guideInk, width: 0.6, roughness: 0, ...diagram.timeGridStyle };
+    const gridTop = layout.tracks[0]!.top - 8;
+    // UML 2.5.1 §17.11 uses a single linear time axis for all lifelines.
+    // Reuse each measured tick's x across every track. Paint the guides
+    // after the highlight underlay and before any states and contacts.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    for (const [index, tick] of layout.ticks.entries()) {
+      canvas.group(`data-timing-grid="${tick.at}"`, () => {
+        if (grid.width !== 0)
+          canvas.line([{ x: tick.x, y: gridTop }, { x: tick.x, y: plotBottom }], `timing:grid:${index}`, true, grid);
+      });
+    }
     for (const [trackIndex, track] of layout.tracks.entries()) {
       const key = `timing:${track.id}`;
       const model = diagram.tracks[trackIndex]!;

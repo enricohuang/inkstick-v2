@@ -1,0 +1,15 @@
+{
+  "type": "timing",
+  "title": "Dock event recorder",
+  "duration": 20,
+  "unit": "s",
+  "timeAxis": "manual",
+  "timeTicks": [{ "at": 6, "label": "Gate closes" }, { "at": 15, "label": "Receipt filed" }],
+  "timeGridStyle": { "color": "teal", "width": 3, "dash": [4, 8], "roughness": 0 },
+  "timeAxisStyle": { "color": "navy", "width": 4, "roughness": 0 },
+  "tracks": [
+    { "id": "Gate", "label": "Dock gate", "states": ["Open", "Closed"], "initial": "Open", "changes": [{ "at": 6, "state": "Closed" }] },
+    { "id": "Recorder", "label": "Event recorder", "mode": "concise", "states": ["Waiting", "Filed"], "initial": "Waiting", "changes": [{ "at": 15, "state": "Filed" }] }
+  ],
+  "highlights": [{ "from": 5, "to": 7, "label": "Close the gate" }]
+}

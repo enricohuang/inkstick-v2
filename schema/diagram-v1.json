@@ -3512,6 +3512,10 @@
             "additionalProperties": false
           }
         },
+        "timeGridStyle": {
+          "description": "Plot guide strokes. The ruler and its captions have their own style.",
+          "$ref": "#/$defs/StrokeStyle"
+        },
         "timeFormat": {
           "$ref": "#/$defs/TimingTimeFormat"
         },

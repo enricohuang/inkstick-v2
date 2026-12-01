@@ -1179,6 +1179,7 @@ export const TimingSchema = z.strictObject({
   timeAxis: z.enum(['visible', 'hidden', 'manual']).optional(),
   timeAxisStyle: StyleSchema.optional(),
   timeTicks: z.array(TimingTickSchema).optional(),
+  timeGridStyle: StrokeStyleSchema.optional().describe('Plot guide strokes. The ruler and its captions have their own style.'),
   timeFormat: TimingTimeFormatSchema.optional(),
   scale: z.strictObject({ units: z.number().positive(), pixels: z.number().positive().max(2000) }).optional(),
   compact: z.boolean().optional(),

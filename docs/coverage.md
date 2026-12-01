@@ -644,6 +644,8 @@ and ribbon faces, with an override on an individual sample.
 with shared typography and per-sample ribbon captions.
 [Timing ruler styles](timing-ruler.md) control tick captions and the
 horizontal ruler while preserving authored times.
+[Timing plot guides](timing-plot-guides.md) style the vertical time
+guides independently of the ruler and track geometry.
 [Canonical Timing note styles](timing-note-styles.md) apply scoped text
 and folded callout paint while retaining the authored attachment.
 [Timing message paint and links](timing-message-style.md) apply shared
