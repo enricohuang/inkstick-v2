@@ -41,6 +41,9 @@ Use lifecycle, frame, note and page controls in an interaction.
 Use branches, typed actions, and swimlanes in the
 [Activity and Flowchart walkthrough](workflow-source-controls.md).
 
+Use explicit families and stable operands to
+[resolve compact source ambiguity](compact-reader-selection.md).
+
 The reader follows documented PlantUML syntax and uses original test
 examples. Diagram semantics and rendering are implemented by Inkstick.
 Recognized unsupported syntax is reported with its source location.

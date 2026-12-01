@@ -428,3 +428,28 @@ test('workflow discovery covers branch, action, note and scope views in the SDK 
   assert.ok(lanes.nodes.some(node => node.kind === 'swimlane' && node.parent));
   assert.equal(width.layoutOptions.swimlaneWidth, 'same');
 });
+
+test('compact reader discovery describes eligible statement, operand and legacy workflow forms', async () => {
+  const top = ['statementReaders', 'declarationOperands'];
+  const graphTopics = { keywordCase: 'structuralKeywordCase', sourceViews: 'sourceViews', colonStatements: 'colonStatements' };
+  const topics = [...top, ...Object.values(graphTopics), 'activityArrowReaders', 'readerFallback', 'legacyActivity', 'legacyActivityNames',
+    'containerFactories', 'structuralIdentities', 'inferredNames', 'directionReaders', 'unheadedRelationships', 'compactDotRelationships'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+    for (const [field, topic] of Object.entries(graphTopics)) assert.deepEqual(structuredContent.graph[field], textCapabilities[topic]);
+  }
+  const legacy = await readExample('source-legacy-workflow');
+  const aliases = await readExample('source-legacy-endpoint-names');
+  const dots = await readExample('source-compact-dotted-relationships');
+  const hyphens = await readExample('source-leading-dash-names');
+  const views = await readExample('graph-element-source');
+  assert.equal(legacy.type, 'activity');
+  assert.ok(legacy.edges.every(edge => edge.kind === 'control-flow'));
+  assert.ok(aliases.nodes.some(node => node.qualifiedName?.join('/') === 'records.archive'));
+  assert.deepEqual(dots.edges.map(edge => edge.kind), ['association', 'association']);
+  assert.ok(hyphens.nodes.some(node => node.qualifiedName?.join('/') === '-Intake/Dock'));
+  assert.equal(views.viewRules.length, 2);
+});
