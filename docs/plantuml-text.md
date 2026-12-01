@@ -38,6 +38,9 @@ typed elements. [Description diagrams in compact source](description-source.md)
 Use lifecycle, frame, note and page controls in an interaction.
 [Author Sequence views](sequence-source-views.md)
 
+Use branches, typed actions, and swimlanes in the
+[Activity and Flowchart walkthrough](workflow-source-controls.md).
+
 The reader follows documented PlantUML syntax and uses original test
 examples. Diagram semantics and rendering are implemented by Inkstick.
 Recognized unsupported syntax is reported with its source location.

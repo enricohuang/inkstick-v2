@@ -344,6 +344,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       implicitEndpoints: textCapabilities.implicitEndpoints,
       messageLabelSpan: textCapabilities.messageLabelSpan,
       sequenceCommandCase: textCapabilities.sequenceCommandCase,
+      activityContainers: textCapabilities.activityContainers,
+      activityCommandCase: textCapabilities.activityCommandCase,
       sequence: {
         paints: textCapabilities.sequenceLifelinePaints,
         framePlacement: textCapabilities.sequenceFramePlacement,
@@ -365,6 +367,9 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         }),
       },
       graph: {
+        conditionalChains: textCapabilities.activityConditionals,
+        flowAnchors: textCapabilities.activityAnchors,
+        conditionViews: textCapabilities.conditionViews,
         notationStyles: textCapabilities.notationStyles,
         layoutGroups: textCapabilities.layoutGroups,
         layoutOptions: {
@@ -375,6 +380,9 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
           engines: textCapabilities.layoutEngines,
           aspectRatio: textCapabilities.graphAspectRatio,
           routing: textCapabilities.graphRouting,
+          conditionalLayout: textCapabilities.activityConditionals,
+          swimlaneFrames: textCapabilities.swimlaneFrames,
+          swimlaneSizing: textCapabilities.swimlaneSizing,
           inheritanceGrouping: textCapabilities.inheritanceGrouping,
           interfaceLabelSpace: textCapabilities.interfaceLabelSpace,
         },

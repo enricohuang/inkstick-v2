@@ -400,3 +400,31 @@ test('Sequence message discovery matches compact examples and live MCP numbering
     assert.deepEqual(diagram.events[0].styleClasses, ['priority']);
   }
 });
+
+test('workflow discovery covers branch, action, note and scope views in the SDK and live MCP', async () => {
+  const top = ['activityContainers', 'activityCommandCase'];
+  const graphTopics = { conditionalChains: 'activityConditionals', flowAnchors: 'activityAnchors', conditionViews: 'conditionViews' };
+  const topics = [...top, ...Object.values(graphTopics), 'activityNoteHeads', 'activityControlBodies', 'activityInlineCaptions',
+    'activityLists', 'activityBranchLabels', 'activitySymbols', 'activityRepeatCaptions', 'activityAnnotations', 'swimlaneFrames', 'swimlaneSizing'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+    for (const [field, topic] of Object.entries(graphTopics)) assert.deepEqual(structuredContent.graph[field], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.graph.layoutOptions.swimlaneFrames, textCapabilities.swimlaneFrames);
+    assert.deepEqual(structuredContent.graph.layoutOptions.swimlaneSizing, textCapabilities.swimlaneSizing);
+  }
+  const chains = await readExample('source-workflow-conditional-chains');
+  const shapes = await readExample('source-workflow-action-shapes');
+  const notes = await readExample('source-colored-workflow-notes');
+  const lanes = await readExample('source-arranged-workflow-lanes');
+  const width = await readExample('source-swimlane-width');
+  assert.equal(chains.nodes.filter(node => node.kind === 'decision').length, 2);
+  assert.ok(chains.edges.some(edge => edge.guard === 'manual review'));
+  assert.ok(shapes.nodes.some(node => node.activityShape === 'procedure'));
+  assert.ok(shapes.nodes.some(node => node.actionType === 'send-signal'));
+  assert.equal(notes.nodes.filter(node => node.kind === 'note').length, 2);
+  assert.ok(lanes.nodes.some(node => node.kind === 'swimlane' && node.parent));
+  assert.equal(width.layoutOptions.swimlaneWidth, 'same');
+});
