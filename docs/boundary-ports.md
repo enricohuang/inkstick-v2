@@ -45,6 +45,17 @@ the selected family's canonical model rules.
 npm run examples -- compact-boundary-anchors
 ```
 
+The [shift handoff](../examples/qualified-boundary-anchors.ink)
+uses the owner path to address the same anchor in an arrow and a note.
+With `set namespaceSeparator .`, a nested station's path is
+`Hub.Station.drop`. With `set namespaceSeparator ::`, quote the
+whole operand as `"Hub::Station::drop"`. The JSON endpoint uses the
+selected owner's canonical ID and the port ID, such as `Station.drop`.
+
+```sh
+npm run examples -- qualified-boundary-anchors
+```
+
 A builder supplies the same fields as JSON. The anchor works in both
 UML 1.x and UML 2.x views that support visual connections.
 

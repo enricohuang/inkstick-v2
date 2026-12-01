@@ -1204,6 +1204,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const findRelativePath = (parts: readonly string[], context: string | undefined) =>
     (context === undefined ? undefined : findScopedPath(parts, context)) ?? findScopedPath(parts, undefined);
+  /** PlantUML Class “Namespaces” and Deployment “Port [port, portIn,
+   * portOut]”. Resolve the complete owner path first. The same port
+   * alias binds only when its registered owner matches that path.
+   * https://plantuml.com/class-diagram
+   * https://plantuml.com/deployment-diagram#76402ab93d6541bf */
+  const qualifiedBoundaryAlias = (name: string): string | undefined => {
+    if (!namespaceSeparatorAt || !namespaceSeparator) return;
+    const absolute = name.startsWith(namespaceSeparator);
+    const written = absolute ? name.slice(namespaceSeparator.length) : name;
+    const parts = written.split(namespaceSeparator);
+    const leaf = parts.pop()!;
+    if (!parts.length) return;
+    const owner = findRelativePath(parts, absolute ? undefined : currentOwner());
+    const alias = portNames.has(leaf) ? leaf : sourceNames.get(leaf);
+    const declaration = alias === undefined ? undefined : portNames.get(alias);
+    if (declaration && declaration.owner.id === owner && declaration.owner.ports[declaration.index]?.notation === 'boundary') return alias;
+  };
   const retainScopedName = (index: number, authoredName: string, origin: SourceLocation): void => {
     const node = nodes[index]!;
     node.qualifiedName = [...(node.qualifiedName?.slice(0, -1) ?? []), authoredName];
@@ -1254,6 +1271,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
   };
   const scopedReferenceId = (name: string, written: string, origin: SourceLocation): string | undefined => {
+    // Two colons also occur in a relationship caption. A quoted
+    // operand makes that identity explicit to the Description reader.
+    const boundary = namespaceSeparator !== '::' || written.startsWith('"') ? qualifiedBoundaryAlias(name) : undefined;
+    if (boundary !== undefined) return boundary;
     const context = currentOwner();
     const syntax = configuredNamespace?.syntax ?? defaultNamespace;
     // A quoted dash-named operand may carry an exact qualified spelling.
@@ -1472,7 +1493,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if ('position' in graphNote && !onLink) {
         const written = target?.value;
         if (written) {
-          const port = portNames.get(written) ?? portNames.get(sourceNames.get(written) ?? '');
+          const port = portNames.get(written) ?? portNames.get(sourceNames.get(written) ?? '') ??
+            portNames.get(qualifiedBoundaryAlias(written) ?? '');
           const exact = namespaceSeparator !== false ? findRelativePath(written.split(namespaceSeparator), currentOwner()) : undefined;
           const candidate = scopedStateEndpoint(written) ?? exact ?? localReference(currentOwner(), written);
           endpoint = port ? port.owner.id + '.' + port.owner.ports[port.index]!.id : ids.has(candidate) ? candidate : undefined;

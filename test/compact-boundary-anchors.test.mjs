@@ -87,3 +87,18 @@ test('the specimen intake source renders its outer and inner connections locally
     assert.match(svg, /Record the specimen ID/);
   }
 });
+
+test('qualified boundary operands resolve through their full scope in arrows and notes', async () => {
+  const input = await readFile(new URL('../examples/qualified-boundary-anchors.ink', import.meta.url), 'utf8');
+  for (const source of [input, input.replace('namespaceSeparator ::', 'namespaceSeparator .').replaceAll('"Hub::Station::drop"', 'Hub.Station.drop')]) {
+    const parsed = compileText(source);
+    assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
+    assert.equal(validateModel(parsed.input).ok, true);
+    assert.deepEqual(parsed.input.nodes.filter(node => node.kind !== 'note').map(node => node.id), ['Cart', 'Hub', 'Station']);
+    assert.equal(parsed.input.edges[0].to, 'Station.drop');
+    assert.equal(parsed.input.nodes.find(node => node.kind === 'note').attachment.of, 'Station.drop');
+  }
+  const wrongOwner = compileText(input.replace('note right of "Hub::Station::drop"', 'note right of "Station::drop"'));
+  assert.equal(wrongOwner.ok, false);
+  assert.match(wrongOwner.diagnostics[0].message, /Unknown note target/);
+});
