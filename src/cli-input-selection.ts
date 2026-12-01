@@ -17,10 +17,11 @@ const selectionError = (message: string, hint: string) =>
  * the three path tokens. A recursive directory token also admits an
  * empty directory prefix. Keep every other path character literal.
  * https://plantuml.com/command-line */
-function pathMatcher(pattern: string): (path: string) => boolean {
-  const lexemes = portable(pattern).match(/\*{2,}\/?|[?*]|[^?*]+/gu) ?? [];
+function pathMatcher(pattern: string, questionWildcard = true): (path: string) => boolean {
+  const tokens = questionWildcard ? /\*{2,}\/?|[?*]|[^?*]+/gu : /\*{2,}\/?|\*|[^*]+/gu;
+  const lexemes = portable(pattern).match(tokens) ?? [];
   const regex = lexemes.map(token => {
-    if (token === '?') return '[^/]';
+    if (token === '?' && questionWildcard) return '[^/]';
     if (token === '*') return '[^/]*';
     if (token.startsWith('**')) return token.endsWith('/') ? '(?:.*/)?' : '.*';
     return token.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&');
@@ -54,20 +55,45 @@ async function* walk(
   }
 }
 
-async function expandPattern(absolute: string): Promise<string[]> {
+async function expandPattern(absolute: string, preinclude?: string): Promise<string[]> {
   const pattern = portable(absolute);
-  const lastPlainSlash = pattern.lastIndexOf('/', pattern.search(wildcard));
+  const lastPlainSlash = pattern.lastIndexOf('/', pattern.search(preinclude === undefined ? wildcard : /\*/));
   const root = pattern.slice(0, Math.max(portable(parse(absolute).root).length, lastPlainSlash));
   const tail = pattern.slice(lastPlainSlash + 1);
   const depth = tail.includes('**') ? Infinity : tail.split('/').length - 1;
   const matches: string[] = [];
-  const selected = pathMatcher(pattern);
+  const selected = pathMatcher(pattern, preinclude === undefined);
+  if (preinclude !== undefined && !(await stat(root)).isDirectory())
+    throw new Error(`--include pattern needs a directory: ${preinclude}`);
   try {
-    for await (const path of walk(root, depth)) if (selected(path)) matches.push(path);
+    for await (const path of walk(root, depth)) {
+      if (!selected(path)) continue;
+      if (preinclude !== undefined && matches.length >= 1000)
+        throw new Error('--include selects more than 1000 files. Split the source-default set.');
+      matches.push(path);
+    }
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if (preinclude !== undefined || (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   return matches;
+}
+
+/** PlantUML Command line, “Input & preprocessing”. Preincludes in
+ * 1.2026.8 recognize star patterns and treat a question mark literally.
+ * Repeat spellings are coalesced. Different operands preserve overlapping
+ * matches, which may intentionally replay the same configuration rows.
+ * https://plantuml.com/command-line */
+export async function selectCliIncludes(operands: readonly string[]): Promise<string[]> {
+  const files: string[] = [];
+  for (const operand of new Set(operands)) {
+    const absolute = resolve(portable(operand));
+    if (operand.includes('*')) files.push(...(await expandPattern(absolute, operand)).sort());
+    else {
+      if (!(await stat(absolute)).isFile()) throw new Error(`--include needs a source file or * pattern: ${operand}`);
+      files.push(absolute);
+    }
+  }
+  return files;
 }
 
 export interface CliInputSelection {
@@ -83,7 +109,7 @@ export async function selectCliInputs(
   options: { cwd?: string; exclude?: readonly string[]; recursive?: boolean; module?: boolean } = {},
 ): Promise<CliInputSelection> {
   const cwd = resolve(options.cwd ?? process.cwd());
-  const excluded = (options.exclude ?? []).map(pathMatcher);
+  const excluded = (options.exclude ?? []).map(pattern => pathMatcher(pattern));
   const files = new Map<string, string>();
   let batch = inputs.length > 1 || excluded.length > 0 || Boolean(options.recursive);
   if (inputs.includes('-')) {

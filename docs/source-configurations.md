@@ -69,6 +69,23 @@ to replay files in order. `-config PATH` also works. File paths resolve
 from the current working directory. Relative imports in the loaded files
 resolve from the diagram's directory.
 
+Use `-I PATH`, `-IPATH` or `--include PATH` to prepend local source
+fragments before `--config` files. Quote star patterns to keep shell
+expansion out of the selection. A single `*` stays within a path segment,
+`**` can span directories, and `?` is literal in preinclude operands.
+Matches sort within each operand. Different operands can replay an
+overlapping file. A pattern can match zero files in an existing directory.
+
+```sh
+node dist/cli.js compile examples/configured-source/dispatch.ink \
+  --include 'examples/configured-source/preinclude/*.cfg' \
+  --config examples/configured-source/defaults.cfg
+```
+
+The example's preinclude fragments set the message to “Scanned at the
+loading desk” before the configuration adds the page background.
+[PlantUML Command line, Input & preprocessing](https://plantuml.com/command-line)
+
 `preprocess --json` shows emitted rows and source logs. `validate --json`
 reports the physical configuration file and line for errors. Use
 `--skip-fresh` to reuse an image when its effective configured model and

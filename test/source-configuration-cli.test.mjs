@@ -187,3 +187,63 @@ test('writes both configured output names once per requested document', async t 
   success(result);
   assert.deepEqual((await readdir(join(root, 'exports'))).sort(), ['first-deck.svg', 'second-deck.svg']);
 });
+
+test('prepends sorted preincludes before configs while replaying overlapping spellings', async t => {
+  const root = await workspace(t);
+  await mkdir(join(root, 'settings'));
+  await mkdir(join(root, 'settings/deep'));
+  await record(root, 'settings/10.cfg', '!$stage ?= ""\n!$stage = $stage + "A"');
+  await record(root, 'settings/20.cfg', '!$stage = $stage + "B"');
+  await record(root, 'settings/deep/30.cfg', '!$stage = $stage + "C"');
+  await record(root, 'final.cfg', '!$stage = $stage + "D"');
+  const result = await run(root, ['compile', '-', '--config', 'final.cfg',
+    '-Isettings/*.cfg', '--include', 'settings/*.cfg', '-I', 'settings/10.cfg',
+    '--include=settings/deep/**/*.cfg'], view('A -> B : $stage'));
+  success(result);
+  assert.equal(JSON.parse(result.stdout).events[0].label, 'ABACD');
+});
+
+test('keeps question marks literal in include operands and permits an empty star selection', async t => {
+  if (process.platform === 'win32') return t.skip('Question marks are reserved in Windows filenames.');
+  const root = await workspace(t);
+  await record(root, 'section?.cfg', '!$stage = "loading"');
+  await record(root, 'sectionX.cfg', '!$stage = "unexpected"');
+  const result = await run(root, ['compile', '-', '-I', 'section?.cfg', '--include', 'absent-*.cfg'], 'A -> B : $stage');
+  success(result);
+  assert.equal(JSON.parse(result.stdout).events[0].label, 'loading');
+});
+
+test('preincluded fragments retain their physical file origins and resolve imports from the diagram', async t => {
+  const root = await workspace(t);
+  await mkdir(join(root, 'settings'));
+  await mkdir(join(root, 'views'));
+  await record(root, 'settings/setup.cfg', '!include parts.ink\n!log Parts loaded');
+  await record(root, 'views/layout.ink', 'class Layout');
+  await record(root, 'views/parts.ink', 'class Correct');
+  await record(root, 'settings/parts.ink', 'class Incorrect');
+  const result = await run(root, ['preprocess', 'views/layout.ink', '-I', 'settings/setup.cfg', '--json']);
+  success(result);
+  const receipt = JSON.parse(result.stdout);
+  assert.match(receipt.source, /class Correct[\s\S]*class Layout/);
+  assert.doesNotMatch(receipt.source, /Incorrect/);
+  assert.deepEqual(receipt.logs.map(log => [log.text, log.location.file, log.location.line]),
+    [['Parts loaded', join(root, 'settings', 'setup.cfg'), 2]]);
+});
+
+test('reports invalid preinclude filenames and rejects the flag for canonical input before lookup', async t => {
+  const root = await workspace(t);
+  await record(root, 'canonical.json', JSON.stringify({ type: 'class', nodes: [{ id: 'Layout', kind: 'class' }] }));
+  await mkdir(join(root, 'settings'));
+  const unavailable = await run(root, ['compile', '-', '-I', 'missing.cfg'], 'class Main');
+  assert.equal(unavailable.code, 1);
+  assert.match(unavailable.stderr, /ENOENT.*missing\.cfg/s);
+  const directory = await run(root, ['compile', '-', '--include', 'settings'], 'class Main');
+  assert.equal(directory.code, 1);
+  assert.match(directory.stderr, /--include needs a source file/);
+  for (const command of ['compile', 'validate', 'preprocess', 'render', 'obfuscate']) {
+    const result = await run(root, [command, 'canonical.json', '--include', 'not-read.cfg']);
+    assert.equal(result.code, 1, command);
+    assert.match(result.stderr, /--include requires text input/, command);
+    assert.doesNotMatch(result.stderr, /ENOENT/, command);
+  }
+});

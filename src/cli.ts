@@ -17,7 +17,7 @@ import {
 import { DiagramThemeSchema, diagramThemeNames, diagramTypes } from './model.js';
 import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
-import { hasCliModuleSuffix, selectCliInputs } from './cli-input-selection.js';
+import { hasCliModuleSuffix, selectCliIncludes, selectCliInputs } from './cli-input-selection.js';
 import { cliJobLimit, orderedCliJobs } from './cli-jobs.js';
 import { CliRunStatistics } from './cli-run-statistics.js';
 import { readCliPipeSource } from './cli-pipe-source.js';
@@ -83,6 +83,7 @@ const usage = `Inkstick — declarative UML diagrams
     Use !import to add local or HTTP ZIP/JAR source libraries.
     Repeat --theme-path DIR or --stdlib-path DIR to supply installed source catalogs.
     Use --source-theme NAME for an initial source theme in each text document.
+    Use repeatable -I PATH or --include PATH to prepend files or * / ** patterns before configurations.
     Use repeatable --config PATH (or -config PATH) for ordered source configurations.
     Use -PKEY=VALUE for pragma defaults or -SKEY=VALUE for locked skin settings.
     Use --charset NAME (or -charset NAME) to decode local source, defaults and includes (default UTF-8).
@@ -478,6 +479,7 @@ async function main(): Promise<void> {
       'extract-stdlib': { type: 'string' },
       'include-behavior': { type: 'string' },
       config: { type: 'string', multiple: true },
+      include: { type: 'string', short: 'I', multiple: true },
       pragma: { type: 'string', short: 'P', multiple: true },
       skinparam: { type: 'string', short: 'S', multiple: true },
       font: { type: 'string', multiple: true },
@@ -807,9 +809,11 @@ async function main(): Promise<void> {
     throw new DiagramError([{ severity: 'error', code: 'cli', path: '$',
       message: '--source-theme needs one bounded theme name.' }]);
   const localPreprocess = cliDefaults !== undefined || catalogRoots || sourceTheme !== undefined || values['include-path'] !== undefined || values['include-behavior'] !== undefined ||
-    values.config !== undefined || values.font !== undefined || values.define !== undefined || runtimeFlag !== undefined;
+    values.config !== undefined || values.include !== undefined || values.font !== undefined ||
+    values.define !== undefined || runtimeFlag !== undefined;
   if (localPreprocess && !['preprocess', 'compile', 'validate', 'render', 'obfuscate'].includes(command))
     throw new Error(values.config ? '--config applies to preprocess, compile, validate and render.'
+      : values.include ? '--include applies to source authoring commands.'
       : runtimeFlag ? '--' + runtimeFlag + ' applies to preprocess, compile, validate and render.'
         : sourceTheme !== undefined ? '--source-theme applies to text authoring commands.'
           : 'Include options apply to preprocess, compile, validate and render.');
@@ -819,7 +823,11 @@ async function main(): Promise<void> {
     const web = createWebIncludeResolver();
     const localLibrary = createFileLibraryResolver(localReaders);
     const webLibrary = createWebLibraryResolver();
-    let configurations = await readCliConfigurations(values.config, sourceDecoder);
+    // Preinclude fragments run before explicit configurations. Both
+    // retain physical origins and use the root diagram for relative imports.
+    const configurationFiles = values.include
+      ? [...await selectCliIncludes(values.include), ...(values.config ?? [])] : values.config;
+    let configurations = await readCliConfigurations(configurationFiles, sourceDecoder);
     if (selectGraphviz) configurations = [{ id: '<layout-engine>', source: '!pragma layout vizjs' }, ...(configurations ?? [])];
     // Match other source defaults by inserting the selected theme into
     // the configuration stream before each independent root body.
@@ -864,7 +872,7 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'input-format', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags, ...statisticsFlags];
+    const allowed = ['json', 'input-format', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'include', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags, ...statisticsFlags];
     if (preprocessingAlias) allowed.push('format');
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
@@ -872,7 +880,7 @@ async function main(): Promise<void> {
     const statistics = observe([input]);
     try {
       await statistics.track(input, 'execute', async () => {
-        const textOptions = values.config ? '--config' : values.pragma ? '--pragma' : values.skinparam ? '--skinparam' : values.font ? '--font' : undefined;
+        const textOptions = values.config ? '--config' : values.include ? '--include' : values.pragma ? '--pragma' : values.skinparam ? '--skinparam' : values.font ? '--font' : undefined;
         const authored = textOptions || inputFormat !== 'auto'
           ? await readSource(input, sourceDecoder, inputFormat) : await readSourceText(input, sourceDecoder);
         if (typeof authored !== 'string') throw new Error((textOptions ?? 'preprocess') + ' requires text input.');
@@ -1225,6 +1233,7 @@ async function main(): Promise<void> {
     const source = selectGraphviz && typeof appeared !== 'string' ? applyDefaultGraphviz(appeared) : appeared;
     if (localPreprocess && typeof source !== 'string')
       throw new Error(values.config ? '--config requires text input.'
+        : values.include ? '--include requires text input. Put presentation and semantics directly in JSON/modules.'
         : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') + ' requires text input.'
         : values.font ? '--font requires text input. Supply fonts directly in canonical JSON.'
         : runtimeFlag ? '--' + runtimeFlag + ' requires text input.'
