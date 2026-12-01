@@ -1,0 +1,13 @@
+{
+  "type": "class",
+  "textFormat": "creole",
+  "caption": {
+    "text": "Stage\tCount\nLoad\t24",
+    "style": { "text": { "font": "mono", "tabSize": 8, "alignment": "left" } }
+  },
+  "nodes": [
+    { "id": "Loading", "kind": "class", "label": "**Bay**\tCargo", "headerTextStyle": { "tabSize": 4, "font": "mono", "alignment": "left" } },
+    { "id": "Receipt", "kind": "class", "label": "Seal\tReceipt", "headerTextStyle": { "tabSize": 8, "font": "mono", "alignment": "left" } }
+  ],
+  "edges": [{ "from": "Loading", "to": "Receipt", "kind": "association" }]
+}

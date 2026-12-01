@@ -18,9 +18,10 @@ export function measureStyledCaption(
   value: string, limit: number, text: TextMetrics, style: TextStyle,
   emphasis: Pick<StyledCaptionRow, 'italic' | 'underline'>, allowBlocks = true,
 ): (StyledCaptionRow & { underline: boolean })[] {
-  const { font, bold, weight } = style;
+  const { font, bold, weight, tabSize } = style;
   const underline = emphasis.underline ?? false;
-  const typography = { font, bold, weight, italic: emphasis.italic || style.italic, underline };
+  const typography = { font, bold, weight, italic: emphasis.italic || style.italic, underline,
+    ...(tabSize !== undefined && { tabSize }) };
   const size = style.size ?? FONT_SIZE;
   const wrapWidth = style.wrapWidth ?? limit;
   const block = allowBlocks ? text.richBlock?.(value, size, typography, style.wrapWidth) : undefined;

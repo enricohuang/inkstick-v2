@@ -21,6 +21,7 @@ export interface RichStyle {
   color?: string;
   background?: string;
   font?: string;
+  tabSize?: number;
   size?: number;
   script?: 'sub' | 'sup';
   href?: string;

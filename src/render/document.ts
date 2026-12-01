@@ -70,6 +70,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const minimumRow = Math.max(26, Math.ceil(fontSize * 1.45));
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
     font: style?.font, bold: style?.bold, italic: style?.italic, weight: style?.weight,
+    ...(style?.tabSize !== undefined && { tabSize: style.tabSize }),
   } : undefined;
   const structured = typography && metrics.richBlock?.(block.text, fontSize, typography, style?.wrapWidth);
   const wrapped = typography && style?.wrapWidth !== undefined && !structured

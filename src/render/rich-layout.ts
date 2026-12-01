@@ -209,7 +209,7 @@ function placeLine(runs: RichRun[], base: TextMetrics, size: number, defaults: R
     if (run.text.includes('\t')) {
       const space = base.widthSamples?.(' ')[0]?.sample ?? ' ';
       const spaceWidth = fontSpans(space,preferred,base).reduce((sum,part)=>sum+part.face.measure(part.text,fontSize),0);
-      const positioned = positionTabRuns(run.text, advance, spaceWidth, x);
+      const positioned = positionTabRuns(run.text, advance, spaceWidth, x, style.tabSize);
       for (const segment of positioned.runs) append(segment.text, segment.left);
       x = positioned.end;
     } else {
