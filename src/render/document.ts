@@ -56,6 +56,7 @@ export interface DocumentBlock extends TextBlock {
 
 type UnplacedText = Omit<TextBlock, 'y'>;
 type MeasuredText = Omit<UnplacedText, 'x'>;
+const documentTitleSize = 28;
 
 /** PlantUML “Common commands”, document caption and legend examples.
  * Measure the frame independently of its position and its text alignment.
@@ -67,7 +68,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   if (!block) return;
   const metrics = textMetricsFor(text, block.textFormat);
   const { text: style, padding: authoredPadding, margin: authoredMargin, ...legacyFrame } = block.style ?? {};
-  const ordinarySize = role === 'title' ? 28 : role === 'header' || role === 'footer' || role === 'notice' ? 14 : 16;
+  const ordinarySize = role === 'title' ? documentTitleSize : role === 'header' || role === 'footer' || role === 'notice' ? 14 : 16;
   const fontSize = metrics.terminal && (style || role === 'notice') ? 16 : style?.size ?? ordinarySize;
   const minimumRow = Math.max(26, Math.ceil(fontSize * 1.45));
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
@@ -199,16 +200,20 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const measured = [headerBox, titleBox, footerBox, caption, legend, emojiCredit, ...notices].filter(block => block !== undefined);
   const outer = measured.length ? 32 : 0;
   const gap = measured.length ? 16 : 0;
-  const headers: (Pick<DocumentText, 'text' | 'textFormat'> | undefined)[] = [
-    titleBox ? undefined : title, { text: diagram.description },
-    headerBox ? undefined : header, footerBox ? undefined : footer,
+  // Plain and boxed titles use the same font size. Measure the plain
+  // title's width with that size before selecting its wrapped rows.
+  const headers: { block?: Pick<DocumentText, 'text' | 'textFormat'>; size: number }[] = [
+    { block: titleBox ? undefined : title, size: documentTitleSize },
+    { block: { text: diagram.description }, size: 24 },
+    { block: headerBox ? undefined : header, size: 24 },
+    { block: footerBox ? undefined : footer, size: 24 },
   ];
   const width = Math.ceil(Math.max(bodyWidth, ...measured.map(block =>
-    block.width + 2 * outer + (block.marginInsets?.left ?? 0) + (block.marginInsets?.right ?? 0)), ...headers.map(block => {
+    block.width + 2 * outer + (block.marginInsets?.left ?? 0) + (block.marginInsets?.right ?? 0)), ...headers.map(({ block, size }) => {
     if (!block?.text) return 0;
     const metrics = textMetricsFor(text, block.textFormat);
-    const structured = metrics.richBlock?.(block.text, 24);
-    return structured ? structured.width + 48 : Math.min(480, metrics.measure(block.text, 24) + 48);
+    const structured = metrics.richBlock?.(block.text, size);
+    return structured ? structured.width + 48 : Math.min(480, metrics.measure(block.text, size) + 48);
   })));
 
   const measure = (role: TextBlock['role'], value: string, size: number, alignment?: TextBlock['alignment'],
@@ -243,7 +248,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const topLegend = diagram.legend?.position === 'top';
   const above = [
     headerBox ? positionBox(headerBox) : margin('header', header),
-    titleBox ? positionBox(titleBox) : measure('title', diagram.title, 24),
+    titleBox ? positionBox(titleBox) : measure('title', diagram.title, documentTitleSize),
     measure('description', diagram.description, FONT_SIZE),
     ...notices.map(positionBox),
     topLegend ? positionBox(legend) : undefined,
@@ -292,7 +297,7 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
     height: sheetHeight,
     body: { ...body, x: body.x + left, y: body.y + top },
     blocks: blocks.map(block => {
-      const size = block.fontSize ?? (block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14);
+      const size = block.fontSize ?? (block.role === 'title' ? documentTitleSize : block.role === 'description' ? FONT_SIZE : 14);
       const lineHeight = block.rowHeights?.length ? Math.max(...block.rowHeights) : size + 9;
       return { ...block, kind: block.role, size, lineHeight, padding: block.padding ?? 0, framed: block.framed ?? false,
         x: block.x + left, y: block.y + top };
@@ -306,7 +311,7 @@ export function paintDocument(canvas: DrawingSurface, diagram: Diagram, document
   if (document.pageBorder) canvas.pageOutline(document.pageBorder, document.width, document.height);
   if (document.mainframe) drawMainframe(canvas, document.mainframe, diagram.type);
   for (const block of document.blocks) {
-    const size = block.fontSize ?? (block.role === 'title' ? 24 : block.role === 'description' ? FONT_SIZE : 14);
+    const size = block.size;
     const align = block.textAlignment ?? (block.role === 'title' ? diagram.titleAlignment : block.alignment ?? 'center');
     const padding = block.paddingInsets ?? boxInsets(block.padding);
     const left = block.x + padding.left, right = block.x + block.width - padding.right;

@@ -52,6 +52,10 @@ entire field, including its alignment. The
 [document example](../examples/document-annotations.ink) uses all five
 text fields around a Class drawing.
 
+Titles use a 28 logical-pixel default in both drawing styles. A color-only
+or face-only title rule retains that size. Set `titleStyle.text.size` in
+JSON or use `TitleFontSize` in compact source to choose a different size.
+
 ```sh
 npm run examples -- document-annotations
 ```

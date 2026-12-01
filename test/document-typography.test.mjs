@@ -37,6 +37,19 @@ test('A typography default chooses literal ink and measured size independently o
   }
 });
 
+test('Plain and styled document titles report the measured size used for glyphs', async () => {
+  const titles = [base, withText({ color: 'navy' }), withText({ font: 'mono' }),
+    { ...base, title: 'Review\nDispatch list', titleAlignment: 'left' }];
+  for (const renderer of ['inkstick', 'excalidraw']) {
+    for (const input of titles) {
+      const view = await render(input, { renderer });
+      assert.equal(block(view, 'title').size, 28);
+      assert.equal(glyph(view, 'Review').getAttribute('font-size'), '28');
+      assert.ok(block(view, 'title').height >= 36);
+    }
+  }
+});
+
 test('Plain typography keeps literal marker characters and synthesizes measured emphasis', async () => {
   const r=await render(withText({size:24,bold:true,italic:true},{title:'**Review**'}));
   const text=glyph(r,'**Review**');
