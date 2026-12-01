@@ -63,7 +63,7 @@ const namespaceLayoutPragma = /^!pragma\s+useIntermediatePackages(?:\s+(.*))?$/;
 const namespaceLayoutCommand = new RegExp(namespaceLayoutPragma.source, 'i');
 const classifierNamespacePrefix = new RegExp(String.raw`^${classifierVisibilityPrefix}(?:abstract(?:\s+class)?|class|interface|enum|datatype)\s+`, 'i');
 const bracketName = '\\[([^\\[\\]]+)\\]';
-const componentDeclaration = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?(?:\\s*\\{\\s*(.*))?$`, 'id');
+const bracketComponentHead = new RegExp(`^(?:component\\s+)?${bracketName}(?:\\s+as\\s+(${identifier}))?`, 'id');
 const defaultNamespace = namespaceSyntax('.', relationshipName);
 const qualifiedNamespaceEndpoint = defaultNamespace.endpoint;
 const qualifiedNamespaceToken = defaultNamespace.token;
@@ -109,6 +109,7 @@ function structuralNamePatterns(name: string) {
     bareElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+(${name})`, 'id'),
     aliasedElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+"((?:[^"\\\\]|\\\\.)*)"\\s+as\\s+(${name})`, 'id'),
     reverseAliasedElement: new RegExp(`^${declarationStart}(${declarationKeywords})\\s+(${name})\\s+as\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id'),
+    unquotedComponentAlias: new RegExp(`^${declarationStart}(component)\\s+(${name})\\s+as\\s+(${name})`, 'id'),
   };
 }
 const ordinaryNames = structuralNamePatterns(declarationName);
@@ -117,6 +118,22 @@ const literalColonNames = structuralNamePatterns(`${declarationName}(?:::${decla
 const literalDotColonNames = structuralNamePatterns(String.raw`${declarationName}(?:(?:\.|::)${declarationName})*`);
 const quotedElement = new RegExp(`^${declarationStart}(${declarationKeywords})\\s+"((?:[^"\\\\]|\\\\.)*)"`, 'id');
 const descriptionOpening = /^(?:node|usecase\/?|actor\/?|rectangle)\s|^(?:\[|\(|:[^:])/i;
+
+/** PlantUML Component, “Components” and “Individual colors”. Read
+ * stereotype groups after the optional alias. A bracketed endpoint
+ * followed by an arrow remains available to the relationship reader.
+ * https://plantuml.com/component-diagram */
+function readBracketComponent(value: string) {
+  const head = bracketComponentHead.exec(value);
+  if (!head) return;
+  const labels = readClassifierLabels(value, head[0].length, true);
+  if (labels.issue) return { issue: labels.issue };
+  const rest = value.slice(labels.end).trimStart();
+  if (rest && !rest.startsWith('{')) return;
+  const alias = head[2];
+  return { label: head[1]!, alias, nameColumn: head.indices![2]?.[0] ?? head.indices![1]![0] - 1,
+    tail: rest ? rest.slice(1).trimStart() : undefined, labels };
+}
 const memberStatement = new RegExp(`^(${identifier})\\s*:\\s*(.+)$`, 'd');
 const qualifiedMemberStatement = new RegExp(String.raw`^(${qualifiedNamespaceEndpoint})\s+:\s*(\S.*)$`, 'du');
 const stateDescriptionCommand = /^(hide|show)\s+empty\s+description\b/i;
@@ -340,10 +357,10 @@ function elementLinkOpening(value: string): number | undefined {
 function structuralDeclaration(value: string, linked = false, literalDots = false, literalColons = false,
   clauseSeparator: string | false = '.') {
   if (/^[+#~\-]/.test(value) && classifierVisibility(value) === undefined) return;
-  const { bareElement, aliasedElement, reverseAliasedElement } = literalColons
+  const { bareElement, aliasedElement, reverseAliasedElement, unquotedComponentAlias } = literalColons
     ? literalDots ? literalDotColonNames : literalColonNames
     : literalDots ? literalNames : ordinaryNames;
-  const named = matchDisplaySyntax(aliasedElement, value);
+  const named = matchDisplaySyntax(aliasedElement, value) ?? (linked ? unquotedComponentAlias.exec(value) : null);
   const reverse = linked ? matchDisplaySyntax(reverseAliasedElement, value) : null;
   const quoted = linked && !named && !reverse ? matchDisplaySyntax(quotedElement, value) : null;
   const match = named ?? reverse ?? quoted ?? bareElement.exec(value);
@@ -378,8 +395,8 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   // PlantUML Deployment “Appendix: Test of stereotype with style on all element”.
   // https://plantuml.com/deployment-diagram
   const stencil = isSequenceStencil(boxStencilName(kind));
-  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond', 'state', 'package'].includes(kind)
-    ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || kind === 'package' || stencil && kind !== 'entity') : undefined;
+  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond', 'state', 'package', 'component'].includes(kind)
+    ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || kind === 'package' || kind === 'component' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? annotationsEnd;
   const ignoredDiamondPaint = kind === 'diamond' ? /^\s*#\S+(?:\s+##\S+)?/.exec(metadata.text.slice(end))?.[0] : undefined;
@@ -544,7 +561,7 @@ function usesPackageScopeReader(lines: readonly string[]): boolean {
     } else if (boxStencilName(declaration?.kind)) {
       hasDescription = true;
       allDescriptionsHaveBodies &&= declaration?.tail !== undefined;
-    } else if (componentDeclaration.test(statement) || readUseCaseDeclaration(statement)?.kind === 'usecase') {
+    } else if (readBracketComponent(statement) || readUseCaseDeclaration(statement)?.kind === 'usecase') {
       hasDescription = true;
       allDescriptionsHaveBodies = false;
     }
@@ -788,7 +805,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // outgoing messages” (https://plantuml.com/sequence-diagram).
     if (/^\[(?:-{1,2}>{1,2}|<{1,2}-{1,2})\]$/.test(value) && (sequenceContext ??= lines.some(line =>
       /^\s*(?:participant|alt|opt|loop|par|break|critical|ref\s+over)(?:\s|$)/i.test(line)))) continue;
-    if (keyword === 'component' || componentDeclaration.test(declarationPrefix) || link?.left?.startsWith('[') || link?.right?.startsWith('[')) {
+    if (keyword === 'component' || readBracketComponent(declarationPrefix) || link?.left?.startsWith('[') || link?.right?.startsWith('[')) {
       component = true;
       continue;
     }
@@ -2495,14 +2512,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
-    const bracket = componentDeclaration.exec(value);
+    const bracket = readBracketComponent(value);
     if (bracket) {
       if (visualScopeReader) return requireMixing();
-      const label = bracket[1]!;
-      const id = bracket[2] ?? sourceNameId(label);
-      const declared = declare('component', id, false, bracket[3], label, bracket.indices![2]?.[0] ?? bracket.indices![1]![0] - 1);
+      if ('issue' in bracket && bracket.issue) return fail(bracket.issue.message, 'Close the Component stereotype group with >>.', {
+        location: { ...location, column: location.column + bracket.issue.offset },
+        ...(bracket.issue.unsupported && { code: 'text-unsupported' }),
+      });
+      const { label, alias, nameColumn, tail, labels } = bracket;
+      const id = alias ?? sourceNameId(label);
+      const declared = declare('component', id, false, tail, label, nameColumn);
       if ('issue' in declared) return failMember(declared);
-      if (id !== label && !bracket[2]) nodes[ids.get(id)!]!.qualifiedName ??= [label];
+      const node = nodes[declared.index]!;
+      if (id !== label && !alias) node.qualifiedName ??= [label];
+      if (labels.groups.length) {
+        classifierLabels.set(node, { labels, location });
+        applyClassifierLabels(node, declared.index, labels, location, sourceMap);
+      }
       continue;
     }
 
@@ -2573,8 +2599,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const nativeClassNames = type === 'class' && ['class', 'interface', 'enum', 'datatype'].some(name => name === keyword);
     const nativeObjectName = classRows && keyword === 'object';
     const nativeStateName = (type === 'state' || mixed) && keyword === 'state';
+    const nativeComponentName = keyword === 'component';
     const declaration = box === 'entity' && !sharedPeopleDescription && !mixed ? undefined
-      : structuralDeclaration(value, nativeClassNames || nativeObjectName || nativeStateName ||
+      : structuralDeclaration(value, nativeClassNames || nativeObjectName || nativeStateName || nativeComponentName ||
         elementUrl !== undefined || visualStencil || box !== undefined || classifierNotation !== undefined ||
         descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || diamondDeclaration,
         namespaceSeparator !== '.', classRows && namespaceSeparator !== '::', namespaceSeparator);

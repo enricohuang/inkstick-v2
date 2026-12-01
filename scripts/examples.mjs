@@ -318,6 +318,7 @@ const exampleEntries = [
   ['communication', 'communication.json'],
   ['component', 'component.ink'],
   ['component-style-rules', 'component-style-rules.json'],
+  ['component-source-stereotypes', 'component-source-stereotypes.ink'],
   ['component-assembly', 'component-assembly.json'],
   ['component-interfaces', 'component-interfaces.json'],
   ['component-provided', 'component-provided.ink'],

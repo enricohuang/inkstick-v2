@@ -123,7 +123,10 @@ export function applyClassifierLabels(
   }
   const at = (index: number) => {
     const group = groups[index]!;
-    return { ...location, column: location.column + (angle || spotContext ? group.contentOffset : group.offset) };
+    // Component source identifies the first caption character. Class
+    // source normally identifies the opening delimiter of the group.
+    const contentOrigin = angle || spotContext || node.kind === 'component';
+    return { ...location, column: location.column + (contentOrigin ? group.contentOffset : group.offset) };
   };
   const first = labels[0]!;
   if (groupCount === 1 && labels.length === 1 && typeof first === 'string') {
