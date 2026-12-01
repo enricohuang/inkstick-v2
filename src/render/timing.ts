@@ -2,6 +2,7 @@ import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
 import type { BackgroundPaint, FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { styleTimingNote, styleTimingTrack } from '../styles.js';
+import { mergeStyles } from '../style-merge.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
@@ -42,6 +43,8 @@ export interface TimingTrackLayout {
   captionRows: StyledCaptionRow[];
   captionWidth: number;
   captionBackground?: BackgroundPaint;
+  signalStroke?: FrameStyle;
+  signalSurface?: FrameStyle;
   states: StateRow[];
   stateY: Record<string, number>;
   points: Point[];
@@ -336,8 +339,12 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     }
     const bottom = y;
     y += 28;
+    const presentation = presentations[index]!;
+    const headingColor = presentation.style?.color;
+    const signalStroke = mergeStyles([presentation.style, presentation.signalStyle]);
+    const signalSurface = mergeStyles([headingColor === undefined ? undefined : { color: headingColor }, presentation.signalStyle]);
     return { id: track.id, top, bottom, caption: heading.lines, captionRows: heading.rows, captionWidth: heading.width,
-      captionBackground: presentations[index]!.style?.background, states, stateY, points, intervals, center,
+      captionBackground: presentation.style?.background, signalStroke, signalSurface, states, stateY, points, intervals, center,
       ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }),
       ...(ambiguities.length && { ambiguities }), ...(analog && { analog }), ...(clockEnvelope && { clockEnvelope }),
       ...(clockCycles && { clockCycles }) };
@@ -596,12 +603,12 @@ export function paintTiming(
           }
         }
         if (track.prelude) canvas.group('data-timing-prelude="true"', () =>
-          canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap', track.prelude!.style));
+          canvas.line(track.prelude!.points, `${key}:prelude`, track.prelude!.kind === 'gap', mergeStyles([track.signalStroke, track.prelude!.style])));
         for (const [index, band] of (track.ambiguities ?? []).entries()) {
           const slot = band.atBoundary ? ` data-timing-${band.atBoundary}="true"` : '';
           canvas.group(`data-timing-ambiguous="${escapeXml(band.states.join(','))}"${slot}`, () =>
             canvas.documentFrame(band.x, band.top, band.width, band.height, `${key}:ambiguous:${index}`,
-              { color: 'gray', background: 'lightgray', fill: 'cross-hatch', ...band.style }));
+              { color: 'gray', background: 'lightgray', fill: 'cross-hatch', ...track.signalSurface, ...band.style }));
         }
         if (track.clockEnvelope) {
           const { periods, from, label, lines } = track.clockEnvelope;
@@ -614,22 +621,25 @@ export function paintTiming(
           // A bounded envelope keeps exact phase queries and visible onset
           // while avoiding thousands of nearly coincident ink paths.
           canvas.group(`${detail} data-clock-offset="${clock.offset ?? 0}" data-clock-envelope-from="${from}" data-clock-envelope-to="${layout.endTime}" role="img" aria-label="${escapeXml(label)}"`, () => {
-            if (before) canvas.line([{ x: xOrigin, y: low }, { x, y: low }], key + ':clock-prefix');
+            if (before) canvas.line([{ x: xOrigin, y: low }, { x, y: low }], key + ':clock-prefix', false, track.signalStroke);
             canvas.documentFrame(x, high - 7, right - x, low - high + 14, key + ':clock-envelope',
-              { color: 'gray', background: 'lightgray', fill: 'hachure' });
+              { color: 'gray', background: 'lightgray', fill: 'hachure', ...track.signalStroke });
             lines.forEach((line, index) => canvas.text(line, (x + right) / 2, track.center + (index - lines.length / 2) * LINE_HEIGHT, 14));
           });
         } else if (track.clockCycles) {
           const { paths, repeated } = track.clockCycles;
           canvas.group(`data-clock-cycle-view="true"${repeated ? ` data-clock-repeated="${repeated}"` : ''}`, () =>
-            paths.forEach((path, index) => canvas.line(path, key + ':clock-cycle:' + index)));
-        } else if (track.ribbon) paintTimingRibbon(canvas, track.ribbon, track.center, key);
-        else if (track.traces === undefined) canvas.line(track.points, `${key}:trace`);
+            paths.forEach((path, index) => canvas.line(path, key + ':clock-cycle:' + index, false, track.signalStroke)));
+        } else if (track.ribbon) paintTimingRibbon(canvas, track.ribbon, track.center, key, track.signalSurface);
+        else if (track.traces === undefined) canvas.line(track.points, `${key}:trace`, false, track.signalStroke);
         else track.traces.forEach(({ kind, points, style }, index) => {
           const traceKey = `${key}:trace:${index}`;
           canvas.group(`data-timing-trace="${kind}"`, () => {
             if (points.length === 1) canvas.ellipse(points[0]!, 6, 6, traceKey, true);
-            else canvas.line(points, traceKey, kind === 'gap', style);
+            else {
+              const inherited = kind === 'gap' ? { color: track.signalStroke?.color } : track.signalStroke;
+              canvas.line(points, traceKey, kind === 'gap', mergeStyles([inherited, style]));
+            }
           });
         });
       });

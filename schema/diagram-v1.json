@@ -11645,7 +11645,8 @@
                     "divider",
                     "delay",
                     "execution",
-                    "track"
+                    "track",
+                    "signal"
                   ]
                 },
                 "cascade": {
@@ -15589,6 +15590,18 @@
           "$ref": "#/$defs/Hyperlink"
         },
         "style": {
+          "$ref": "#/$defs/Style"
+        },
+        "styleClasses": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          }
+        },
+        "signalStyle": {
           "$ref": "#/$defs/Style"
         },
         "mode": {

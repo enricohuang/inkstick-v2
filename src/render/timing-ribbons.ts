@@ -1,4 +1,5 @@
 import type { FrameStyle, TimingTrack, TimingValue } from '../model.js';
+import { mergeStyles } from '../style-merge.js';
 import { timingIntervals, timingValueAt, timingValueLabel, type TimingInterval } from '../timing.js';
 import type { DrawingSurface } from './canvas.js';
 import { escapeXml, wrapMeasured, type TextMetrics } from './text.js';
@@ -78,19 +79,21 @@ export function measureTimingRibbon(plan: TimingRibbonPlan, track: TimingTrack,
   return { mode: plan.mode, height, cells };
 }
 
-export function paintTimingRibbon(canvas: DrawingSurface, layout: TimingRibbonLayout, center: number, key: string): void {
+export function paintTimingRibbon(canvas: DrawingSurface, layout: TimingRibbonLayout, center: number, key: string, defaults?: FrameStyle): void {
   const top = center - layout.height / 2, bottom = center + layout.height / 2;
   for (const [index, { state, x, width, lines, style, terminal, prelude, instant }] of layout.cells.entries()) {
     const id = key + ':ribbon:' + index, right = x + width;
     if (typeof state === 'number') continue;
     if (typeof state !== 'string' && state.kind !== 'ambiguous') {
-      if (state.kind === 'gap') canvas.line([{ x, y: center }, { x: right, y: center }], id, true);
+      if (state.kind === 'gap') canvas.line([{ x, y: center }, { x: right, y: center }], id, true,
+        defaults?.color === undefined ? undefined : { color: defaults.color });
       continue;
     }
     const ambiguity = typeof state === 'string' ? undefined : state;
-    const visualStyle: FrameStyle | undefined = ambiguity || style ? {
-      ...(ambiguity && style?.fill !== 'solid' && { background: 'lightgray', fill: 'cross-hatch' }),
-      ...style,
+    const cellPaint = mergeStyles([defaults, style]);
+    const visualStyle: FrameStyle | undefined = ambiguity || cellPaint ? {
+      ...(ambiguity && cellPaint?.fill !== 'solid' && { background: 'lightgray', fill: 'cross-hatch' }),
+      ...cellPaint,
     } : undefined;
     const stateName = typeof state === 'string' ? state : state.states.join(', ');
     const detail = (terminal ? ' data-timing-terminal="true"' : '') + (prelude ? ' data-timing-prelude="true"' : '') +

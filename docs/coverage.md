@@ -636,6 +636,8 @@ assignments share the assigned timestamp and display as plain text.
 measured callout to one destination and preserve separate inline links.
 [Timing track headings](timing-track-headings.md) support measured
 typography, scoped styles and clickable heading text.
+[Timing signal paint](timing-signal-paint.md) controls shared strokes
+and ribbon faces, with an override on an individual sample.
 [Canonical Timing note styles](timing-note-styles.md) apply scoped text
 and folded callout paint while retaining the authored attachment.
 [Timing message paint and links](timing-message-style.md) apply shared

@@ -97,7 +97,14 @@ export function styleTimingNote(diagram: StyleEnvironment, note: TimingNote): Ti
 
 export function styleTimingTrack(diagram: StyleEnvironment, track: TimingTrack): TimingTrack {
   const style = resolveStyle(diagram, { target: 'track', id: track.id, kind: track.mode }, track.style);
-  return style ? { ...track, style } : track;
+  // PlantUML Timing “Applying Colors to specific lines” uses named
+  // annotations on signals. The qualifier matches the signal defaults
+  // while the separate track role owns its heading.
+  // https://plantuml.com/timing-diagram
+  const signalStyle = resolveStyle(diagram, {
+    target: 'signal', id: track.id, kind: track.mode, stereotype: track.styleClasses,
+  }, track.signalStyle);
+  return style || signalStyle ? { ...track, style, signalStyle } : track;
 }
 
 /** PlantUML Class “Specific Spot” gives the glyph its own color. Apply

@@ -1,0 +1,13 @@
+{
+  "type": "timing",
+  "title": "Gate sensors",
+  "duration": 24,
+  "unit": "s",
+  "styleRules": [
+    { "selector": { "target": "signal", "diagram": "timing", "stereotype": "entry" }, "style": { "color": "navy", "width": 3 } }
+  ],
+  "tracks": [
+    { "id": "Gate", "label": "Gate latch", "styleClasses": ["entry"], "states": ["Locked", "Open"], "initial": "Locked", "changes": [{ "at": 10, "state": "Open", "style": { "color": "purple", "width": 4 } }] },
+    { "id": "Permit", "label": "Access permit", "mode": "concise", "states": ["Preparing", "Issued"], "initial": "Preparing", "signalStyle": { "color": "teal", "width": 2, "background": "wheat", "fill": "solid" }, "changes": [{ "at": 8, "state": { "kind": "gap" } }, { "at": 16, "state": "Issued" }] }
+  ]
+}

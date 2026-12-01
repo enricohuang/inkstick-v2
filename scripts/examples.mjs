@@ -608,6 +608,7 @@ const exampleEntries = [
   ['timing-highlight-captions', 'timing-highlight-captions.json'],
   ['timing-note-styles', 'timing-note-styles.json'],
   ['timing-track-headings', 'timing-track-headings.json'],
+  ['timing-signal-paint', 'timing-signal-paint.json'],
   ['timing-windows', 'timing-windows.ink'],
   ['timing-scale', 'timing-scale.ink'],
   ['timing-ribbons', 'timing-ribbons.ink'],
