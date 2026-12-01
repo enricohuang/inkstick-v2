@@ -636,6 +636,8 @@ assignments share the assigned timestamp and display as plain text.
 measured callout to one destination and preserve separate inline links.
 [Timing track headings](timing-track-headings.md) support measured
 typography, scoped styles and clickable heading text.
+[Timing track panels](timing-track-panels.md) group a heading and its
+signal under a shared background.
 [Timing signal paint](timing-signal-paint.md) controls shared strokes
 and ribbon faces, with an override on an individual sample.
 [Timing signal captions](timing-signal-captions.md) measure value labels

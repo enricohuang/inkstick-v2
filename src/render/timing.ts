@@ -44,6 +44,7 @@ export interface TimingTrackLayout {
   captionRows: StyledCaptionRow[];
   captionWidth: number;
   captionBackground?: BackgroundPaint;
+  panelStyle?: FrameStyle;
   signalStroke?: FrameStyle;
   signalSurface?: FrameStyle;
   states: StateRow[];
@@ -344,10 +345,11 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     y += 28;
     const presentation = presentations[index]!;
     const headingColor = presentation.style?.color;
+    const panelStyle: FrameStyle | undefined = presentation.style?.background ? { fill: 'solid', ...presentation.style } : undefined;
     const signalStroke = mergeStyles([presentation.style, presentation.signalStyle]);
     const signalSurface = mergeStyles([headingColor === undefined ? undefined : { color: headingColor }, presentation.signalStyle]);
     return { id: track.id, top, bottom, caption: heading.lines, captionRows: heading.rows, captionWidth: heading.width,
-      captionBackground: presentation.style?.background, signalStroke, signalSurface, states, stateY, points, intervals, center,
+      captionBackground: presentation.style?.background, ...(panelStyle && { panelStyle }), signalStroke, signalSurface, states, stateY, points, intervals, center,
       ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }),
       ...(ambiguities.length && { ambiguities }), ...(analog && { analog }), ...(clockEnvelope && { clockEnvelope }),
       ...(clockCycles && { clockCycles }) };
@@ -552,6 +554,15 @@ export function paintTiming(
     const { xOrigin, plotWidth, plotBottom } = layout;
     const leftLabelX = layout.stateLabelX ?? xOrigin - 12;
     const right = xOrigin + plotWidth;
+    for (const { id, top, bottom, panelStyle } of layout.tracks) {
+      if (!panelStyle) continue;
+      const panelTop = Math.max(0, top - 12);
+      // SVG 2 §3.4 paints later elements over earlier ones. Keep the
+      // track's underlay beneath shared windows and signal occurrences.
+      // https://www.w3.org/TR/SVG2/render.html#RenderingOrder
+      canvas.group(`data-timing-panel="${escapeXml(id)}"`, () =>
+        canvas.frameFill(24, panelTop, layout.width - 48, bottom + 12 - panelTop, `timing:panel:${id}`, panelStyle));
+    }
     for (const [index, { from, to, label }] of (layout.highlights ?? []).entries()) {
       const highlight = diagram.highlights[index]!;
       const style = highlight.style;

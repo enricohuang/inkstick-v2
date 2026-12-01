@@ -1,0 +1,14 @@
+{
+  "type": "timing",
+  "title": "Cold room inspection",
+  "duration": 20,
+  "unit": "s",
+  "styleRules": [
+    { "selector": { "diagram": "timing", "target": "track", "id": "Probe" }, "style": { "background": "#dceeff", "color": "navy", "width": 3 } }
+  ],
+  "tracks": [
+    { "id": "Probe", "label": "Sampling probe", "states": ["Ready", "Active"], "initial": "Ready", "changes": [{ "at": 8, "state": "Active" }] },
+    { "id": "Receipt", "label": "Inspection receipt", "mode": "rectangle", "style": { "background": "#fff7dc" }, "signalStyle": { "background": "#cce8d8", "fill": "solid" }, "states": ["Draft", "Filed"], "initial": "Draft", "changes": [{ "at": 14, "state": "Filed" }] }
+  ],
+  "highlights": [{ "from": 9, "to": 12, "label": "Inspect reading" }]
+}
