@@ -102,6 +102,7 @@ export const textCapabilities = Object.freeze({
   timingStyles: {
     modes: timingModes, signalClasses: 'First <<style>> before or after a track alias, or after a complete clock configuration.',
     panels: ['robust', 'concise', 'rectangle'],
+    cssRoles: [...timingModes, 'note', 'timeline'],
     reference: 'docs/timing-signal-paint.md',
   },
   timingRuler: {

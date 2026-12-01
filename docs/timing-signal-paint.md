@@ -14,6 +14,17 @@ seal check with a colored panel and independent signal class names.
 
 [Compact Timing example](../examples/timing-track-source-appearance.ink) · [PlantUML Timing, Adding color and Applying Colors to specific lines](https://plantuml.com/timing-diagram)
 
+In a `timingDiagram` style block, use `.review` to style signals
+marked `<<review>>`. Put the class inside a mode such as `concise`
+to limit the rule to that mode. `LineColor`, `LineThickness` and
+`LineStyle` style the trace or cell outline. `BackgroundColor`
+fills cells and other signal surfaces that accept fill. Font properties
+apply to the measured signal caption. Style a point note through
+the `note` role and the ruler through `timeline`.
+
+Run `npm run examples -- timing-signal-css` to style a sealed-record
+caption and its point note. [Signal CSS example](../examples/timing-signal-css.ink)
+
 Run `npm run examples -- timing-signal-paint`. The latch starts with the
 shared navy stroke. Its next sample paints the trace purple. The permit
 ribbon has two filled faces with a gap guide between them.

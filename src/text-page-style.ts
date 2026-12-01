@@ -27,7 +27,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, VisibilityIconsSchema, VisibilitySchema, actorStyles, packageStyles, participantKinds, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle, type VisibilityIcons } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, VisibilityIconsSchema, VisibilitySchema, actorStyles, packageStyles, participantKinds, timingModes, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle, type VisibilityIcons } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -148,7 +148,7 @@ const timingRulerStroke = (field: string): boolean => field === 'linecolor' || f
  * https://plantuml.com/style-evolution */
 type PartCssScope = { explicit: boolean; families?: readonly DiagramType[]; stereotypes?: string[]; mixed: boolean };
 
-function cssPartScope(scopes: readonly string[], part: string): PartCssScope | undefined {
+function cssPartScope(scopes: readonly string[], part: string, allowQualifierOnly = false): PartCssScope | undefined {
   const diagrams = new Set<string>();
   let explicit = false;
   let stereotypes: string[] | undefined;
@@ -168,7 +168,7 @@ function cssPartScope(scopes: readonly string[], part: string): PartCssScope | u
       } else stereotypes = names;
     }
   }
-  if (diagrams.size > 1 || (stereotypes && !explicit)) return;
+  if (diagrams.size > 1 || (stereotypes && !explicit && !allowQualifierOnly)) return;
   const [family] = diagrams;
   return { explicit, families: family ? diagramScopes[family] : undefined, stereotypes, mixed };
 }
@@ -2368,6 +2368,8 @@ export class TextPageStyles {
         scope ? [scope] : undefined, paint.stopOffsets);
       return;
     }
+    if (this.options.timing && this.assignTimingSignalCss(scopes, names, field, key, value,
+      { ...location, column: declarationColumn }, valueLocation)) return;
     const iconRole = names.findIndex(scope => /^visibilityicon(?:\.|$)/.test(scope));
     if (iconRole >= 0) {
       const at = { ...location, column: declarationColumn };
@@ -2490,7 +2492,7 @@ export class TextPageStyles {
       return;
     }
     const noteScope = cssPartScope(scopes, 'note');
-    if (noteScope?.explicit && !this.options.timing) {
+    if (noteScope?.explicit) {
       this.assignNoteCss(noteScope, field, key, value, { ...location, column: declarationColumn }, valueLocation);
       return;
     }
@@ -2717,6 +2719,82 @@ export class TextPageStyles {
           ...(!diagram && { excludeKinds: ['initial', 'final', 'choice'] }) }) }, style }, origin, valueLocation));
     }
     if (overflow) this.overflowingFontSizes.set(origin, rules);
+  }
+
+  /** PlantUML Timing, “Applying Colors to specific lines”. A kind
+   * narrows a rule to one signal mode. A style qualifier on the diagram
+   * can match several signal modes and a note with the same name.
+   * Track panels and ruler captions use their own subjects.
+   * https://plantuml.com/timing-diagram
+   * https://plantuml.com/style-evolution */
+  private assignTimingSignalCss(scopes: readonly string[], names: readonly string[], field: string, key: string,
+    value: string, origin: SourceLocation, valueLocation: SourceLocation): boolean {
+    const mode = timingModes.find(item => names.includes(item));
+    const scope = cssPartScope(scopes, mode ?? 'signal', true);
+    if (mode && timingModes.filter(item => names.includes(item)).length > 1) {
+      this.warning('These distinct descendant roles have no joint native UML style signature.', origin);
+      return true;
+    }
+    if (!scope || scope.explicit && !mode || scope.families && !scope.families.includes('timing')) return false;
+    if (!mode && !scope.stereotypes && (!scope.families || !['backgroundcolor', 'fontcolor', 'fontname', 'fontstyle', 'fontsize'].includes(field)))
+      return false;
+    if (scope.mixed && !scope.stereotypes?.length) {
+      this.warning('Distinct nested style qualifiers do not select a joint signal signature.', origin);
+      return true;
+    }
+    let targets: readonly ('signal' | 'track' | 'note' | 'timeline' | 'element' | 'legend')[] = mode ? ['signal'] : ['element'];
+    let style: Style | undefined;
+    let paintStops: [number, number] | undefined;
+    let overflow = false;
+    if (fontProperty(field) || field === 'hyperlinkcolor') {
+      if (!mode) targets = ['signal', 'track', 'note', 'timeline', 'legend'];
+      const parsed = fontProperty(field) ? this.readTypography(field, value, origin, false) : undefined;
+      const text = fontProperty(field) ? parsed?.text : this.readHyperlinkText(value, origin, 'css');
+      if (text) style = { text };
+      overflow = Boolean(parsed?.overflow);
+    } else if (field === 'maximumwidth' || field === 'horizontalalignment') {
+      if (mode) {
+        const effect = field === 'maximumwidth' ? 'wrapping' : 'alignment';
+        this.warning(`This ${effect} declaration has no native effect on the selected text parts.`, origin);
+        return true;
+      }
+      targets = ['note', 'legend'];
+      const alignment = field === 'horizontalalignment' ? annotationAlignment(value) : undefined;
+      const width = field === 'maximumwidth' ? annotationWidth(value) : undefined;
+      const warning = alignment?.warning ?? width?.warning;
+      if (warning) this.warning(warning, valueLocation);
+      style = { text: alignment?.text ?? { wrapWidth: width?.width } };
+    } else if (field === 'shadowing') {
+      if (mode) {
+        this.warning(`Style ${scopes.join(' ')} ${key} has no native shadow effect.`, origin);
+        return true;
+      }
+      targets = ['note'];
+      const shadow = this.readShapeShadow(value, valueLocation);
+      if (shadow !== undefined) style = { shadow };
+    } else {
+      const paint = this.parseFramePaint(field, value, origin);
+      if (!paint && !this.error) return false;
+      style = paint?.style;
+      paintStops = paint?.stopOffsets;
+    }
+    if (!style) return true;
+    const rules: StyleRule[] = [];
+    for (const stereotype of scope.stereotypes ?? [undefined]) {
+      const selector = { cascade: 'source-order' as const, diagram: 'timing' as const,
+        ...(mode && { kind: mode }), ...(stereotype && { stereotype }) };
+      for (const target of targets) {
+        const first = target !== 'legend' && stereotype !== undefined ? { stereotypePriority: 'first' as const } : {};
+        rules.push(this.recordRoleStyle({ selector: { target, ...selector, ...first }, style } as StyleRule, origin, valueLocation));
+      }
+      if (targets.includes('element') && !mode && !names.includes('element')) {
+        for (const part of scope.families ? ['legend'] as const : names.includes('root') ? annotationsForRole('root', false) : []) {
+          this.recordFrame(part, style, origin, valueLocation, { diagram: 'timing', stereotype }, paintStops);
+        }
+      }
+    }
+    if (overflow) this.overflowingFontSizes.set(origin, rules);
+    return true;
   }
 
   private recordTimingStroke(style: FrameStyle, origin: SourceLocation, valueLocation: SourceLocation, diagram?: 'timing'): void {

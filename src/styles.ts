@@ -91,7 +91,8 @@ export function resolveStyle(
  * https://plantuml.com/timing-diagram#using-notes
  * https://plantuml.com/style-evolution */
 export function styleTimingNote(diagram: StyleEnvironment, note: TimingNote): TimingNote {
-  const style = resolveStyle(diagram, { target: 'note', stereotype: note.styleClasses }, note.style);
+  const style = resolveStyle(diagram, { target: 'note', stereotype: note.styleClasses,
+    stereotypeOrder: note.styleClasses, styleClasses: note.styleClasses }, note.style);
   return style ? { ...note, style } : note;
 }
 
@@ -122,6 +123,7 @@ export function styleTimingTrack(diagram: StyleEnvironment, track: TimingTrack):
   // https://plantuml.com/timing-diagram
   const signalStyle = resolveStyle(diagram, {
     target: 'signal', id: track.id, kind: track.mode, stereotype: track.styleClasses,
+    stereotypeOrder: track.styleClasses, styleClasses: track.styleClasses,
   }, track.signalStyle);
   return style || signalStyle ? { ...track, style, signalStyle } : track;
 }
