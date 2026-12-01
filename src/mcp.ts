@@ -324,6 +324,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         reference: 'docs/document-sets.md',
       },
       graphNotation: umlVersion ? selectedGraph : notation,
+      associationQualifiers: textCapabilities.associationQualifiers,
       graph: {
         classifierNotation: textCapabilities.classifierNotations,
         classifierSymbol: textCapabilities.classifierSymbols,
@@ -334,6 +335,10 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
           'display', 'literalPrefix', 'filterAsField', 'displayKind', 'textStyle', 'visibilityIconStyle', 'mandatoryIconStyle',
           'link'] as const satisfies readonly (keyof Exclude<Member, string>)[],
         memberPresentation: textCapabilities.memberPresentation,
+        memberLinks: textCapabilities.memberLinks,
+        mandatoryMembers: textCapabilities.mandatoryMembers,
+        visibilityIcons: textCapabilities.visibilityIcons,
+        relationshipEndLabels: textCapabilities.relationshipEndLabels,
         interfaceNotation: 'A Class Interface with circle notation uses a measured lollipop. A named compact classifier symbol retains its ordinary relationship markers. An anonymous source stem creates a distinct Interface occurrence.',
         anonymousInterfaces: textCapabilities.anonymousInterfaces,
       },

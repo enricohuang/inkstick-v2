@@ -135,3 +135,35 @@ test('classifier view descriptors match the SDK vocabulary and live MCP graph di
   assert.equal(model.nodes[1].kind, 'interface');
   assert.deepEqual(model.nodes.slice(2).map(node => node.classifierSymbol), classifierSymbols);
 });
+
+test('member glyph, reception and end caption capabilities reach both live discovery surfaces', async () => {
+  const graphTopics = ['memberLinks', 'mandatoryMembers', 'visibilityIcons', 'relationshipEndLabels'];
+  for (const topic of [...graphTopics, 'associationQualifiers']) {
+    const { reference, evidence } = textCapabilities[topic];
+    await access(new URL('../' + reference, import.meta.url));
+    if (evidence) await access(new URL('../' + evidence, import.meta.url));
+  }
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { text, graph, associationQualifiers } = (await notations({ umlVersion })).structuredContent;
+    for (const topic of graphTopics) {
+      assert.deepEqual(text[topic], textCapabilities[topic]);
+      assert.deepEqual(graph[topic], textCapabilities[topic]);
+    }
+    assert.deepEqual(text.associationQualifiers, textCapabilities.associationQualifiers);
+    assert.deepEqual(associationQualifiers, textCapabilities.associationQualifiers);
+  }
+  const example = async name => parseText(await readFile(new URL('../examples/' + name, import.meta.url), 'utf8'));
+  const members = await example('source-member-links.ink');
+  assert.deepEqual(textCapabilities.memberLinks.fields.map(field => members.edges[0][field]), ['id', 'orderId']);
+  assert.ok(textCapabilities.mandatoryMembers.fields.every(field => Object.hasOwn(MemberPresentationSchema.shape, field)));
+  const mandatory = await example('mandatory-member-source.ink');
+  assert.ok(mandatory.nodes[0].attributes.some(row => row.mandatory));
+  const ends = await example('relationship-paired-ends.ink');
+  const paired = ends.edges.find(edge => edge.sourceEndLabels && edge.targetEndLabels);
+  assert.ok(paired);
+  for (const field of textCapabilities.relationshipEndLabels.fields)
+    assert.deepEqual(Object.keys(paired[field]).sort(), [...textCapabilities.relationshipEndLabels.parts].sort());
+  const qualified = await example('association-qualifiers.ink');
+  assert.deepEqual([qualified.edges[0].sourceQualifierLabel, qualified.edges[0].targetQualifierLabel],
+    ['bay: BayCode', 'dispatch window']);
+});
