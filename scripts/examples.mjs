@@ -589,6 +589,7 @@ const exampleEntries = [
   ['sequence-message-style-classes-source', 'sequence-message-style-classes-source.ink'],
   ['sequence-parallel-message-rows', 'sequence-parallel-message-rows.json'],
   ['sequence-parallel-source', 'sequence-parallel-source.ink'],
+  ['sequence-parallel-notes', 'sequence-parallel-notes.json'],
   ['sequence-note-appearance', 'sequence-note-appearance.json'],
   ['sequence-note-style-source', 'sequence-note-style-source.ink'],
   ['sequence-message-class-width', 'sequence-message-class-width.ink'],

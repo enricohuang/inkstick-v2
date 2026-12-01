@@ -988,6 +988,7 @@ export const SequenceNoteOptionsSchema = z.strictObject({
   position: z.enum(['over', 'left', 'right', 'across']).optional(),
   shape: z.enum(['folded', 'rectangle', 'hexagon']).optional(),
   aligned: z.boolean().optional(),
+  parallel: z.boolean().optional(),
   link: HyperlinkSchema.optional(),
   styleClasses: styleClasses.optional(),
   style: StyleSchema.optional(),

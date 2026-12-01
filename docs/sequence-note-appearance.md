@@ -26,3 +26,15 @@ and nest `.receipt` inside the role to select `<<receipt>>` notes. Flat
 document-wide defaults. Run `npm run examples -- sequence-note-style-source`.
 
 [Runnable compact example](../examples/sequence-note-style-source.ink) · [PlantUML Style, user-defined selectors](https://plantuml.com/style-evolution) · [PlantUML Skinparam, typography](https://plantuml.com/skinparam)
+
+## Notes on a parallel row
+
+Set `parallel: true` on a note in JSON or in the Sequence builder to
+tie it to the preceding view row. If the note would cover a message
+shaft or created participant, the renderer moves the measured box
+below the obstruction. A dotted leader retains the shared row anchor.
+Use `aligned` for consecutive notes with matching top edges.
+
+Run `npm run examples -- sequence-parallel-notes` to see a note that
+fits beside an arrow and a relocated note with a leader.
+[Dispatch notes example](../examples/sequence-parallel-notes.json) · [PlantUML Sequence diagrams](https://plantuml.com/sequence-diagram)

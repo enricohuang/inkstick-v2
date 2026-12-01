@@ -1,6 +1,6 @@
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import type { Diagnostic } from '../diagnostics.js';
-import { scopeParallelMessagePlacements, type MessageBandMetrics, type ParallelMessagePlacement } from './sequence-message-bands.js';
+import { scopeParallelPlacements, type MessageBandMetrics, type NoteBandMetrics } from './sequence-message-bands.js';
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment, TextStyle } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
@@ -539,7 +539,33 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const captionPlacement = (alignment: TextAlignment | undefined, captions: readonly CaptionRow[]) => alignment && {
     alignment, captionWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont))),
   };
-  const measureBandItem = (event: Message): MessageBandMetrics => {
+  const notes = new Map<SequenceNote, { row: SequenceNoteRow; anchorX: number }>();
+  const prepareNote = (event: SequenceNote) => {
+    const existing = notes.get(event);
+    if (existing) return existing;
+    const across = event.position === 'across';
+    const covered = across ? lifelines : event.over.map(id => lifelines[indices.get(id)!]!);
+    const side = sideNotes.get(event);
+    const axis = side ? lifelines[side.column]!.x : 0;
+    const left = side ? axis + (side.side === 'left' ? -20 - side.width : 20)
+      : Math.min(...covered.map(line => line.x - line.width / 2));
+    // Reuse the measured side width. Subtracting translated
+    // coordinates can round a snug caption below its wrap threshold.
+    const width = side?.width ?? Math.max(...covered.map(line => line.x + line.width / 2)) - left;
+    // The across row spans the measured axes. Its reported coverage
+    // follows the visible authored roster before visual order is applied.
+    const styled = styledNotes.get(event)!;
+    const viewEvent = across ? { ...styled, over: visible.map(participant => participant.id) } : styled;
+    const row = measureSequenceNote(viewEvent, left, width, 0, text, numberedCaptions.get(event));
+    const result = { row, anchorX: side ? axis : left + width / 2 };
+    notes.set(event, result);
+    return result;
+  };
+  const measureBandItem = (event: Message | SequenceNote): MessageBandMetrics | NoteBandMetrics => {
+    if (event.type === 'note') {
+      const { row, anchorX } = prepareNote(event);
+      return { note: event, left: row.bounds.x, right: row.bounds.x + row.bounds.width, height: row.bounds.height, anchorX };
+    }
     const row = measurements.get(event)!;
     const source = typeof event.from === 'string' ? lifelines[indices.get(event.from)!] : undefined;
     const target = typeof event.to === 'string' ? lifelines[indices.get(event.to)!] : undefined;
@@ -562,16 +588,23 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     const topClearance = creates && target
       ? sequenceHeadGeometry[target.participant.kind].createY ?? target.headerHeight / 2 + (sequenceHeadGeometry[target.participant.kind].createBias ?? 0)
       : 0;
-    return { message: event, shaft, left: start - 8, right: start + row.labelWidth + 8, topClearance, arrival,
+    const created = creates && target ? { left: to - target.width / 2, right: to + target.width / 2,
+      top: arrival - topClearance, bottom: arrival - topClearance + target.headerHeight } : undefined;
+    return { message: event, shaft, left: start - 8, right: start + row.labelWidth + 8, topClearance, arrival, created,
       captionHeight: row.captionRows ? captionRowsHeight(row.captionRows) : row.lines.length * LINE_HEIGHT };
   };
   const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame, path = 'events') => {
-    const parallel = scopeParallelMessagePlacements(events, measureBandItem, LINE_HEIGHT, index => {
+    const parallel = scopeParallelPlacements(events, measureBandItem, LINE_HEIGHT, index => {
       placementDiagnostics.push({ severity: 'warning', code: 'sequence-parallel-shaft-overlap', path: path + '.' + index + '.parallel',
         message: 'Intersecting parallel message shafts use separate measured bands to keep each message visible.',
         hint: 'Disjoint shafts retain alignment. The event order and sender and receiver stay in their authored scope.' });
     });
-    const bands = new Map<ParallelMessagePlacement['band'], number>();
+    const bands = new Map<{ above: number; below: number }, number>();
+    const baseline = (band: { above: number; below: number }) => {
+      const send = bands.get(band) ?? y + band.above;
+      bands.set(band, send);
+      return send;
+    };
     for (const [eventIndex, event] of events.entries()) {
       const eventPath = path + '.' + eventIndex;
       switch (event.type) {
@@ -581,12 +614,9 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const self = typeof event.from === 'string' && event.from === event.to;
           const captionHeight = content.captionRows ? captionRowsHeight(content.captionRows) : content.lines.length * LINE_HEIGHT;
           const below = event.labelPosition === 'below';
-          const preference = parallel.get(event);
-          let send = below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT);
-          if (preference) {
-            send = bands.get(preference.band) ?? y + preference.band.above;
-            bands.set(preference.band, send);
-          }
+          const candidate = parallel.get(event);
+          const preference = candidate?.kind === 'message' ? candidate : undefined;
+          const send = preference ? baseline(preference.band) : below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT);
           const placed: MessageRow = {
             ...content, y: send, ...(preference && { captionTop: send + preference.captionOffset }),
             ...(labelX !== undefined && { labelX }),
@@ -697,28 +727,19 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           break;
         }
         case 'note': {
-          const across = event.position === 'across';
-          const covered = across ? lifelines : event.over.map(id => lifelines[indices.get(id)!]!);
-          const side = sideNotes.get(event);
-          const axis = side ? lifelines[side.column]!.x : 0;
-          const left = side ? axis + (side.side === 'left' ? -20 - side.width : 20)
-            : Math.min(...covered.map(line => line.x - line.width / 2));
-          // Reuse the measured side width. Subtracting translated
-          // coordinates can round a snug caption below its wrap threshold.
-          const width = side?.width ?? Math.max(...covered.map(line => line.x + line.width / 2)) - left;
-          // The across row spans the measured axes. Its reported coverage
-          // follows the visible authored roster before visual order is applied.
-          const styled = styledNotes.get(event)!;
-          const viewEvent = across ? { ...styled, over: visible.map(participant => participant.id) } : styled;
           // PlantUML Sequence, "Several notes aligned at the same level".
           // Successive aligned notes share one top. The row cursor keeps
           // the largest occupied height within the group.
           // https://plantuml.com/sequence-diagram
           const previous = event.aligned ? rows.at(-1) : undefined;
-          const top = previous?.event.type === 'note' ? previous.y : y;
-          const note = measureSequenceNote(viewEvent, left, width, top, text, numberedCaptions.get(event));
-          rows.push({ ...note, ...(paged && { page, index: rows.length }) });
-          y = Math.max(y, top + note.bounds.height + 50);
+          const { row } = prepareNote(event);
+          const position = parallel.get(event);
+          const band = position?.kind === 'note' ? position : undefined;
+          const shared = band && baseline(band.band);
+          const top = band && shared !== undefined ? shared + band.bodyOffset : previous?.event.type === 'note' ? previous.y : y;
+          const leader = band?.anchorX !== undefined && shared !== undefined ? { noteAnchorX: band.anchorX, noteAnchorY: shared } : undefined;
+          rows.push({ ...row, y: top, ...leader, ...(paged && { page, index: rows.length }) });
+          y = Math.max(y, band && shared !== undefined ? shared + band.band.below : top + row.bounds.height + 50);
           break;
         }
         case 'group': {

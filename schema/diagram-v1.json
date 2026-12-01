@@ -15932,6 +15932,9 @@
             "aligned": {
               "type": "boolean"
             },
+            "parallel": {
+              "type": "boolean"
+            },
             "link": {
               "$ref": "#/$defs/Hyperlink"
             },

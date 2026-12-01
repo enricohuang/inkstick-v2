@@ -10,6 +10,8 @@ import { FONT_SIZE, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.j
 export interface SequenceNoteRow {
   event: SequenceNote;
   y: number;
+  noteAnchorX?: number;
+  noteAnchorY?: number;
   bounds: { x: number; width: number; height: number };
   lines: string[];
   captions?: StyledCaptionRow[];
@@ -62,6 +64,13 @@ export function drawSequenceNote(canvas: DrawingSurface, row: SequenceNoteRow, i
     ? [{ x: x + corner, y }, { x: right - corner, y }, { x: right, y: y + height / 2 },
       { x: right - corner, y: bottom }, { x: x + corner, y: bottom }, { x, y: y + height / 2 }]
     : [{ x, y }, { x: right - corner, y }, { x: right, y: y + corner }, { x: right, y: bottom }, { x, y: bottom }];
+  const { noteAnchorX, noteAnchorY } = row;
+  if (noteAnchorX !== undefined && noteAnchorY !== undefined) {
+    const landing = Math.max(x + 12, Math.min(right - 12, noteAnchorX));
+    canvas.group(`data-note-leader="${index}" data-note-anchor-x="${noteAnchorX}" data-note-anchor-y="${noteAnchorY}"`, () =>
+      canvas.line([{ x: noteAnchorX, y: noteAnchorY }, { x: landing, y }], key + ':leader', false,
+        { color, dash: [2, 4], roughness: 0 }));
+  }
   canvas.group('data-event="note"', () => {
     const box = { x, y, width, height };
     const distance = shadowDistance(style, box);

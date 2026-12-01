@@ -1,0 +1,16 @@
+{
+  "type": "sequence",
+  "title": "Dispatch notes and live traffic",
+  "participants": [
+    { "id": "Desk", "label": "Dispatch desk" },
+    { "id": "Van", "label": "Collection van" },
+    { "id": "Archive", "label": "Archive clerk" }
+  ],
+  "events": [
+    { "type": "message", "id": "reserve", "from": "Desk", "to": "Van", "label": "Reserve collection slot" },
+    { "type": "note", "over": ["Archive"], "parallel": true, "shape": "rectangle", "label": "Retain the handoff time", "style": { "background": "#daece3" } },
+    { "type": "message", "id": "record", "from": "Desk", "to": "Archive", "label": "Record the reservation" },
+    { "type": "note", "over": ["Van"], "parallel": true, "label": "Leave the route unobstructed", "style": { "text": { "size": 15 } } },
+    { "type": "message", "id": "done", "from": "Archive", "to": "Desk", "kind": "reply", "label": "Filed" }
+  ]
+}

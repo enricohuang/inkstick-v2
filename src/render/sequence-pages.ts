@@ -92,6 +92,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const rows = localRows.map(row => ({
     ...row, y: row.y + shift,
     ...('delayEnd' in row && { delayEnd: row.delayEnd + shift }),
+    ...('noteAnchorY' in row && row.noteAnchorY !== undefined && { noteAnchorY: row.noteAnchorY + shift }),
     ...('captionTop' in row && row.captionTop !== undefined && { captionTop: row.captionTop + shift }),
     ...('receiveY' in row && row.receiveY !== undefined && { receiveY: Math.min(bottom, row.receiveY + shift) }),
   }));
