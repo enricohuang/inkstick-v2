@@ -1,7 +1,7 @@
 import type { DiagramNode } from '../model.js';
 import type { DrawingSurface } from './canvas.js';
 import type { PlacedNode } from './graph.js';
-import { memberCompartmentHeight, type MeasuredMember } from './members.js';
+import { drawMemberVisibility, memberCompartmentHeight, type MeasuredMember } from './members.js';
 import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
 
@@ -62,9 +62,9 @@ export function drawLocalContainer(canvas: DrawingSurface, placed: PlacedNode): 
       let rowTop = sectionTop + 7;
       for (const row of rows) {
         canvas.group(`data-member-key="${row.key}"`, () => {
-          if (row.icon) canvas.visibilityIcon(x + 20, rowTop + 7, row.icon.size, row.icon.visibility);
+          drawMemberVisibility(canvas, row, x + 20, rowTop, node.id);
           canvas.link(row.link, () => drawStyledCaption(canvas, row, x + 20 + row.leadingWidth, x + width - 20,
-            rowTop, 'left', style?.background));
+            rowTop + (row.captionOffset ?? 0), 'left', style?.background));
         });
         rowTop += row.height ?? LINE_HEIGHT;
       }

@@ -64,7 +64,9 @@ test('the Class visibility mark survives a structured caption in the same node',
   const result=await render(model);
   const dom=xml(result.svg);
   const feature=tagged(dom,'g','data-member-key','attributes.0')[0];
-  assert.ok(tagged(feature,'polygon','data-visibility-icon','protected').length);
+  const glyph=tagged(feature,'g','data-visibility-icon','protected')[0];
+  assert.ok(glyph.getElementsByTagName('path').length);
+  assert.equal(result.layout.nodes[0].compartments[0][0].glyph.shape,'diamond');
   assert.equal(tagged(feature,'g','data-rich-block','list').length,0);
   assert.equal(Array.from(feature.getElementsByTagName('text'))[0].textContent,'reference: String');
 });

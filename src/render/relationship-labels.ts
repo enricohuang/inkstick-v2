@@ -6,7 +6,8 @@ import type { PlacedEdge, PlacedEdgeLabel } from './graph.js';
 import { drawStyledCaption, measureStyledCaption, styledCaptionExtent } from './styled-caption.js';
 import { resolveTextColor } from './text-color.js';
 import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
-import { drawRelationshipGlyph, relationshipGlyph, visibilityCaption, type RelationshipGlyph } from './relationship-visibility.js';
+import { relationshipGlyph, visibilityCaption } from './relationship-visibility.js';
+import { drawVisibilityGlyph, type VisibilityGlyph } from './visibility-glyph.js';
 
 const readingSpace = 20;
 const fontSize = 15;
@@ -14,7 +15,7 @@ export interface RelationshipGlyphRow {
   text: string;
   height: number;
   leadingWidth: number;
-  glyph?: RelationshipGlyph;
+  glyph?: VisibilityGlyph;
 }
 export type RelationshipNameMetrics = Pick<PlacedEdgeLabel, 'lines' | 'width' | 'height' | 'styledRows' | 'rows' | 'readingColor'>;
 
@@ -117,7 +118,7 @@ export function drawRelationshipName(surface: DrawingSurface, placed: PlacedEdge
   const background = label.inlineNode ? (frame?.fill === 'none' ? page : frame?.background ?? page) : undefined;
   const first = body.rows?.[0];
   const leadingWidth = first?.leadingWidth ?? 0;
-  if (first?.glyph) drawRelationshipGlyph(surface, first.glyph, body.x + 4, body.y + first.height / 2, key);
+  if (first?.glyph) drawVisibilityGlyph(surface, first.glyph, body.x + 4, body.y + first.height / 2, key);
   const rows = leadingWidth ? { ...body, x: body.x + leadingWidth } : body;
   drawRelationshipRows(surface, rows, body.width - leadingWidth - (direction ? readingSpace : 0), background);
   if (direction) {

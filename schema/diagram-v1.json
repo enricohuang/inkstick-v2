@@ -1091,6 +1091,9 @@
                   "package"
                 ]
               },
+              "visibilityIcons": {
+                "$ref": "#/$defs/VisibilityIcons"
+              },
               "attributes": {
                 "default": [],
                 "type": "array",
@@ -1125,6 +1128,9 @@
                             "protected",
                             "package"
                           ]
+                        },
+                        "visibilityIconStyle": {
+                          "$ref": "#/$defs/FrameStyle"
                         },
                         "static": {
                           "type": "boolean"
@@ -1202,6 +1208,9 @@
                             "protected",
                             "package"
                           ]
+                        },
+                        "visibilityIconStyle": {
+                          "$ref": "#/$defs/FrameStyle"
                         },
                         "static": {
                           "type": "boolean"
@@ -1291,6 +1300,9 @@
                         "protected",
                         "package"
                       ]
+                    },
+                    "visibilityIconStyle": {
+                      "$ref": "#/$defs/FrameStyle"
                     },
                     "static": {
                       "type": "boolean"
@@ -12899,6 +12911,38 @@
         }
       ]
     },
+    "VisibilityIcons": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "styles": {
+          "type": "object",
+          "properties": {
+            "public": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "private": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "protected": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "package": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "mandatory": {
+              "$ref": "#/$defs/FrameStyle"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "MemberCompartment": {
       "type": "object",
       "properties": {
@@ -12960,6 +13004,9 @@
                               "protected",
                               "package"
                             ]
+                          },
+                          "visibilityIconStyle": {
+                            "$ref": "#/$defs/FrameStyle"
                           },
                           "static": {
                             "type": "boolean"
@@ -13047,6 +13094,9 @@
                               "protected",
                               "package"
                             ]
+                          },
+                          "visibilityIconStyle": {
+                            "$ref": "#/$defs/FrameStyle"
                           },
                           "static": {
                             "type": "boolean"
@@ -13136,6 +13186,9 @@
                           "package"
                         ]
                       },
+                      "visibilityIconStyle": {
+                        "$ref": "#/$defs/FrameStyle"
+                      },
                       "static": {
                         "type": "boolean"
                       },
@@ -13180,38 +13233,6 @@
       "required": [
         "visibility"
       ],
-      "additionalProperties": false
-    },
-    "VisibilityIcons": {
-      "type": "object",
-      "properties": {
-        "size": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 2147483647
-        },
-        "styles": {
-          "type": "object",
-          "properties": {
-            "public": {
-              "$ref": "#/$defs/FrameStyle"
-            },
-            "private": {
-              "$ref": "#/$defs/FrameStyle"
-            },
-            "protected": {
-              "$ref": "#/$defs/FrameStyle"
-            },
-            "package": {
-              "$ref": "#/$defs/FrameStyle"
-            },
-            "mandatory": {
-              "$ref": "#/$defs/FrameStyle"
-            }
-          },
-          "additionalProperties": false
-        }
-      },
       "additionalProperties": false
     },
     "GraphEdgeStyle": {

@@ -1,0 +1,28 @@
+{
+  "type": "class",
+  "title": "Receipt counter and ledger",
+  "visibilityIcons": { "size": 18, "styles": { "private": { "background": "wheat" } } },
+  "styleRules": [
+    { "selector": { "target": "visibility-icon", "visibility": "private" }, "style": { "color": "navy", "width": 2 } }
+  ],
+  "nodes": [
+    {
+      "id": "Counter", "kind": "class",
+      "visibilityIcons": { "size": 28 },
+      "attributes": [
+        { "name": "receiptNumber", "type": "String", "visibility": "private" },
+        { "name": "publicLabel", "type": "String", "visibility": "public" }
+      ],
+      "operations": [
+        { "name": "issueCopy", "visibility": "private" },
+        { "name": "reconcile", "visibility": "protected", "visibilityIconStyle": { "background": "gold", "fill": "cross-hatch" } }
+      ]
+    },
+    {
+      "id": "Ledger", "kind": "class", "visibilityIcons": { "size": 0 },
+      "attributes": [{ "name": "sequence", "type": "Integer", "visibility": "private" }]
+    },
+    { "id": "Note", "kind": "note", "label": "Retain the receipt ID", "attachment": { "of": "Counter", "member": "receiptNumber", "position": "right" } }
+  ],
+  "edges": [{ "id": "Write", "from": "Counter", "to": "Ledger", "kind": "dependency", "fromMember": "issueCopy", "label": "record the return" }]
+}

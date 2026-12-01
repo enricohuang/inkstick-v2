@@ -147,6 +147,7 @@ glyph paint and explicit marker suppression with the semantic ends retained.
 [Compact graph endpoint colors](../examples/graph-head-color-source.ink)
 demonstrate source-ordered `HeadColor` and `ArrowHeadColor`.
 [Visibility glyph paint rules](visibility-caption-paint.md) can select the Graph caption's visibility, edge identity and relationship kind.
+[Class and Object visibility glyphs](member-visibility-glyphs.md) render measured row icons with per-owner and per-row configuration.
 [Graph relationship classes](../examples/graph-relationship-classes.ink)
 show ordered source style groups, scoped head paint and whole-link URLs.
 [Graph qualified shaft styles](../examples/graph-qualified-shafts.ink)

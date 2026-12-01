@@ -1,9 +1,12 @@
-import type { Diagram, DiagramEdge, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, VisibilityIcons } from './model.js';
+import { nodeNotation } from './classifier-symbols.js';
+import { descriptionShapeOf } from './description-shapes.js';
+import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, VisibilityIcons } from './model.js';
 import { visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
 import { recordStyleSelection } from './style-trace.js';
+import { nodeStereotypes } from './stereotypes.js';
 
 export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
 export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'spotLabel' | 'visibility'> & {
@@ -117,4 +120,14 @@ export function styleRelationshipVisibility(diagram: GraphDiagram, edge: Diagram
   if (!caption) return edge;
   const icons = resolveVisibilityIcons(diagram, { id: edge.id, kind: edge.kind }, iconRules, diagram.visibilityIcons, caption.visibilityIcons);
   return icons ? { ...edge, labelPresentation: { ...caption, visibilityIcons: icons } } : edge;
+}
+
+export function styleMemberVisibility(diagram: GraphDiagram, node: DiagramNode, iconRules: readonly StyleRule[]): DiagramNode {
+  const notation = nodeNotation(node);
+  const stereotypes = nodeStereotypes(node);
+  const subject = { id: node.id, kind: node.kind, descriptionShape: descriptionShapeOf(node),
+    notation: notation === 'classifier-box' || notation === 'object-map' ? notation : undefined,
+    stereotype: stereotypes, stereotypeOrder: stereotypes, styleClasses: node.styleClasses } as const;
+  const icons = resolveVisibilityIcons(diagram, subject, iconRules, diagram.visibilityIcons, node.visibilityIcons);
+  return icons ? { ...node, visibilityIcons: icons } : node;
 }

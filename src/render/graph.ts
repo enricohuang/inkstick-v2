@@ -6,7 +6,7 @@ import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from '
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
-import { resolveSpotStyle, resolveStyle, styleRelationshipVisibility } from '../styles.js';
+import { resolveSpotStyle, resolveStyle, styleMemberVisibility, styleRelationshipVisibility } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { expandGraphAspect } from './graph-aspect.js';
 import { inheritanceBranch, placeInheritanceReceptions, type InheritanceGroup } from './inheritance-receptions.js';
@@ -62,7 +62,7 @@ import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-ma
 import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
-import { measureCompartments, memberCompartmentHeight, type MeasuredMember, type MemberCompartmentView } from './members.js';
+import { drawMemberVisibility, measureCompartments, memberCompartmentHeight, type MeasuredMember, type MemberCompartmentView } from './members.js';
 import { classifierTextStyles, partitionCaptionRules, styleGraphElement, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
@@ -263,6 +263,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     return restoreSingleSwimlane(layout, diagram, singleLane.lane, direction);
   }
   const diagramRules = orderedDiagramRules(diagram);
+  const iconRules = diagramRules.filter(({ selector }) => selector.target === 'visibility-icon');
   const hasSpotRules = diagramRules.some(({ selector }) => selector.target === 'spot');
   const partitionRules = partitionCaptionRules(diagramRules);
   const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
@@ -270,10 +271,10 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     (selector.target === 'node' || selector.target === 'element') &&
     (hasBoxCorners(style) || 'shadow' in style && style.shadow !== undefined));
   const paintClassifier = (node: DiagramNode) => {
-    const owner = applyClassifierShape(node, shapeRules);
+    const owner = applyClassifierShape(iconRules.length ? styleMemberVisibility(diagram, node, iconRules) : node, shapeRules);
     return elementRules.length && classifierBlockKinds.has(node.kind) ? styleGraphElement(owner, elementRules) : owner;
   };
-  if (elementRules.length || shapeRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(paintClassifier) };
+  if (elementRules.length || shapeRules.length || iconRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(paintClassifier) };
   const compactRules = diagramRules.filter(rule => rule.selector.target === 'node' ||
     (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
   const actorRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
@@ -306,7 +307,6 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     }) };
   }
   const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
-  const iconRules = diagramRules.filter(({ selector }) => selector.target === 'visibility-icon');
   if (edgeRules.length || iconRules.length) diagram = { ...diagram, edges: diagram.edges.map(edge => {
     const painted = edgeRules.length ? styleRelationship(edge, edgeRules) : edge;
     return iconRules.length ? styleRelationshipVisibility(diagram, painted, iconRules) : painted;
@@ -1222,14 +1222,14 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
         let top = y + (title.length ? titleHeight + 12 : 7);
         for (const row of rows.slice(title.length)) {
           canvas.group(`data-member-key="${row.key}"`, () => {
-            if (row.icon) canvas.visibilityIcon(node.x + 20, top + 7, row.icon.size, row.icon.visibility);
+            drawMemberVisibility(canvas, row, node.x + 20 + inset, top, node.node.id);
             // PlantUML "Using Hyperlinks", "Links in class diagram" gives
             // fields and methods their own destination. Link each measured
             // caption line so visibility glyphs retain the classifier's
             // scope and inline spans keep their independent anchors.
             // https://plantuml.com/link
             canvas.link(row.link, () => drawStyledCaption(canvas, row,
-              node.x + 20 + row.leadingWidth + inset, node.x + bodyWidth - 20 - inset, top, 'left', node.node.style?.background));
+              node.x + 20 + row.leadingWidth + inset, node.x + bodyWidth - 20 - inset, top + (row.captionOffset ?? 0), 'left', node.node.style?.background));
           });
           top += row.height ?? LINE_HEIGHT;
         }

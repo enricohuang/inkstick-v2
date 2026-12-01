@@ -1,6 +1,6 @@
 import { classifierSpot } from '../classifier-notations.js';
 import { matchesNodeViewRule } from '../view-selectors.js';
-import { memberSelectorOwner, visibilitySymbols, type MemberEntry } from '../members.js';
+import { memberDisplaysMethod, memberSelectorOwner, memberVisibility, type MemberEntry } from '../members.js';
 import type { DiagramNode, Member, NodeKind, Spot, ViewRule, Visibility } from '../model.js';
 
 interface CompartmentView {
@@ -60,17 +60,13 @@ export function visibleClassifierSpot(node: DiagramNode, view?: ClassifierView):
   if (label) return { label, color: '#ADD1B2' };
 }
 
-const visibilityPrefixes = new Map(Object.entries(visibilitySymbols).map(([name, prefix]) => [prefix, name as Visibility]));
-
 export function visibleMember(member: Member, operation: boolean, node: DiagramNode, view?: ClassifierView): boolean {
   if (!view) return true;
   // A structured row may intentionally render an escaped prefix as literal
-  // text. Its visibility comes from the field, not the displayed character.
-  const visibility = typeof member === 'string' ? visibilityPrefixes.get(member[0] ?? '') : member.visibility;
+  // text with an independent visibility field.
+  const visibility = memberVisibility(member);
   if (!visibility) return true;
-  const method = typeof member === 'object' && member.displayKind
-    ? member.displayKind === 'method'
-    : operation || node.kind === 'object' && (typeof member === 'string' ? member : member.display ?? member.name).includes('(');
+  const method = memberDisplaysMethod(member, operation, node);
   return !(method ? view.operations : view.attributes).hiddenVisibilities.has(visibility);
 }
 

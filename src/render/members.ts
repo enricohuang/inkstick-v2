@@ -1,16 +1,21 @@
 import { hasRichBlock } from '../rich-blocks.js';
 import { withTextAppearance } from '../text-appearance.js';
-import { compartmentMemberEntries, displayedBodyMember, memberLine, visibilitySymbols } from '../members.js';
+import { compartmentMemberEntries, displayedBodyMember, memberDisplaysMethod, memberLine, memberVisibility, visibilitySymbols } from '../members.js';
 import type { DiagramNode, GraphDiagram, Hyperlink, Member, MemberCompartment, TextStyle, Visibility } from '../model.js';
+import { escapeRichLiteral } from '../rich-text.js';
+import type { DrawingSurface } from './canvas.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 import { visibleMember, type ClassifierView } from './classifier-view.js';
 import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
+import { drawVisibilityGlyph, visibilityGlyph, type VisibilityGlyph } from './visibility-glyph.js';
 
 export interface MeasuredMember extends StyledCaptionRow {
   key: string;
   leadingWidth: number;
   link?: Hyperlink;
-  icon?: { visibility: Visibility; size: number };
+  glyph?: VisibilityGlyph;
+  terminalIcon?: { visibility: Visibility; size: number };
+  captionOffset?: number;
 }
 
 export interface MemberCompartmentView {
@@ -24,32 +29,43 @@ interface MemberCompartments {
   views?: MemberCompartmentView[];
 }
 
-const visibilities = Object.entries(visibilitySymbols) as [Visibility, string][];
-
 export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, text: TextMetrics, typography?: TextStyle,
   view?: ClassifierView): MemberCompartments {
-  const iconSize = diagram.visibilityIcons?.size ?? 6;
+  const iconSize = node.visibilityIcons?.size ?? diagram.visibilityIcons?.size ?? (text.terminal ? 6 : 10);
   const measure = (member: Member, key: string, operation: boolean, localStyle?: TextStyle): MeasuredMember[] => {
     const line = memberLine(member, operation);
-    const literalPrefix = typeof member === 'object' && member.display !== undefined && member.literalPrefix;
-    const allowBlocks = !literalPrefix && (typeof member === 'string' || member.display !== undefined);
+    const authored = typeof member === 'object' ? member : undefined;
+    const literalPrefix = authored?.display !== undefined && authored.literalPrefix;
+    const allowBlocks = !literalPrefix && (!authored || authored.display !== undefined);
     const blockSource = allowBlocks && text.richBlock && hasRichBlock(line.text);
     // Class member visibility is semantic. A raw heading or list in a
     // display row consumes its marker as caption syntax instead.
-    const prefix = literalPrefix || blockSource ? undefined : visibilities.find(([, symbol]) => line.text.startsWith(symbol));
-    const icon = iconSize && prefix ? { visibility: prefix[0], size: iconSize } : undefined;
-    const label = icon ? line.text.slice(1).trimStart() : line.text;
+    const visibility = blockSource && !authored ? undefined : memberVisibility(member);
+    const method = memberDisplaysMethod(member, operation, node);
+    const glyph = visibility && !text.terminal ? visibilityGlyph(visibility, method, {
+      'data-member-kind': method ? 'operation' : 'attribute', 'data-member-owner': node.id, 'data-member-key': key,
+    }, diagram.visibilityIcons, node.visibilityIcons, authored?.visibilityIconStyle) : undefined;
+    const terminalIcon = visibility && text.terminal && iconSize ? { visibility, size: iconSize } : undefined;
+    const symbol = visibility && visibilitySymbols[visibility];
+    const hasSymbol = symbol && (line.text.startsWith(symbol) || visibility === 'private' && line.text.startsWith('−'));
+    let label = line.text;
+    if (!literalPrefix && hasSymbol && (glyph || terminalIcon)) label = line.text.slice(1).trimStart();
+    else if (hasSymbol && visibility === 'private' && authored && authored.display === undefined && !text.terminal) label = '−' + line.text.slice(1);
+    else if (diagram.textFormat === 'creole' && (literalPrefix || visibility) && /^[#~]/.test(label))
+      label = escapeRichLiteral(label[0]!) + label.slice(1);
     const emphasis = { italic: line.italic, underline: line.underline };
     const style = localStyle && !text.terminal ? withTextAppearance(typography, localStyle) : typography;
     const captions = style ? measureStyledCaption(label, 360, text, style, emphasis, allowBlocks)
       : measureCaptionRows(label, 360, text, undefined, emphasis, allowBlocks);
-    const link = typeof member === 'object' ? member.link : undefined;
-    return captions.map((caption, index) => ({
-      ...line, ...caption, key,
-      leadingWidth: icon ? iconSize + 11 : 0,
-      ...(icon && index === 0 && { icon }),
-      ...(link && { link }),
-    }));
+    const leadingWidth = glyph ? glyph.envelope + 6 : terminalIcon ? iconSize + 11 : 0;
+    return captions.map((caption, index) => {
+      const rowGlyph = index === 0 ? glyph : undefined;
+      const height = caption.height ?? LINE_HEIGHT;
+      const rowHeight = Math.max(height, rowGlyph?.envelope ?? 0);
+      return { ...line, ...caption, key, leadingWidth, height: rowHeight,
+        ...(rowGlyph && { glyph: rowGlyph, captionOffset: (rowHeight - height) / 2 }),
+        ...(terminalIcon && index === 0 && { terminalIcon }), ...(authored?.link && { link: authored.link }) };
+    });
   };
   const visibleRows = (member: Member, key: string, operation: boolean) =>
     visibleMember(member, operation, node, view) ? measure(member, key, operation) : [];
@@ -114,7 +130,14 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
 
 export function memberCompartmentHeight(rows: readonly MeasuredMember[]): number {
   const text = rows.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
-  return Math.max(LINE_HEIGHT, text, ...rows.map(row => row.icon?.size ?? 0)) + 14;
+  return Math.max(LINE_HEIGHT, text, ...rows.map(row => row.terminalIcon?.size ?? 0)) + 14;
+}
+
+/** The glyph belongs to one source row even when its text wraps. The
+ * full row height participates in note and relationship receptions. */
+export function drawMemberVisibility(canvas: DrawingSurface, row: MeasuredMember, x: number, top: number, owner: string): void {
+  if (row.glyph) drawVisibilityGlyph(canvas, row.glyph, x, top + (row.height ?? LINE_HEIGHT) / 2, `${owner}:${row.key}`);
+  if (row.terminalIcon) canvas.visibilityIcon(x, top + 7, row.terminalIcon.size, row.terminalIcon.visibility);
 }
 
 /** A bound member can wrap across several measured lines in one compartment. */

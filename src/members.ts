@@ -4,6 +4,20 @@ import { boxedClassifierKinds } from './registry.js';
 export const visibilitySymbols: Readonly<Record<Visibility, string>> = {
   public: '+', private: '-', protected: '#', package: '~',
 };
+const visibilityPrefixes = new Map(Object.entries(visibilitySymbols).map(([name, prefix]) => [prefix, name as Visibility]));
+
+export function memberVisibility(member: Member): Visibility | undefined {
+  return typeof member === 'string' ? visibilityPrefixes.get(member[0] ?? '') : member.visibility;
+}
+
+/** An Object slot can look like a method while retaining its Property
+ * or Slot identity. UML 2.5.1 §§9.2.4.1 and 9.9.20 describe the separate
+ * classifier compartments and the connection to the defining feature.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function memberDisplaysMethod(member: Member, operation: boolean, owner: Pick<DiagramNode, 'kind'>): boolean {
+  if (typeof member === 'object' && member.displayKind !== undefined) return member.displayKind === 'method';
+  return operation || owner.kind === 'object' && memberLine(member).text.includes('(');
+}
 
 export interface MemberText {
   text: string;

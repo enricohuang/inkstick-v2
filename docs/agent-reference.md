@@ -238,6 +238,10 @@ Use a `visibility-icon` rule to change the paint of a caption glyph.
 Select a visibility level or edge ID in the rule.
 [Visibility glyph paint](visibility-caption-paint.md)
 
+Set `visibilityIcons` on a classifier or Object to tailor its member glyphs.
+Set `visibilityIconStyle` on an individual row to apply its paint last.
+[Visibility glyphs on Class and Object rows](member-visibility-glyphs.md)
+
 In compact graph source, use `HeadColor` in an `Arrow` stylesheet block or
 write `skinparam ArrowHeadColor`. Each relationship captures the preceding
 head setting. Use a literal color, a two-stop gradient or `none`.

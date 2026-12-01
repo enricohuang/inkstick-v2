@@ -31,7 +31,7 @@ test('each renderer measures compartments with its own bundled font', async () =
 test('zero-size visibility icons use textual markers', async () => {
   const result = await render({ ...account(), visibilityIcons: { size: 0 } });
   assert.deepEqual(result.layout.nodes[0].compartments.map(rows => rows[0].text), [
-    '- balance: Decimal', '+ credit(amount: Decimal): void',
+    '− balance: Decimal', '+ credit(amount: Decimal): void',
   ]);
   assert.doesNotMatch(result.svg, /data-visibility-icon=/);
 });

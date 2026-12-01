@@ -9,7 +9,7 @@ import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
-import { resolveSpotStyle, resolveStyle, styleRelationshipVisibility, type StyleSubject } from './styles.js';
+import { resolveSpotStyle, resolveStyle, styleMemberVisibility, styleRelationshipVisibility, type StyleSubject } from './styles.js';
 
 function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
@@ -36,7 +36,7 @@ function graphStyles(diagram: GraphDiagram, rules: ReturnType<typeof orderedDiag
     });
     const spot = spotRules && classifierSpot(node);
     const spotStyle = spot ? resolveSpotStyle(diagram, subject, node.spot?.color, node.spotStyle, spot.label) : node.spotStyle;
-    return { ...node, style, ports, ...(spotStyle && { spotStyle }),
+    return { ...styleMemberVisibility(diagram, node, iconRules), style, ports, ...(spotStyle && { spotStyle }),
       ...(node.outgoingLabel && { outgoingLabelStyle: outgoingLabelStyle(diagram, node) }),
       headerTextStyle: textPart(diagram, 'node-header', subject, style, node.style, node.headerTextStyle),
       memberTextStyle: textPart(diagram, 'node-member', subject, style, node.style, node.memberTextStyle),
@@ -86,7 +86,7 @@ function interactionStyles(diagram: SequenceDiagram, rules: ReturnType<typeof or
  * rules available for inspection and preserve semantic identities. */
 export function applyStyleRules<T extends Diagram>(diagram: T): T {
   const rules = orderedDiagramRules(diagram);
-  if (!rules.length && !('nodes' in diagram && diagram.visibilityIcons)) return diagram;
+  if (!rules.length && !('nodes' in diagram && (diagram.visibilityIcons || diagram.nodes.some(node => node.visibilityIcons)))) return diagram;
   const authored = diagram.pageStyle;
   const page = resolveStyle(diagram, { target: 'page' }, authored
     && { background: authored.background, margin: authored.margin });

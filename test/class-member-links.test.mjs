@@ -43,7 +43,7 @@ for (const renderer of rendererNames) {
     assert.deepEqual(glyphs.map(glyph => glyph.getAttribute('data-visibility-icon')).sort(), ['private', 'public']);
     assert.ok(glyphs.every(glyph => ancestor(glyph, element => element.localName === 'a')?.getAttribute('href') === owner));
     const disabled = xml(await renderSvg({ ...example, visibilityIcons: { size: 0 } }, { renderer }));
-    assert.equal(caption(links(disabled, field)[0]), '- shipped: Integer');
+    assert.equal(caption(links(disabled, field)[0]), '− shipped: Integer');
     assert.equal(caption(links(disabled, method)[0]), '+ scan(): Receipt');
   });
 

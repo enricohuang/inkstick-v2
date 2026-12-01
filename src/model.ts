@@ -62,12 +62,14 @@ export type Direction = z.infer<typeof DirectionSchema>;
 
 export const VisibilitySchema = z.enum(['public', 'private', 'protected', 'package']);
 export type Visibility = z.infer<typeof VisibilitySchema>;
+const visibilityIconPaint = z.lazy(() => FrameStyleSchema).optional();
 
 export const MemberPresentationSchema = z.strictObject({
   display: text.optional(),
   literalPrefix: z.boolean().optional(),
   displayKind: z.enum(['field', 'method']).optional(),
   visibility: VisibilitySchema.optional(),
+  visibilityIconStyle: visibilityIconPaint,
   static: z.boolean().optional(),
   abstract: z.boolean().optional(),
 });
@@ -99,7 +101,6 @@ export const MemberCompartmentSchema = z.strictObject({
   ])).default([]),
 }).meta({ id: 'MemberCompartment' });
 export type MemberCompartment = z.infer<typeof MemberCompartmentSchema>;
-const visibilityIconPaint = z.lazy(() => FrameStyleSchema).optional();
 export const VisibilityIconsSchema = z.strictObject({
   size: z.number().nonnegative().max(2147483647).optional(),
   styles: z.strictObject({ public: visibilityIconPaint, private: visibilityIconPaint,
@@ -246,6 +247,7 @@ export const NodeSchema = z.strictObject({
   stereotype: text.optional(),
   stereotypes: z.array(NodeStereotypeSchema).min(1).max(64).optional(),
   visibility: VisibilitySchema.optional(),
+  visibilityIcons: VisibilityIconsSchema.optional(),
   attributes: z.array(MemberSchema).default([]),
   operations: z.array(MemberSchema).default([]),
   body: z.array(text).default([]),
