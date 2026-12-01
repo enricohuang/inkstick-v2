@@ -2163,6 +2163,11 @@ header URL for the whole note and caption links for individual phrases.
 Run `npm run examples -- sequence-side-note-source`.
 [Compact Sequence side notes](../examples/sequence-side-note-source.ink) · [PlantUML Sequence, Notes on messages](https://plantuml.com/sequence-diagram)
 
+Apply note `style` directly, or set a reusable `note` rule selected by
+`noteShape` or a value from the note's `styleClasses`. Compact source
+accepts a hidden `<<style>>` after the participant list and a `#color`
+before the caption. [Note appearance guide](sequence-note-appearance.md)
+
 ### Sequence receive rows and executions
 
 In compact Sequence source, use `activate ID` and `deactivate ID` to

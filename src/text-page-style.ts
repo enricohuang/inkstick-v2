@@ -78,7 +78,8 @@ const dividerSkinKey = /^(sequence)?divider(fontcolor|fontsize|fontstyle|fontnam
 const lifelineSkinKey = /^(sequence)?lifeline(backgroundcolor|bordercolor|borderthickness|linestyle|strategy)$/i;
 const delaySkinKey = /^(sequence)?delay(fontcolor|fontsize|fontstyle|fontname)$/i;
 const frameSkinPaint = /^(?:sequence)?(?:group(?:body|header)?|reference(?:header)?)(backgroundcolor|bordercolor|borderthickness|linestyle)$/i;
-const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay|group|reference)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const flatSequenceSkin = /^skinparam(?:locked)?\s+((?:sequence)?(?:divider|lifeline|delay|group|reference|note)[a-z]+)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const noteSkinKey = /^note(backgroundcolor|bordercolor|fontcolor|fontname|fontsize|fontstyle|shadowing)$/;
 const legacyFramePaintParts: Readonly<Record<string, 'body' | 'tab' | 'outline'>> = {
   sequencegroupbackgroundcolor: 'tab', sequencegroupbodybackgroundcolor: 'body',
   sequencegroupbordercolor: 'outline', sequencegroupborderthickness: 'body',
@@ -648,7 +649,8 @@ export class TextPageStyles {
       const value = sequenceStyle[3];
       if (value !== undefined && this.assignLegacySequenceStyle(key, value, location,
         { ...location, column: location.column + sequenceStyle.indices![3]![0] }, sequenceStyle[2])) return true;
-      if (value === undefined && (dividerSkinKey.test(key) || lifelineSkinKey.test(key) || delaySkinKey.test(key) || frameSkinPaint.test(key))) {
+      if (value === undefined && (dividerSkinKey.test(key) || lifelineSkinKey.test(key) || delaySkinKey.test(key) ||
+        frameSkinPaint.test(key) || this.options.sequence && noteSkinKey.test(key))) {
         this.error = this.syntax('A skinparam property needs a value; blocks need separate closing lines.', location);
         return true;
       }
@@ -2488,8 +2490,8 @@ export class TextPageStyles {
       return;
     }
     const noteScope = cssPartScope(scopes, 'note');
-    if (noteScope?.explicit && !this.options.sequence && !this.options.timing) {
-      this.assignGraphNoteCss(noteScope, field, key, value, { ...location, column: declarationColumn }, valueLocation);
+    if (noteScope?.explicit && !this.options.timing) {
+      this.assignNoteCss(noteScope, field, key, value, { ...location, column: declarationColumn }, valueLocation);
       return;
     }
     const portScope = cssPartScope(scopes, 'port');
@@ -2814,6 +2816,11 @@ export class TextPageStyles {
 
   private assignLegacySequenceStyle(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualifier?: string): boolean {
+    const note = this.options.sequence ? noteSkinKey.exec(key) : undefined;
+    if (note) {
+      this.assignLegacyNoteStyle(note[1]!, value, location, valueLocation, qualifier);
+      return true;
+    }
     if (this.assignLegacyDivider(key, value, location, valueLocation, qualifier)) return true;
     if (this.assignLegacyFramePaint(key, value, location, valueLocation, qualifier)) return true;
     const scope: SequenceRoleScope = { diagram: 'sequence', ...(qualifier !== undefined && { stereotype: qualifier.trim() }) };
@@ -2832,6 +2839,30 @@ export class TextPageStyles {
     if (delay[1]) this.assignSequenceCaptionStyle('delay', delay[2]!, value, location, valueLocation, [scope], true);
     else this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
     return true;
+  }
+
+  /** PlantUML Skinparam, “Nested” and “Font color, name and size”.
+   * Direct note parameters share the same role as compact CSS.
+   * https://plantuml.com/skinparam */
+  private assignLegacyNoteStyle(field: string, value: string, location: SourceLocation,
+    valueLocation: SourceLocation, qualifier?: string): void {
+    let style: NoteStyleRule['style'] | undefined;
+    let overflow = false;
+    if (fontProperty(field)) {
+      const parsed = this.readTypography(field, value, location, true);
+      if (parsed) {
+        style = { text: parsed.text };
+        overflow = Boolean(parsed.overflow);
+      }
+    } else if (field === 'shadowing') {
+      const shadow = this.readShapeShadow(value, valueLocation);
+      if (shadow !== undefined) style = { shadow };
+    } else style = this.parseFramePaint(field, value, valueLocation)?.style;
+    if (!style) return;
+    const rule = this.recordRoleStyle({
+      selector: { target: 'note', cascade: 'source-order', ...(qualifier && { stereotype: qualifier.trim() }) }, style,
+    }, location, valueLocation);
+    if (overflow) this.overflowingFontSizes.set(location, [rule]);
   }
 
   /** PlantUML Skinparam, “Font color, name and size” and “Nested”.
@@ -3294,7 +3325,7 @@ export class TextPageStyles {
    * ordered role rules separate from inline ink and from UML stereotypes.
    * https://plantuml.com/style-evolution#7cd6128ffaad52c3
    * https://plantuml.com/style-evolution#faebbd3c7bf835b5 */
-  private assignGraphNoteCss(scope: PartCssScope, field: string, name: string, value: string,
+  private assignNoteCss(scope: PartCssScope, field: string, name: string, value: string,
     origin: SourceLocation, valueLocation: SourceLocation): void {
     if (scope.mixed && !scope.stereotypes?.length) {
       this.warning('Distinct nested style qualifiers do not select a joint note signature.', origin);
@@ -3326,7 +3357,7 @@ export class TextPageStyles {
         const selector: NoteStyleRule['selector'] = {
           target: 'note', cascade: 'source-order',
           ...(stereotype && { stereotypePriority: 'first', stereotype }),
-          ...(diagram ? { diagram } : stereotype && field !== 'maximumwidth'
+          ...(diagram ? { diagram } : !this.options.sequence && stereotype && field !== 'maximumwidth'
             ? { excludeKinds: ['initial', 'final', 'choice'] } : {}),
         };
         this.recordRoleStyle({ selector, style }, origin, valueLocation);

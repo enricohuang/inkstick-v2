@@ -1142,11 +1142,17 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const fields = { over, label, ...(link && { link: link.value }) };
         const event: SequenceEventInput = annotation.type === 'note'
           ? { type: 'note', ...fields, ...(annotation.position && { position: annotation.position }),
-            ...(annotation.shape && { shape: annotation.shape }), ...(annotation.aligned && { aligned: true }) }
+            ...(annotation.shape && { shape: annotation.shape }), ...(annotation.aligned && { aligned: true }),
+            ...(annotation.styleClass && { styleClasses: [annotation.styleClass.value] }),
+            ...(annotation.background && { style: { background: annotation.background.value, fill: 'solid' } }) }
           : { type: 'reference', ...fields };
         const path = append(event, location);
         if (event.type === 'note' && event.position === 'across') acrossNotes.push(event);
         if (link) pageStyles.bindHyperlink(path + '.link', link.value, { ...location, column: location.column + link.column });
+        if (annotation.type === 'note') {
+          if (annotation.styleClass) sourceMap[path + '.styleClasses.0'] = at(annotation.styleClass.column);
+          if (annotation.background) sourceMap[path + '.style.background'] = at(annotation.background.column);
+        }
         if (annotation.type === 'reference') {
           sourceMap[path + '.over'] = location;
           for (const column of annotation.extraLinks ?? []) sourceWarnings.push(withSourceContext({

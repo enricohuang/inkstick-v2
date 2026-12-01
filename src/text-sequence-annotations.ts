@@ -1,7 +1,8 @@
 import type { Hyperlink } from './hyperlinks.js';
-import type { SequenceNote } from './model.js';
+import type { BackgroundPaint, SequenceNote } from './model.js';
 import { readSourceHyperlink } from './text-hyperlinks.js';
 import { readSequenceParticipant, type SequenceParticipantToken } from './text-sequence-names.js';
+import { readSequenceBackground } from './text-sequence-paints.js';
 
 const reference = /^ref\s+over(?=$|\s)\s*/i;
 const note = /^(\/\s*)?(note|hnote|rnote)\s+(over|across|left|right)(?=$|[^\p{L}\p{N}_])\s*/iu;
@@ -21,6 +22,8 @@ interface NoteHeader extends AnnotationHeader {
   shape?: SequenceNote['shape'];
   position?: 'across' | 'left' | 'right';
   aligned?: true;
+  styleClass?: { value: string; column: number };
+  background?: { value: BackgroundPaint; column: number };
 }
 export type SequenceAnnotationHeader = ReferenceHeader | NoteHeader;
 
@@ -120,7 +123,7 @@ function readNoteHeader(line: string): SequenceAnnotationHeader | AnnotationFail
   let bodyStart = opening[0].length;
   const of = side ? /^of\s+/i.exec(line.slice(bodyStart)) : undefined;
   if (of) bodyStart += of[0].length;
-  const implicit = side && !of && (bodyStart === line.length || line[bodyStart] === ':' || line.startsWith('[[', bodyStart));
+  const implicit = side && !of && (bodyStart === line.length || /^(?::|#|<<|\[\[)/.test(line.slice(bodyStart)));
   const found = placement === 'across' || implicit ? { participants: [], column: bodyStart } : readParticipants(line, bodyStart, side);
   if ('message' in found) return found;
   const shape = keyword === 'hnote' ? 'hexagon' : keyword === 'rnote' ? 'rectangle' : undefined;
@@ -129,11 +132,33 @@ function readNoteHeader(line: string): SequenceAnnotationHeader | AnnotationFail
     ...(shape && { shape }), ...(placement !== 'over' && { position: placement }), ...(opening[1] && { aligned: true }),
   };
   let { column } = found;
+  // PlantUML Sequence, “Notes on messages”, and Style, “Adding user
+  // defined style targets”, place the hidden qualifier before the
+  // hyperlink and paint. The first colon still opens the caption.
+  // https://plantuml.com/sequence-diagram
+  // https://plantuml.com/style-evolution
+  if (line.startsWith('<<', column)) {
+    const qualifier = /^<<([^<>]+)>>/.exec(line.slice(column));
+    const value = qualifier?.[1]?.trim();
+    if (!qualifier || !value) return {
+      column, message: 'A note style qualifier needs a nonempty name and closing >>.',
+      hint: 'Write <<name>> before the optional link or color.',
+    };
+    header.styleClass = { value, column };
+    column = skipSpace(line, column + qualifier[0].length);
+  }
   if (line.startsWith('[[', column)) {
     const parsed = readAnnotationLink(line, column);
     if ('message' in parsed) return parsed;
     header.link = { value: parsed.value, column };
     column = parsed.end;
+  }
+  const token = /^#[^\s:]*/.exec(line.slice(column))?.[0];
+  if (token) {
+    const parsed = readSequenceBackground(token, column);
+    if ('code' in parsed) return parsed;
+    header.background = { value: parsed.paint, column };
+    column = skipSpace(line, column + token.length);
   }
   return finishHeader(line, column, header);
 }

@@ -85,6 +85,11 @@ export const textCapabilities = Object.freeze({
     'groups, references and parallel bands', ...interactionFragmentTopics, 'logical pages with globally measured participants',
     'message numbering and decimal formatting', 'duration bands and scoped message anchors', 'participant boxes',
   ],
+  sequenceNotes: {
+    source: ['note over ID <<style>> #COLOR : caption', 'hnote right of ID : caption', 'rnote across : caption'],
+    canonical: ['shape', 'styleClasses', 'style', 'link', 'position'],
+    reference: 'docs/sequence-note-appearance.md',
+  },
   activity: [
     'start/stop/end', ':Action;', 'if/elseif/else/endif', 'is/equals condition labels', 'switch/case/endswitch',
     'while/endwhile and repeat loops', 'fork and split branches', 'swimlanes and partitions', 'notes attached to workflow owners',
