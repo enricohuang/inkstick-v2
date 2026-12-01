@@ -1,0 +1,114 @@
+import { styleTargets, timingModes } from './model.js';
+import { preprocessingCapabilities } from './preprocess/index.js';
+import { sourceLanguage, textDiagramTypes } from './source-language.js';
+
+const examples = {
+  sequence: 'Clerk -> Desk: request receipt\nDesk --> Clerk: confirm pickup',
+  class: 'class Ledger\nclass Entry\nLedger "1" *-- "0..*" Entry : records',
+  object: 'object shipment\nshipment : status = ready',
+  package: 'package Dispatch\npackage Storage\nDispatch ..> Storage',
+  'use-case': 'actor Clerk\n(Confirm pickup) as Confirm\nClerk --> Confirm',
+  component: '[Dispatch API] as dispatch\n[Queue] as queue\ndispatch ..> queue',
+  deployment: 'node Terminal {\n  artifact "reader.jar" as Reader\n}',
+  state: '[*] --> Waiting\nWaiting --> Complete : receive [valid] / record()\nComplete --> [*]',
+  activity: 'start\n:Read label;\nif (matches?) then (yes)\n:File receipt;\nelse (no)\n:Request review;\nendif\nstop',
+  flowchart: 'diagram flowchart\nstart\n:Check manifest;\n:Record receipt;\nstop',
+  timing: 'robust "Pickup desk" as Desk\n@0\nDesk is Waiting\n@15\nDesk is Ready\n@30',
+} satisfies Record<typeof textDiagramTypes[number], string>;
+
+const textFields = ['text', 'textFormat', 'alignment', 'textAlignment', 'style', 'frameStyle'] as const;
+export const interactionFragmentTopics = ['combined fragments', 'interaction-use references',
+  'combined-fragment body/header backgrounds and operand overrides'] as const;
+
+/** The compact readers share canonical JSON, while their dispatch and
+ * vocabulary follow documented PlantUML source forms. Keep inventory
+ * entries grounded in implemented readers and runnable examples.
+ * https://plantuml.com/starting */
+export const textCapabilities = Object.freeze({
+  dialect: 'inkstick-plantuml-subset',
+  types: textDiagramTypes,
+  familySelection: 'Structural declarations select their diagram family. Bare headed arrows select Sequence. Use diagram FAMILY when an input could select more than one reader.',
+  wrapper: '@startuml / @enduml optional paired lines',
+  declarations: [
+    'uml VERSION', 'theme NAME', 'seed INTEGER', 'title TEXT', 'title / end title',
+    '[left|center|right] header TEXT', '[left|center|right] footer TEXT', 'caption TEXT',
+    'header|footer|caption / end KIND', 'legend TEXT', 'legend [top|bottom] [left|center|right] / end legend',
+  ],
+  document: {
+    fields: ['title', 'titleAlignment', 'titleStyle', 'titleFrameStyle', 'header', 'footer', 'caption', 'legend', 'notices'],
+    textFields,
+    legendFields: [...textFields, 'position'],
+    alignments: ['left', 'center', 'right'],
+    positions: ['top', 'bottom'],
+    semantics: 'Document captions are measured outside each family body. A block can choose its own text format and frame paint.',
+  },
+  documentSets: {
+    version: 1,
+    type: 'document-set',
+    fields: ['name', 'documents'],
+    entryFields: ['id', 'sourceId', 'outputName', 'sourcePage', 'diagram'],
+    source: 'Named and unnamed envelopes are compiled as independent documents. Shared definitions and supplied includes are resolved before parsing each body.',
+    selection: 'Select a name, canonical ID or one-based document number, then a one-based page.',
+    naming: 'Output names can number collisions, report them or allow replacement.',
+    metadataOnly: 'A document can carry heading and caption fields with an empty graph body.',
+    limits: { maxDocuments: 1000, sdkBatch: 256, mcpBatch: 64, mcpRasterPixels: 64_000_000 },
+    definitions: 'Named definition blocks preserve their processed body as a source resource for !includedef.',
+    structuralPages: { field: 'documents[].sourcePage', fields: ['group', 'number', 'count'], reference: 'docs/document-sets.md#independent-structural-pages' },
+    reference: 'docs/document-sets.md',
+  },
+  pagination: {
+    field: 'exportOptions.pages',
+    fields: ['columns', 'rows', 'margin', 'externalColor', 'borderColor'],
+    source: 'The final page grid declaration controls physical tiles. Sequence newpage breaks select logical pages.',
+    semantics: 'Physical tiles crop a common measured scene in column-major order. SDK, CLI and MCP can select a single page.',
+    reference: 'docs/export-sizing.md',
+  },
+  preprocessing: preprocessingCapabilities,
+  examples,
+  structural: [
+    'aliases', 'quoted names', 'namespace/package scopes and reopening', 'association end captions and qualifiers',
+    'classifier members and visibility', 'Object slots, ordered map entries and JSON panels', 'interface circles and association diamonds',
+    'port declarations and owned connector ends', 'stereotype labels and spots',
+    'Class and description links', 'stereotype-qualified and named appearance rules',
+  ],
+  state: [
+    'scoped initial/final/history symbols', 'composite states', 'trigger/guard/effect transitions',
+    'nested concurrent regions', 'qualified orthogonal History views', 'measured routing at choice and junction symbols',
+  ],
+  sequence: [
+    'compact message arrows and replies', 'declared and inferred participants', 'lifeline visibility and execution spans',
+    'groups, references and parallel bands', ...interactionFragmentTopics, 'logical pages with globally measured participants',
+    'message numbering and decimal formatting', 'duration bands and scoped message anchors', 'participant boxes',
+  ],
+  activity: [
+    'start/stop/end', ':Action;', 'if/elseif/else/endif', 'is/equals condition labels', 'switch/case/endswitch',
+    'while/endwhile and repeat loops', 'fork and split branches', 'swimlanes and partitions', 'notes attached to workflow owners',
+  ],
+  timing: [
+    'robust/concise/rectangle/binary/clock/analog signals', 'absolute and relative timestamps',
+    'elapsed clocks and calendar displays', 'messages, duration constraints, point notes and highlighted periods',
+    'signed windows and zero-duration snapshots', 'explicit ruler scales and captions',
+  ],
+  timingStyles: { modes: timingModes, reference: 'docs/agent-reference.md' },
+  extensions: ['UML version and theme/seed directives', 'diagram FAMILY declaration', 'flowchart lowering of activity syntax', 'timing duration/unit declarations'],
+  text: {
+    canonicalFormat: ['plain', 'creole'],
+    semantics: 'Display captions support shared rich runs and blocks. Source identities and relationship operands remain distinct from display text.',
+    reference: 'docs/rich-text.md',
+  },
+  styles: {
+    canonical: ['style', 'styleRules'],
+    properties: sourceLanguage.cssProperties,
+    targets: styleTargets,
+    cascade: 'Match a diagram family and role before applying specific selectors and local paint.',
+    reference: 'docs/source-language.md',
+  },
+  hyperlinks: {
+    fields: ['href', 'tooltip', 'target'],
+    source: 'Bracketed hyperlink syntax and inline caption links.',
+    semantics: 'Complete owner links retain separate inline targets.',
+    reference: 'docs/agent-reference.md',
+  },
+  unsupported: ['complete PlantUML theme and standard-library catalog', 'arbitrary unregistered fonts', 'non-UML source readers outside the listed families'],
+  reference: 'docs/plantuml-text.md',
+} as const);

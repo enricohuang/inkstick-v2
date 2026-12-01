@@ -56,6 +56,7 @@ import { checkImageFreshness } from './source-freshness.js';
 import { planFreshExports } from './freshness-plan.js';
 import { textExportFormats } from './render/text-export.js';
 import { braillePngOption, pngPresentations } from './render/png-presentation.js';
+import { interactionFragmentTopics, textCapabilities } from './text-capabilities.js';
 import { FontsSchema } from './fonts.js';
 
 const maxEncodedArchiveBytes = Math.ceil(archiveLimits.bytes / 3) * 4;
@@ -323,6 +324,15 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         reference: 'docs/document-sets.md',
       },
       graphNotation: umlVersion ? selectedGraph : notation,
+      text: {
+        ...textCapabilities,
+        types: textCapabilities.types.filter(type => selected.profile.diagramTypes.includes(type)),
+        examples: Object.fromEntries(textCapabilities.types.filter(type => selected.profile.diagramTypes.includes(type))
+          .map(type => [type, textCapabilities.examples[type]])),
+        structural: textCapabilities.structural.filter(topic => selected.profile.capabilities.ports || !topic.startsWith('port ')),
+        sequence: textCapabilities.sequence.filter(topic => selected.profile.capabilities.combinedFragments ||
+          !interactionFragmentTopics.some(fragment => fragment === topic)),
+      },
       nodeKinds: umlVersion ? nodeKinds.filter(kind => kind === 'group' || kind === 'note' || vocabulary.some(family => family.nodes.includes(kind))) : nodeKinds,
       relationKinds: umlVersion ? relationKinds.filter(kind => kind === 'annotation' || vocabulary.some(family => family.edges.includes(kind))) : relationKinds,
       uml: {

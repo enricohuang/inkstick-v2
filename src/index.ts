@@ -19,6 +19,7 @@ export { subdiagramLimits, type SubdiagramReference } from './subdiagrams.js';
 export { createSourceDecoder, SourceDecodingError, type SourceDecoder } from './source-decoding.js';
 export { obfuscate, obfuscateDiagram, obfuscateDocumentSet } from './obfuscation.js';
 export { sourceKeywords, sourceLanguage, textDiagramTypes } from './source-language.js';
+export { textCapabilities } from './text-capabilities.js';
 export { createMemorySourceCatalog, combineSourceCatalogs, CatalogError, catalogLimits, type SourceCatalog, type SourceCatalogOptions,
   type StandardLibraryInfo, type StandardLibraryModules, type StandardLibrarySource, type CatalogModule, type ThemeSource,
 } from './preprocess/catalog.js';

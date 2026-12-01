@@ -7,6 +7,10 @@ with no effect, and the recognized legacy skin parameters. Add `--json`
 to either command for structured output. `-language` and `--language`
 also open the property vocabulary.
 
+Use the SDK's `textCapabilities` or `inkstick_notations.text` in MCP
+for the compact diagram families and runnable source samples.
+[Compact source walkthrough](plantuml-text.md)
+
 ```sh
 node dist/cli.js keywords --json
 node dist/cli.js language --json
