@@ -290,6 +290,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
   const actorRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
     && 'actorStyle' in style && style.actorStyle !== undefined);
+  const componentRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
+    && 'componentStyle' in style && style.componentStyle !== undefined);
   const packageRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')
     && (('packageStyle' in style && style.packageStyle !== undefined)
       || ('packageFrame' in style && style.packageFrame !== undefined)));
@@ -301,7 +303,13 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     // stencil still owns the same measured footprint and reception.
     // OMG UML 2.5.1 §18.1.4 and PlantUML Use Case, “Change Actor style”.
     const actor = node.kind === 'actor' || node.descriptionShape === 'actor';
-    const rules = actor ? actorRules : paintedCompactSymbols.has(node.kind) ? compactRules : [];
+    // UML 2.5.1 §11.6.4 and PlantUML Component, “componentStyle”.
+    // The measured icon and tabs follow the canonical presentation;
+    // Component ownership and the active UML profile remain intact.
+    // https://plantuml.com/component-diagram
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const rules = actor ? actorRules : componentView(node) && componentRules.length ? componentRules
+      : paintedCompactSymbols.has(node.kind) ? compactRules : [];
     const painted = rules.length ? styleGraphElement(node, rules) : node;
     if (!isStateHistory(painted)) return painted;
     const { 'node-header': appearance } = classifierTextStyles(painted, diagramRules);

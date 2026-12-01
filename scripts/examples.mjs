@@ -295,6 +295,7 @@ const exampleEntries = [
   ['association-qualifiers-source', 'association-qualifiers.ink'],
   ['communication', 'communication.json'],
   ['component', 'component.ink'],
+  ['component-style-rules', 'component-style-rules.json'],
   ['component-assembly', 'component-assembly.json'],
   ['component-interfaces', 'component-interfaces.json'],
   ['component-provided', 'component-provided.ink'],

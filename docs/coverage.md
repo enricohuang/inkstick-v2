@@ -77,6 +77,7 @@ Class relationship endpoints are model IDs. Diagram direction and edge layout
 preferences describe placement. The renderer uses bundled Kalam for both label
 measurement and SVG text. The `seed` field controls the repeatable sketch strokes.
 [Base appearance](../examples/base-appearance.json) shows Blueprint sheet paint and contrasting ink.
+[Component notation](component-notation.md) selects tabbed, icon or plain Component views through reusable style rules.
 [Drawing preference](handwritten.md) controls the default pen independently of the selected theme.
 [Compact base appearance](../examples/base-theme-source.ink) selects Chalk for a Sequence diagram.
 [Dark color scheme](../examples/dark-color-scheme.json) shows a neutral dark page and conditional classifier captions.

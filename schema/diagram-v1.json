@@ -2041,9 +2041,6 @@
                       "packageFrame": {
                         "type": "boolean"
                       },
-                      "text": {
-                        "$ref": "#/$defs/TextStyle"
-                      },
                       "componentStyle": {
                         "type": "string",
                         "enum": [
@@ -2051,6 +2048,9 @@
                           "uml2",
                           "rectangle"
                         ]
+                      },
+                      "text": {
+                        "$ref": "#/$defs/TextStyle"
                       },
                       "messageLabelAlignment": {
                         "type": "string",
@@ -4296,9 +4296,6 @@
                   "packageFrame": {
                     "type": "boolean"
                   },
-                  "text": {
-                    "$ref": "#/$defs/TextStyle"
-                  },
                   "componentStyle": {
                     "type": "string",
                     "enum": [
@@ -4306,6 +4303,9 @@
                       "uml2",
                       "rectangle"
                     ]
+                  },
+                  "text": {
+                    "$ref": "#/$defs/TextStyle"
                   },
                   "messageLabelAlignment": {
                     "type": "string",
@@ -5153,6 +5153,14 @@
         },
         "packageFrame": {
           "type": "boolean"
+        },
+        "componentStyle": {
+          "type": "string",
+          "enum": [
+            "uml1",
+            "uml2",
+            "rectangle"
+          ]
         },
         "shadow": {
           "type": "number",
@@ -6413,6 +6421,14 @@
         },
         "packageFrame": {
           "type": "boolean"
+        },
+        "componentStyle": {
+          "type": "string",
+          "enum": [
+            "uml1",
+            "uml2",
+            "rectangle"
+          ]
         },
         "shadow": {
           "type": "number",
@@ -8387,6 +8403,14 @@
                 "packageFrame": {
                   "type": "boolean"
                 },
+                "componentStyle": {
+                  "type": "string",
+                  "enum": [
+                    "uml1",
+                    "uml2",
+                    "rectangle"
+                  ]
+                },
                 "shadow": {
                   "type": "number",
                   "minimum": 0
@@ -8840,6 +8864,14 @@
                 "packageFrame": {
                   "type": "boolean"
                 },
+                "componentStyle": {
+                  "type": "string",
+                  "enum": [
+                    "uml1",
+                    "uml2",
+                    "rectangle"
+                  ]
+                },
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
@@ -9053,6 +9085,14 @@
                 },
                 "packageFrame": {
                   "type": "boolean"
+                },
+                "componentStyle": {
+                  "type": "string",
+                  "enum": [
+                    "uml1",
+                    "uml2",
+                    "rectangle"
+                  ]
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
@@ -12407,9 +12447,6 @@
                 "packageFrame": {
                   "type": "boolean"
                 },
-                "text": {
-                  "$ref": "#/$defs/TextStyle"
-                },
                 "componentStyle": {
                   "type": "string",
                   "enum": [
@@ -12417,6 +12454,9 @@
                     "uml2",
                     "rectangle"
                   ]
+                },
+                "text": {
+                  "$ref": "#/$defs/TextStyle"
                 },
                 "messageLabelAlignment": {
                   "type": "string",
@@ -14715,9 +14755,6 @@
         "packageFrame": {
           "type": "boolean"
         },
-        "text": {
-          "$ref": "#/$defs/TextStyle"
-        },
         "componentStyle": {
           "type": "string",
           "enum": [
@@ -14725,6 +14762,9 @@
             "uml2",
             "rectangle"
           ]
+        },
+        "text": {
+          "$ref": "#/$defs/TextStyle"
         },
         "messageLabelAlignment": {
           "type": "string",
@@ -16032,9 +16072,6 @@
                 "packageFrame": {
                   "type": "boolean"
                 },
-                "text": {
-                  "$ref": "#/$defs/TextStyle"
-                },
                 "componentStyle": {
                   "type": "string",
                   "enum": [
@@ -16042,6 +16079,9 @@
                     "uml2",
                     "rectangle"
                   ]
+                },
+                "text": {
+                  "$ref": "#/$defs/TextStyle"
                 },
                 "messageLabelAlignment": {
                   "type": "string",
@@ -17590,9 +17630,6 @@
             "packageFrame": {
               "type": "boolean"
             },
-            "text": {
-              "$ref": "#/$defs/TextStyle"
-            },
             "componentStyle": {
               "type": "string",
               "enum": [
@@ -17600,6 +17637,9 @@
                 "uml2",
                 "rectangle"
               ]
+            },
+            "text": {
+              "$ref": "#/$defs/TextStyle"
             },
             "messageLabelAlignment": {
               "type": "string",
@@ -17940,9 +17980,6 @@
             "packageFrame": {
               "type": "boolean"
             },
-            "text": {
-              "$ref": "#/$defs/TextStyle"
-            },
             "componentStyle": {
               "type": "string",
               "enum": [
@@ -17950,6 +17987,9 @@
                 "uml2",
                 "rectangle"
               ]
+            },
+            "text": {
+              "$ref": "#/$defs/TextStyle"
             },
             "messageLabelAlignment": {
               "type": "string",

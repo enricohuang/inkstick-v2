@@ -1,4 +1,4 @@
-import { styleTargets, timingModes } from './model.js';
+import { componentStyles, styleTargets, timingModes } from './model.js';
 import { preprocessingCapabilities } from './preprocess/index.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
 
@@ -149,6 +149,13 @@ export const textCapabilities = Object.freeze({
     targets: styleTargets,
     cascade: 'Match a diagram family and role before applying specific selectors and local paint.',
     reference: 'docs/source-language.md',
+  },
+  componentStyles: {
+    values: componentStyles,
+    canonical: 'style.componentStyle on a Component and matching node or element style rules.',
+    source: 'skinparam componentStyle uml1|uml2|rectangle before the first Component.',
+    appearance: 'Shape labels, ports and relationship contacts use the selected presentation.',
+    reference: 'docs/component-notation.md',
   },
   hyperlinks: {
     fields: ['href', 'tooltip', 'target'],

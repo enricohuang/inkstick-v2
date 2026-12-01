@@ -4,6 +4,7 @@ import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { matchingStyleRules } from '../style-matching.js';
 import { mergeStyles } from '../style-merge.js';
+import { componentView } from './component.js';
 
 const classifierTextParts = {
   'node-header': 'headerTextStyle', 'node-member': 'memberTextStyle', 'node-stereotype': 'stereotypeTextStyle',
@@ -111,6 +112,8 @@ export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]
     const { style } = rule;
     if ((node.kind === 'actor' || node.descriptionShape === 'actor') && 'actorStyle' in style && style.actorStyle !== undefined)
       paint.actorStyle = style.actorStyle;
+    if (componentView(node) && 'componentStyle' in style && style.componentStyle !== undefined)
+      paint.componentStyle = style.componentStyle;
     if (node.kind === 'package' && 'packageStyle' in style && style.packageStyle !== undefined)
       paint.packageStyle = style.packageStyle;
     if (node.kind === 'package' && 'packageFrame' in style && style.packageFrame !== undefined)
@@ -155,9 +158,10 @@ export function styleRelationship(edge: DiagramEdge, rules: readonly StyleRule[]
   });
   if (!selected.length) return edge;
   const paints = selected.map(({ style }) => {
-    if (!('actorStyle' in style || 'packageStyle' in style || 'packageFrame' in style || 'messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
+    if (!('actorStyle' in style || 'componentStyle' in style || 'packageStyle' in style || 'packageFrame' in style || 'messageLabelAlignment' in style || 'background' in style || 'fill' in style)) return style;
     const paint = { ...style };
     if ('actorStyle' in paint) delete paint.actorStyle;
+    if ('componentStyle' in paint) delete paint.componentStyle;
     if ('packageStyle' in paint) delete paint.packageStyle;
     if ('packageFrame' in paint) delete paint.packageFrame;
     if ('messageLabelAlignment' in paint) delete paint.messageLabelAlignment;

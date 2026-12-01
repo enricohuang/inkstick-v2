@@ -134,6 +134,7 @@ const packageFrame = z.boolean().optional();
 
 export const componentStyles = ['uml1', 'uml2', 'rectangle'] as const;
 export type ComponentStyle = typeof componentStyles[number];
+const componentStyle = z.enum(componentStyles).optional();
 const conditionStyle = z.enum(['inside', 'diamond', 'inside-diamond']);
 const mergeStyle = z.enum(['diamond', 'hline', 'wire']);
 const boxCornerFields = {
@@ -141,7 +142,7 @@ const boxCornerFields = {
 };
 const nodeStyle = z.strictObject({
   minimumWidth: z.number().nonnegative().optional(),
-  actorStyle, packageStyle, packageFrame, componentStyle: z.enum(componentStyles).optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
+  actorStyle, packageStyle, packageFrame, componentStyle, conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   shadow: z.number().nonnegative().optional(),
   ...boxCornerFields,
   color: z.lazy(() => ColorSchema).optional(),
@@ -515,7 +516,7 @@ export const SpotStyleSchema = FrameStyleSchema.extend({
 export type SpotStyle = z.infer<typeof SpotStyleSchema>;
 
 export const StyleSchema = FrameStyleSchema.extend({
-  actorStyle, packageStyle, packageFrame, shadow: z.number().nonnegative().optional(),
+  actorStyle, packageStyle, packageFrame, componentStyle, shadow: z.number().nonnegative().optional(),
   ...boxCornerFields,
   minimumWidth: z.number().nonnegative().optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
@@ -536,7 +537,8 @@ export const SequenceFrameOptionsSchema = z.strictObject({
 export type SequenceFrameOptions = z.infer<typeof SequenceFrameOptionsSchema>;
 
 const sequenceDurationStyle = StyleSchema.omit({
-  actorStyle: true, packageStyle: true, packageFrame: true, strokeGradient: true, padding: true, margin: true, shadow: true, cornerRadius: true, cornerCut: true,
+  actorStyle: true, packageStyle: true, packageFrame: true, componentStyle: true,
+  strokeGradient: true, padding: true, margin: true, shadow: true, cornerRadius: true, cornerCut: true,
 });
 export const ArrowShaftSchema = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
@@ -558,7 +560,6 @@ export const EdgeStyleSchema = StyleSchema.omit({
   conditionStyle: true, mergeStyle: true, cornerRadius: true, cornerCut: true,
   shadow: true, padding: true, margin: true, minimumWidth: true,
 }).extend({
-  componentStyle: nodeStyle.shape.componentStyle,
   messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
   hidden: z.boolean().optional(),
   /** Undefined inherits shaft paint. Null gives the endpoint scalar paint. */
@@ -634,7 +635,7 @@ const noKindSelector = { not: { properties: { selector: { required: ['kind'] } }
 const documentSelector = styleSelectorFields.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
   .extend(StyleSchema.pick({ background: true, fill: true, shadow: true, cornerRadius: true, cornerCut: true }).shape)
-  .extend({ actorStyle, packageStyle, packageFrame, minimumWidth: StyleSchema.shape.minimumWidth, padding: StyleSchema.shape.padding, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
+  .extend({ actorStyle, packageStyle, packageFrame, componentStyle, minimumWidth: StyleSchema.shape.minimumWidth, padding: StyleSchema.shape.padding, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 // Validate the relationship between the selector and its style at the
 // rule path. The JSON Schema also describes each part's allowed fields.
@@ -654,7 +655,7 @@ export const StyleRuleSchema = z.union([
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: workflowScopedSelector.extend({ target: z.literal('node') }),
-    style: StyleSchema.pick({ actorStyle: true, packageStyle: true, packageFrame: true, text: true, minimumWidth: true, padding: true, conditionStyle: true, mergeStyle: true,
+    style: StyleSchema.pick({ actorStyle: true, packageStyle: true, packageFrame: true, componentStyle: true, text: true, minimumWidth: true, padding: true, conditionStyle: true, mergeStyle: true,
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),

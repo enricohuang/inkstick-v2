@@ -5,7 +5,8 @@ import type { PlacedEdge, PlacedNode } from './graph.js';
 export const componentGutter = 18;
 
 export function componentView(node: DiagramNode): ComponentStyle | undefined {
-  return node.kind === 'component' ? node.style?.componentStyle ?? 'uml2' : undefined;
+  return node.kind === 'component' && (node.descriptionShape === undefined || node.descriptionShape === 'component')
+    ? node.style?.componentStyle ?? 'uml2' : undefined;
 }
 
 const tabRows = [12, 28];

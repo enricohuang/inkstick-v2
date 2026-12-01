@@ -1,0 +1,17 @@
+{
+  "type": "component",
+  "title": "Records service",
+  "styleRules": [
+    { "selector": { "target": "node", "kind": "component" }, "style": { "componentStyle": "uml1" } },
+    { "selector": { "target": "node", "id": "Archive" }, "style": { "componentStyle": "rectangle" } }
+  ],
+  "nodes": [
+    { "id": "Loader", "kind": "component", "label": "Intake loader", "ports": [{ "id": "receive", "side": "west" }] },
+    { "id": "Archive", "kind": "component", "label": "Records archive" },
+    { "id": "Verifier", "kind": "component", "style": { "componentStyle": "uml2" } }
+  ],
+  "edges": [
+    { "from": "Loader", "to": "Verifier", "kind": "dependency", "label": "validates" },
+    { "from": "Verifier", "to": "Archive", "kind": "dependency", "label": "commits" }
+  ]
+}

@@ -67,6 +67,8 @@ export function resolveStyle(
   const actor = subject.target === 'node' && (subject.kind === 'actor' || subject.descriptionShape === 'actor')
     || subject.target === 'participant' && subject.kind === 'actor';
   if (!actor) delete style.actorStyle;
+  if (subject.target !== 'node' || subject.kind !== 'component' ||
+      subject.descriptionShape !== undefined && subject.descriptionShape !== 'component') delete style.componentStyle;
   if (subject.target !== 'node' || subject.kind !== 'package') {
     delete style.packageStyle;
     delete style.packageFrame;
