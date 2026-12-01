@@ -9013,6 +9013,13 @@
                     "interaction-frame",
                     "partition"
                   ]
+                },
+                "workflowScope": {
+                  "type": "string",
+                  "enum": [
+                    "lane",
+                    "partition"
+                  ]
                 }
               },
               "required": [
@@ -9601,6 +9608,13 @@
                     "interaction-frame",
                     "partition"
                   ]
+                },
+                "workflowScope": {
+                  "type": "string",
+                  "enum": [
+                    "lane",
+                    "partition"
+                  ]
                 }
               },
               "required": [
@@ -10092,6 +10106,13 @@
                     "interaction-frame",
                     "partition"
                   ]
+                },
+                "workflowScope": {
+                  "type": "string",
+                  "enum": [
+                    "lane",
+                    "partition"
+                  ]
                 }
               },
               "required": [
@@ -10117,6 +10138,32 @@
             "style"
           ],
           "additionalProperties": false,
+          "allOf": [
+            {
+              "properties": {
+                "selector": {
+                  "if": {
+                    "required": [
+                      "workflowScope"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "target": {
+                        "enum": [
+                          "node",
+                          "node-header",
+                          "node-header-fill",
+                          "node-member",
+                          "node-stereotype"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          ],
           "if": {
             "properties": {
               "style": {

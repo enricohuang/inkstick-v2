@@ -1,4 +1,17 @@
-import type { DiagramNode, GraphDiagram } from './model.js';
+import type { DiagramNode, GraphDiagram, StyleSelector } from './model.js';
+
+/** PlantUML Modern Activity, “Grouping or partition” and “Swimlanes”.
+ * A local boundary and an arranged lane can share a node kind. Only
+ * the lane inventory establishes the latter's presentation role.
+ * UML 2.5.1 §§15.6.3.1 and 15.6.4.1 retain ActivityPartition ownership.
+ * https://plantuml.com/activity-diagram-beta
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function workflowBoundaryScope(diagram: Pick<GraphDiagram, 'type' | 'swimlanes'>,
+  node: Pick<DiagramNode, 'id' | 'kind'>): StyleSelector['workflowScope'] {
+  if (diagram.type !== 'activity' && diagram.type !== 'flowchart' && diagram.type !== 'interaction-overview') return;
+  if (diagram.swimlanes?.includes(node.id)) return 'lane';
+  if (node.kind === 'swimlane' || node.kind === 'group') return 'partition';
+}
 
 export function externalWorkflowNote(diagram: Pick<GraphDiagram, 'swimlanes'>, node: DiagramNode): boolean {
   return Boolean(diagram.swimlanes && node.kind === 'note' && node.parent === undefined && node.attachment);

@@ -14,7 +14,7 @@ type CaptionOwner = Pick<DiagramNode, 'stereotype' | 'stereotypes'> & { id?: str
 type CaptionView = Pick<DiagramNode, 'descriptionShape' | 'objectNotation' | 'interfaceNotation'> & { kind: string };
 
 export function matchingGraphTextRules(
-  rules: readonly StyleRule[], node: CaptionOwner | undefined, view?: CaptionView,
+  rules: readonly StyleRule[], node: CaptionOwner | undefined, view?: CaptionView, workflowScope?: StyleSelector['workflowScope'],
 ): StyleRule[] {
   const stereotypes = node?.stereotypes?.map(value => typeof value === 'string' ? value : value.name) ?? [node?.stereotype];
   const boxed = view && boxedKinds.has(view.kind) && view.objectNotation === undefined && view.interfaceNotation === undefined;
@@ -23,7 +23,7 @@ export function matchingGraphTextRules(
   // https://plantuml.com/deployment-diagram
   const descriptionShape = view && descriptionShapeOf(view);
   return matchingStyleRules(rules, {
-    id: node?.id, kind: view?.kind, descriptionShape, notation: boxed ? 'classifier-box' : undefined, stereotypes,
+    id: node?.id, kind: view?.kind, descriptionShape, notation: boxed ? 'classifier-box' : undefined, stereotypes, workflowScope,
   });
 }
 
@@ -37,8 +37,9 @@ export function textFromRules(rules: readonly StyleRule[], targets: readonly Sty
  * Stereotype selectors use the model name, even when the caption is
  * displayed with a different label. See UML 2.5.1 §12.3.4, Profiles.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function classifierTextStyles(node: DiagramNode, diagramRules: readonly StyleRule[]): Record<ClassifierTextPart, TextStyle | undefined> {
-  const matching = matchingGraphTextRules(diagramRules, node, node);
+export function classifierTextStyles(node: DiagramNode, diagramRules: readonly StyleRule[],
+  workflowScope?: StyleSelector['workflowScope']): Record<ClassifierTextPart, TextStyle | undefined> {
+  const matching = matchingGraphTextRules(diagramRules, node, node, workflowScope);
   const general = textFromRules(matching, ['element', 'node']);
   const part = (target: ClassifierTextPart) => {
     const style = withTextAppearance(withTextAppearance(textFromRules(matching, [target], general), node.style?.text ?? {}),
@@ -94,7 +95,7 @@ export function classifierHeaderFill(node: DiagramNode, rules: readonly StyleRul
 /** Keep arranged lane title wrapping out of local partition captions. */
 export function partitionCaptionRules(rules: readonly StyleRule[]): StyleRule[] {
   return rules.map((rule): StyleRule => {
-    if (rule.selector.target !== 'node-header' || rule.selector.kind !== 'swimlane' ||
+    if (rule.selector.target !== 'node-header' || rule.selector.kind !== 'swimlane' || rule.selector.workflowScope !== undefined ||
       !('text' in rule.style) || rule.style.text?.wrapWidth === undefined) return rule;
     return { ...rule, selector: { ...rule.selector, target: 'node-header' },
       style: { text: { ...rule.style.text, wrapWidth: undefined } } };
@@ -104,9 +105,9 @@ export function partitionCaptionRules(rules: readonly StyleRule[]): StyleRule[] 
 /** An element rule supplies the box paint. Explicit node paint applies
  * over that layer. The same rule's text is selected by the caption
  * cascade, so role-specific text is still more precise than the box. */
-export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[]): DiagramNode {
+export function styleGraphElement(node: DiagramNode, rules: readonly StyleRule[], workflowScope?: StyleSelector['workflowScope']): DiagramNode {
   const paint: NonNullable<DiagramNode['style']> = {};
-  for (const rule of matchingGraphTextRules(rules, node, node)) {
+  for (const rule of matchingGraphTextRules(rules, node, node, workflowScope)) {
     const { style } = rule;
     if ((node.kind === 'actor' || node.descriptionShape === 'actor') && 'actorStyle' in style && style.actorStyle !== undefined)
       paint.actorStyle = style.actorStyle;

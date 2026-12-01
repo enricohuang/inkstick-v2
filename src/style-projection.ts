@@ -9,13 +9,15 @@ import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
+import { workflowBoundaryScope } from './workflow-swimlanes.js';
 import { resolveSpotStyle, resolveStyle, styleGraphNote, styleMemberVisibility, styleRelationshipVisibility, styleSequenceNote, styleTimingNote, styleTimingTrack, type StyleSubject } from './styles.js';
 
-function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
+function subjectFor(diagram: GraphDiagram, node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
   const labels = nodeStereotypes(node);
   return { id: node.id, kind: node.kind, notation: notation === 'classifier-box' || notation === 'object-map' ? notation : undefined,
-    descriptionShape: descriptionShapeOf(node), stereotype: labels, stereotypeOrder: labels };
+    descriptionShape: descriptionShapeOf(node), stereotype: labels, stereotypeOrder: labels,
+    workflowScope: workflowBoundaryScope(diagram, node) };
 }
 
 function textPart(diagram: GraphDiagram, target: 'node-header' | 'node-member' | 'node-stereotype',
@@ -28,7 +30,7 @@ function graphStyles(diagram: GraphDiagram, rules: ReturnType<typeof orderedDiag
   const spotRules = rules.some(({ selector }) => selector.target === 'spot');
   const iconRules = rules.filter(({ selector }) => selector.target === 'visibility-icon');
   const nodes = diagram.nodes.map(node => {
-    const subject = subjectFor(node);
+    const subject = subjectFor(diagram, node);
     const style = node.kind === 'note' ? styleGraphNote(diagram, node).style : resolveStyle(diagram, { target: 'node', ...subject }, node.style);
     const ports = node.ports.map(port => {
       const style = resolveStyle(diagram, { target: 'port', id: port.id, kind: 'port', stereotype: nodeStereotypes(port) }, port.style);

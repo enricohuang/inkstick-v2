@@ -185,3 +185,17 @@ a presentation class with `styleClass`.
 
 Run `npm run examples -- source-workflow-note-style`.
 [Reusable note style example](../examples/source-workflow-note-style.ink) · [PlantUML style scopes](https://plantuml.com/style-evolution#7cd6128ffaad52c3)
+## Style lanes and local partitions
+
+Use `selector.workflowScope: 'lane'` for an arranged lane and
+`selector.workflowScope: 'partition'` for a local group or partition.
+An arranged lane is listed in `swimlanes`. A local partition can use
+the same `swimlane` node kind inside that lane. Select `node` for
+boundary paint or `node-header` for heading typography. Inline values
+remain available for a single boundary.
+
+```sh
+npm run examples -- workflow-boundary-selectors
+```
+
+[Styled delivery lanes](../examples/workflow-boundary-selectors.json) · [PlantUML Activity group and lane syntax](https://plantuml.com/activity-diagram-beta) · [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1](https://www.omg.org/spec/UML/2.5.1/PDF)

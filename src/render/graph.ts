@@ -88,7 +88,7 @@ import { measureSwimlaneScopes } from './swimlane-scopes.js';
 import { measureSwimlaneBands } from './swimlane-partition-bands.js';
 import { arrangeWorkflowNotes, workflowBody } from './workflow-scope-notes.js';
 import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js';
-import { shareWorkflowNoteRanks, workflowLaneCells } from '../workflow-swimlanes.js';
+import { shareWorkflowNoteRanks, workflowBoundaryScope, workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
 import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, paintedCompactSymbols, workflowShapes, workflowWirePaint } from './workflow.js';
@@ -272,6 +272,9 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const iconRules = diagramRules.filter(({ selector }) => selector.target === 'visibility-icon');
   const hasSpotRules = diagramRules.some(({ selector }) => selector.target === 'spot');
   const partitionRules = partitionCaptionRules(diagramRules);
+  const hasScopedBoundaryPaint = diagramRules.some(({ selector }) => selector.target === 'node' && selector.workflowScope !== undefined);
+  const workflowPaintRules = hasScopedBoundaryPaint
+    ? diagramRules.filter(({ selector }) => selector.target === 'node' || selector.target === 'element') : [];
   const classifierPaintRules = diagramRules.filter(({ selector, style }) => selector.target === 'element' ||
     selector.target === 'node' && (selector.notation === 'classifier-box' || selector.kind === 'object') &&
     'background' in style && style.background !== undefined);
@@ -331,6 +334,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const hasHeadingFillRules = diagramRules.some(rule => rule.selector.target === 'node-header-fill');
   const authoredBoxPaint = hasHeadingFillRules ? new Map(authored.nodes.map(node => [node.id, node.style])) : undefined;
   const measureIntrinsic = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
+    const scope = workflowBoundaryScope(diagram, node);
+    if (scope && workflowPaintRules.length) node = styleGraphElement(node, workflowPaintRules, scope);
     // UML 2.5.1 §12.2.4 permits the Package membership to be shown
     // separately from its tabbed frame. The empty footprint gives a
     // frame-free owner a virtual reception even before it has children.
@@ -340,7 +345,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     if (node.kind === 'note') return measureGraphNote(styleGraphNote(diagram, node), text, diagram.stereotypeDelimiters);
     const view = diagram.viewRules && classifierView(node, diagram.viewRules, projection.unlinkedAtRule);
     if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
-      text.terminal ? undefined : classifierTextStyles(node, diagramRules), node.kind !== 'package' || view?.stereotype !== false);
+      text.terminal ? undefined : classifierTextStyles(node, diagramRules, scope), node.kind !== 'package' || view?.stereotype !== false);
     const label = node.label ?? node.id;
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';
@@ -374,8 +379,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
     const arrangedLane = diagram.swimlanes?.includes(node.id);
     const containerShape = arrangedLane ? undefined : localContainerShape(node);
-    const styles = (classifier || useCase || arrangedLane || node.kind === 'state' || isDescriptionNode(node) || containerShape) && !text.terminal
-      ? classifierTextStyles(node, node.kind === 'swimlane' && !arrangedLane ? partitionRules : diagramRules) : undefined;
+    const styles = (classifier || useCase || scope || node.kind === 'state' || isDescriptionNode(node) || containerShape) && !text.terminal
+      ? classifierTextStyles(node, node.kind === 'swimlane' && !arrangedLane ? partitionRules : diagramRules, scope) : undefined;
     const nameText = styles?.['node-header'];
     const stereotypeText = styles?.['node-stereotype'];
     // Angle display keeps the authored rows and spacing. Other captions

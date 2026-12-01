@@ -38,6 +38,7 @@ const exampleEntries = [
   ['activity-fork-join', 'activity-fork-join.json'],
   ['activity-swimlanes', 'activity-swimlanes.json'],
   ['workflow-nested-swimlanes', 'workflow-nested-swimlanes.json'],
+  ['workflow-boundary-selectors', 'workflow-boundary-selectors.json'],
   ['workflow-single-swimlane', 'workflow-single-swimlane.json'],
   ['workflow-swimlane-paint', 'workflow-swimlane-paint.json'],
   ['source-arranged-workflow-lanes', 'source-arranged-workflow-lanes.ink'],

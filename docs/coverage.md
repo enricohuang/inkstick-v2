@@ -48,6 +48,7 @@ ordered defaults and named documents through SDK, CLI and MCP.
 
 [Graph notes](graph-notes.md) provide measured Comment bodies across graph sheets.
 [External workflow notes](workflow-nested-swimlanes.md#comments-outside-the-lanes) attach to whole lanes, spanning partitions, actions and relationships.
+[Boundary style selectors](workflow-nested-swimlanes.md#style-lanes-and-local-partitions) distinguish arranged lanes from local partition headers and outlines.
 [Owned workflow notes](workflow-nested-swimlanes.md#comments-owned-by-another-lane-or-partition) retain their lane and partition owners across those targets.
 [Compact workflow notes](workflow-nested-swimlanes.md#notes-in-compact-activity-and-flowchart) include attached and floating inline or multiline bodies, paint and reusable note style qualifiers. [Stencil notes](workflow-actions.md#notes-on-workflow-stencils) use visible signal and timer outlines.
 [Ordered classifier compartments](classifier-compartments.md) place named attribute, operation and prose sections in authored order.

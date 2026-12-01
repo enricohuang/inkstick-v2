@@ -9,7 +9,7 @@ import { recordStyleSelection } from './style-trace.js';
 import { nodeStereotypes } from './stereotypes.js';
 
 export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
-export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'noteShape' | 'spotLabel' | 'visibility'> & {
+export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'noteShape' | 'spotLabel' | 'visibility' | 'workflowScope'> & {
   readonly stereotype?: string | readonly string[];
   readonly stereotypeOrder?: readonly string[];
   readonly stereotypeLabels?: readonly string[];

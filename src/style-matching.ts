@@ -7,6 +7,7 @@ export const styleSpecificity = (selector: StyleSelector): number =>
     + (selector.noteShape === undefined ? 0 : 10)
     + (selector.spotLabel === undefined ? 0 : 10)
     + (selector.visibility === undefined ? 0 : 10)
+    + (selector.workflowScope === undefined ? 0 : 10)
     + ('labelPlacement' in selector && selector.labelPlacement !== undefined ? 10 : 0)
     + (selector.target === 'element' ? 0 : 1));
 
@@ -21,6 +22,7 @@ interface StyleSubject {
   stereotypes?: readonly (string | undefined)[];
   styleClasses?: readonly string[];
   labelPlacement?: 'adjacent' | 'node';
+  workflowScope?: StyleSelector['workflowScope'];
   stereotypeOrder?: readonly string[];
   stereotypeLabels?: readonly string[];
 }
@@ -42,6 +44,7 @@ export function matchingStyleRules(rules: readonly StyleRule[], subject: StyleSu
       || selector.noteShape !== undefined && selector.noteShape !== subject.noteShape
       || selector.spotLabel !== undefined && selector.spotLabel !== subject.spotLabel
       || selector.visibility !== undefined && selector.visibility !== subject.visibility
+      || selector.workflowScope !== undefined && selector.workflowScope !== subject.workflowScope
       || selector.notation !== undefined && selector.notation !== notation) return false;
     const { stereotype, styleClass } = selector;
     if (stereotype === undefined && styleClass === undefined) return true;

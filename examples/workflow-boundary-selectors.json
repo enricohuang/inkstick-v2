@@ -1,0 +1,19 @@
+{
+  "type": "activity",
+  "title": "Delivery lanes",
+  "swimlanes": ["dispatch", "archive"],
+  "styleRules": [
+    { "selector": { "target": "node", "workflowScope": "lane" }, "style": { "background": "#eef5fb", "color": "#16468d", "width": 2 } },
+    { "selector": { "target": "node-header", "workflowScope": "lane" }, "style": { "text": { "color": "#16468d", "size": 20 } } },
+    { "selector": { "target": "node", "workflowScope": "partition" }, "style": { "background": "#fff4dc", "color": "#7f3d16", "width": 2 } },
+    { "selector": { "target": "node-header", "workflowScope": "partition" }, "style": { "text": { "color": "#7f3d16", "size": 17 } } }
+  ],
+  "nodes": [
+    { "id": "dispatch", "kind": "swimlane", "label": "Dispatch" },
+    { "id": "archive", "kind": "swimlane", "label": "Archive" },
+    { "id": "check", "kind": "swimlane", "label": "Crate check", "parent": "dispatch" },
+    { "id": "inspect", "kind": "action", "label": "Read seal number", "parent": "check" },
+    { "id": "record", "kind": "action", "label": "Record the shipment", "parent": "archive" }
+  ],
+  "edges": [{ "from": "inspect", "to": "record", "kind": "control-flow" }]
+}

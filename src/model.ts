@@ -614,8 +614,13 @@ const styleSelectorFields = z.strictObject({
   stereotypePriority: z.literal('first').optional(),
   notation: z.enum(['classifier-box','object-map','interaction-frame','partition']).optional(),
 });
+const workflowScopedSelector = styleSelectorFields.extend({ workflowScope: z.enum(['lane', 'partition']).optional() });
+const workflowBoundaryRoles = ['node', 'node-header', 'node-header-fill', 'node-member', 'node-stereotype'];
+const scopeRequiresBoundary = {
+  if: { required: ['workflowScope'] }, then: { properties: { target: { enum: workflowBoundaryRoles } } },
+};
 const spotLabel = z.lazy(() => SpotSchema.shape.label).optional();
-export const StyleSelectorSchema = styleSelectorFields.extend({ spotLabel, visibility: VisibilitySchema.optional() })
+export const StyleSelectorSchema = workflowScopedSelector.extend({ spotLabel, visibility: VisibilitySchema.optional() })
   .refine(selector => selector.spotLabel === undefined || selector.target === 'spot',
     'Mark-label selectors belong to spot rules.')
   .refine(selector => selector.visibility === undefined || selector.target === 'visibility-icon',
@@ -648,20 +653,22 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('port') }),
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('element') }), style: elementStyle }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('node') }),
+  styleRuleBase.extend({ selector: workflowScopedSelector.extend({ target: z.literal('node') }),
     style: StyleSchema.pick({ actorStyle: true, packageStyle: true, packageFrame: true, text: true, minimumWidth: true, padding: true, conditionStyle: true, mergeStyle: true,
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('node-header-fill') }), style: FillStyleSchema }),
+  styleRuleBase.extend({ selector: workflowScopedSelector.extend({ target: z.literal('node-header-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('spot'), spotLabel }), style: SpotStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('visibility-icon'), visibility: VisibilitySchema.optional() }),
     style: FrameStyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
+  styleRuleBase.extend({ selector: workflowScopedSelector.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional() }) })
+    .refine(rule => rule.selector.workflowScope === undefined || workflowBoundaryRoles.includes(rule.selector.target),
+      'Workflow scope selectors belong to graph boundaries and their text parts.')
     .refine(rule => rule.style.padding === undefined || rule.selector.target === 'node-header',
       'Padding belongs to the node-header role.')
-    .meta({ if: { properties: { style: { required: ['padding'] } } },
+    .meta({ allOf: [{ properties: { selector: scopeRequiresBoundary } }], if: { properties: { style: { required: ['padding'] } } },
       then: { properties: { selector: { properties: { target: { const: 'node-header' } } } } } }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('participant') }), style: participantStyle }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameBodyTargets) }), style: StyleSchema })
