@@ -143,6 +143,7 @@ const exampleEntries = [
   ['canonical-monospaced-face', 'canonical-monospaced-face.json'],
   ['source-monospaced-face', 'source-monospaced-face.ink'],
   ['canonical-caption-insets', 'canonical-caption-insets.json'],
+  ['canonical-document-frame-shapes', 'canonical-document-frame-shapes.json'],
   ['canonical-tab-stops', 'canonical-tab-stops.json'],
   ['svg-text-widths-source', 'svg-text-widths.ink'],
   ['source-tab-stops', 'source-tab-stops.ink'],

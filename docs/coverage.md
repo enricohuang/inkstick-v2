@@ -80,6 +80,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Component notation](component-notation.md) selects tabbed, icon or plain Component views through reusable style rules.
 [Caption tab stops](text-tabs.md) use the active face to position the text after a tab.
 [Caption insets](text-padding.md) reserve clearance around the measured text block.
+[Document frame corners and shadows](document-frame-shapes.md) use the measured caption outline.
 [Monospaced spans](monospaced-fonts.md) can select their own portable font family.
 [Drawing preference](handwritten.md) controls the default pen independently of the selected theme.
 [Compact base appearance](../examples/base-theme-source.ink) selects Chalk for a Sequence diagram.

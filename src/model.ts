@@ -462,10 +462,13 @@ export type PageBorder = z.infer<typeof PageBorderSchema>;
 export const StrokeStyleSchema = PageBorderSchema.omit({ strokeGradient: true }).meta({ id: 'StrokeStyle' });
 export type StrokeStyle = z.infer<typeof StrokeStyleSchema>;
 
-/** Paint for a measured document frame, independent of its lettering. */
+/** Paint and outline geometry for a frame with independently measured text. */
 export const FrameStyleSchema = PageBorderSchema.extend({
   background: BackgroundPaintSchema.optional(),
   fill: z.enum(['solid', 'hachure', 'cross-hatch', 'dots', 'zigzag', 'dashed', 'zigzag-line', 'none']).optional(),
+  ...boxCornerFields,
+  minimumWidth: z.number().nonnegative().optional(),
+  shadow: z.number().nonnegative().optional(),
 }).meta({ id: 'FrameStyle' });
 export type FrameStyle = z.infer<typeof FrameStyleSchema>;
 
@@ -525,9 +528,8 @@ export const SpotStyleSchema = FrameStyleSchema.extend({
 export type SpotStyle = z.infer<typeof SpotStyleSchema>;
 
 export const StyleSchema = FrameStyleSchema.extend({
-  actorStyle, packageStyle, packageFrame, componentStyle, shadow: z.number().nonnegative().optional(),
-  ...boxCornerFields,
-  minimumWidth: z.number().nonnegative().optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
+  actorStyle, packageStyle, packageFrame, componentStyle,
+  conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
   /** PlantUML Skinparam “Text Alignment”. Source and target follow the
    * message ends, independently of the alignment of rows in style.text.
@@ -602,7 +604,7 @@ export type PageStyle = z.infer<typeof PageStyleSchema>;
 const documentStyleTargets = ['title', 'header', 'footer', 'caption', 'legend', 'notice'] as const;
 const documentFrameTargets = documentStyleTargets.map(role => `${role}-frame` as const);
 const graphTextTargets = ['node-header', 'node-member', 'node-stereotype', 'qualifier'] as const;
-const participantStyle = FrameStyleSchema.extend({ actorStyle, text: TextStyleSchema.optional(), minimumWidth: StyleSchema.shape.minimumWidth });
+const participantStyle = FrameStyleSchema.extend({ actorStyle, text: TextStyleSchema.optional() });
 const sequenceFrameTextTargets = ['frame-header', 'frame-label', 'reference-header', 'reference-label'] as const;
 const sequenceFramePaintTargets = ['frame-tab', 'reference-tab'] as const;
 const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;

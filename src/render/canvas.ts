@@ -1,5 +1,5 @@
-import type { ShadowSilhouette } from './compact-shadow.js';
-import { cornerBoxPath, type BoxCorners, type CornerBox } from './corners.js';
+import { shadowDistance, type ShadowSilhouette } from './compact-shadow.js';
+import { boxCorners, cornerBoxPath, type BoxCorners, type CornerBox } from './corners.js';
 import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 import type { Drawable, Options } from 'roughjs/bin/core.js';
@@ -8,7 +8,7 @@ import type { PrimitiveGeometry, RenderingBackend } from './backend.js';
 import { filletPath } from './route-fillets.js';
 import { gradientBounds, svgBackgroundPaint, type GradientBounds } from './svg-background-paint.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
-import { documentFramePaint, documentPaletteStroke, type FrameSwatch } from './document-frame.js';
+import { documentFramePaint, visibleFrameStroke, documentPaletteStroke, type FrameSwatch } from './document-frame.js';
 import { documentPattern } from './document-pattern.js';
 import { baseAppearance } from './base-appearance.js';
 import type { ArrowHeadColor, BackgroundPaint, FrameStyle, Hyperlink, HyperlinkOptions, LinearGradient, PageBorder, TextColor, TextFormat, TextStyle } from '../model.js';
@@ -232,7 +232,23 @@ export class Canvas {
    * Reserve the text aperture once, then paint its underlay and outline.
    * https://www.w3.org/TR/SVG2/painting.html#StrokeProperties */
   documentFrame(x: number, y: number, width: number, height: number, role: string, style: FrameStyle = {}): void {
-    this.frameAt(x, y, width, height, `document:${role}`, style, role === 'legend');
+    const box = { x, y, width, height };
+    const corners = boxCorners(box, style);
+    const outline = corners.radius || corners.cut ? cornerBoxPath(box, corners) : undefined;
+    const legend = role === 'legend';
+    const key = `document:${role}`;
+    const distance = shadowDistance(style, box);
+    if (distance > 0) {
+      const paint = documentFramePaint(style, legend, this.backend.id);
+      this.symbolShadow({
+        box, distance, fill: visibleFrameStroke(paint.fill), strokeWidth: style.width,
+        ...(outline ? { outline } : { radius: 0 }),
+      });
+    }
+    if (outline) {
+      this.styledPath(outline, { type: 'rectangle', width, height, rounded: Boolean(corners.radius) }, key,
+        { color: legend ? 'gray' : 'transparent', ...style, width: style.width ?? (style.line === 'bold' ? 4 : undefined) }, box);
+    } else this.frameAt(x, y, width, height, key, style, legend);
   }
 
   frameFill(x: number, y: number, width: number, height: number, key: string, style: FrameStyle, colors?: FrameSwatch): void {

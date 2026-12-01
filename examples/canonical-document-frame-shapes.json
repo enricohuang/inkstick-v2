@@ -1,0 +1,20 @@
+{
+  "type": "class",
+  "title": "Dispatch record",
+  "titleStyle": { "text": { "font": "mono", "size": 18 }, "padding": 9 },
+  "titleFrameStyle": {
+    "color": "#38627f", "background": "#eef8ff", "width": 2,
+    "cornerCut": 8, "shadow": 5, "roughness": 0
+  },
+  "caption": {
+    "text": "Documented cargo clearance",
+    "style": { "text": { "font": "mono" }, "padding": 7 },
+    "frameStyle": {
+      "color": "#a17433", "background": "#fff8ed", "width": 2,
+      "cornerRadius": 6, "shadow": 5, "roughness": 0
+    }
+  },
+  "nodes": [
+    { "id": "Receipt", "kind": "class", "label": "Parcel receipt" }
+  ]
+}

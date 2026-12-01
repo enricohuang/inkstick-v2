@@ -7,6 +7,8 @@ import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.j
 import { layoutPageBorder, type PageBorderLayout } from './page-border.js';
 import { drawMainframe, mainframePaintExtent, measureMainframe, styleMainframe, type MainframeLayout } from './mainframe.js';
 import { hasDocumentFrame } from './document-frame.js';
+import { boxCorners } from './corners.js';
+import { shadowDistance } from './compact-shadow.js';
 import { resolveDocumentText } from './document-style.js';
 import type { RenderingBackend } from './backend.js';
 import type { DrawingSurface, ScopedLinkPaint, TextPaint } from './canvas.js';
@@ -101,13 +103,25 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   if (wrapped && !Object.entries(style ?? {}).some(([key, value]) => key !== 'wrapWidth' && value !== undefined)) {
     rowHeights.fill(Math.max(minimumRow, ...rowHeights));
   }
-  const width = Math.ceil(inner.left + inner.right + Math.max(0, ...rows.map(row => row.width ?? metrics.measure(row.text, fontSize))));
+  const textWidth = Math.max(0, ...rows.map(row => row.width ?? metrics.measure(row.text, fontSize)));
+  const textHeight = rowHeights.reduce((total, height) => total + height, 0);
+  // The measured outline supplies clearance for the cut or rounded
+  // corner before the caption anchor and its frame paint are positioned.
+  const corners = framed && !metrics.terminal
+    ? boxCorners({ width: textWidth + inner.left + inner.right, height: textHeight + inner.top + inner.bottom }, frameStyle)
+    : undefined;
+  const clearance = corners ? corners.cut || corners.radius : 0;
+  const content = {
+    top: inner.top + clearance, right: inner.right + clearance,
+    bottom: inner.bottom + clearance, left: inner.left + clearance,
+  };
+  const width = Math.ceil(content.left + content.right + textWidth);
   return {
-    role, width, padding, fontSize, framed, rowHeights, lines: rows.map(row => row.text),
-    height: inner.top + inner.bottom + rowHeights.reduce((total, height) => total + height, 0),
+    role, width, padding: padding + clearance, fontSize, framed, rowHeights, lines: rows.map(row => row.text),
+    height: content.top + content.bottom + textHeight,
     alignment: block.alignment, textAlignment: block.textAlignment ?? style?.alignment ?? (role === 'legend' ? 'left' : block.alignment),
     ...(Object.keys(frameStyle).length && { frameStyle }),
-    ...((authoredPadding !== undefined || textPadding !== undefined) && { paddingInsets: inner }),
+    ...((authoredPadding !== undefined || textPadding !== undefined) && { paddingInsets: content }),
     ...(authoredMargin !== undefined && { marginInsets: boxInsets(authoredMargin) }),
     ...(typography && { typography }),
     ...(linkPaint && { linkPaint }),
@@ -263,7 +277,16 @@ export function documentLayout(diagram: Diagram, layout: Pick<DocumentLayout, 'w
   const placedMainframe = mainframe && { ...mainframe, x: mainframe.x + left, y: mainframe.y + top };
   const size = { width: Math.ceil(width + left + right), height: Math.ceil(y + top + bottom) };
   const { width: sheetWidth, height: sheetHeight } = placedMainframe ? mainframePaintExtent(placedMainframe, size) : size;
-  const pageBorder = layoutPageBorder(pageStyle.border, sheetWidth, sheetHeight);
+  const shadowBounds = blocks.reduce((bounds, block) => {
+    const distance = block.framed && !text.terminal ? shadowDistance(block.frameStyle, block) : 0;
+    if (distance <= 0) return bounds;
+    const margin = (block.frameStyle?.width ?? 2) / 2 + 2;
+    return {
+      width: Math.max(bounds.width, Math.ceil(block.x + left + block.width + distance + margin)),
+      height: Math.max(bounds.height, Math.ceil(block.y + top + block.height + distance + margin)),
+    };
+  }, { width: sheetWidth, height: sheetHeight });
+  const pageBorder = layoutPageBorder(pageStyle.border, shadowBounds.width, shadowBounds.height);
   return {
     width: sheetWidth,
     height: sheetHeight,

@@ -3588,6 +3588,22 @@
                       "none"
                     ]
                   },
+                  "cornerRadius": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "cornerCut": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "minimumWidth": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "shadow": {
+                    "type": "number",
+                    "minimum": 0
+                  },
                   "actorStyle": {
                     "type": "string",
                     "enum": [
@@ -3598,10 +3614,6 @@
                   },
                   "text": {
                     "$ref": "#/$defs/TextStyle"
-                  },
-                  "minimumWidth": {
-                    "type": "number",
-                    "minimum": 0
                   }
                 },
                 "additionalProperties": false
@@ -5130,6 +5142,22 @@
             "none"
           ]
         },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerCut": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "type": "number",
+          "minimum": 0
+        },
         "actorStyle": {
           "type": "string",
           "enum": [
@@ -5161,22 +5189,6 @@
             "uml2",
             "rectangle"
           ]
-        },
-        "shadow": {
-          "type": "number",
-          "minimum": 0
-        },
-        "cornerRadius": {
-          "type": "number",
-          "minimum": 0
-        },
-        "cornerCut": {
-          "type": "number",
-          "minimum": 0
-        },
-        "minimumWidth": {
-          "type": "number",
-          "minimum": 0
         },
         "conditionStyle": {
           "type": "string",
@@ -6086,6 +6098,22 @@
             "zigzag-line",
             "none"
           ]
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerCut": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "type": "number",
+          "minimum": 0
         }
       },
       "additionalProperties": false
@@ -6419,6 +6447,22 @@
             "none"
           ]
         },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerCut": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "type": "number",
+          "minimum": 0
+        },
         "actorStyle": {
           "type": "string",
           "enum": [
@@ -6450,22 +6494,6 @@
             "uml2",
             "rectangle"
           ]
-        },
-        "shadow": {
-          "type": "number",
-          "minimum": 0
-        },
-        "cornerRadius": {
-          "type": "number",
-          "minimum": 0
-        },
-        "cornerCut": {
-          "type": "number",
-          "minimum": 0
-        },
-        "minimumWidth": {
-          "type": "number",
-          "minimum": 0
         },
         "conditionStyle": {
           "type": "string",
@@ -8111,6 +8139,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -8142,22 +8186,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -8695,6 +8723,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -8726,22 +8770,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -10026,6 +10054,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -10057,22 +10101,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -11185,6 +11213,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -11195,10 +11239,6 @@
                 },
                 "text": {
                   "$ref": "#/$defs/TextStyle"
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 }
               },
               "additionalProperties": false
@@ -11573,6 +11613,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -11604,22 +11660,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -12036,6 +12076,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -12067,22 +12123,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -12506,6 +12546,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -12537,22 +12593,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -14775,6 +14815,22 @@
                     "none"
                   ]
                 },
+                "cornerRadius": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cornerCut": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "minimumWidth": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "shadow": {
+                  "type": "number",
+                  "minimum": 0
+                },
                 "actorStyle": {
                   "type": "string",
                   "enum": [
@@ -14806,22 +14862,6 @@
                     "uml2",
                     "rectangle"
                   ]
-                },
-                "shadow": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerRadius": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cornerCut": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "minimumWidth": {
-                  "type": "number",
-                  "minimum": 0
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -15480,6 +15520,22 @@
             "zigzag-line",
             "none"
           ]
+        },
+        "cornerRadius": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cornerCut": {
+          "type": "number",
+          "minimum": 0
+        },
+        "minimumWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "shadow": {
+          "type": "number",
+          "minimum": 0
         },
         "radius": {
           "type": "number",
