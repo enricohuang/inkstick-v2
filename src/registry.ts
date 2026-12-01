@@ -44,7 +44,7 @@ export const notation: Record<GraphType, Notation> = {
   },
   profile: { nodes: ['stereotype', 'metaclass', 'package', 'enumeration'], edges: ['extension', 'generalization', 'dependency', 'realization', 'association', 'import', 'view-connection'], direction: 'down' },
   communication: { nodes: ['object', 'actor', 'component'], edges: ['link', 'message', 'view-connection'], direction: 'right' },
-  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'database', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'flow-connector', 'swimlane'], edges: ['control-flow'], direction: 'down' },
+  flowchart: { nodes: ['process', 'terminator', 'decision', 'input-output', 'database', 'document', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'flow-connector', 'swimlane'], edges: ['control-flow'], direction: 'down' },
   activity: { nodes: activityNodes, edges: activityFlows, direction: 'down' },
   'interaction-overview': { nodes: [...activityNodes, 'interaction'], edges: activityFlows, direction: 'down' },
   state: {

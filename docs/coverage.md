@@ -203,6 +203,8 @@ shows quoted aliases, nested contents and a typed Artifact.
 show the structural stencil and compact database with independent UML contents.
 [Flowchart database](../examples/flowchart-database.json)
 shows a cylinder between control-flow steps.
+[Flowchart document](flowchart-document.md) displays a written record
+with a wavy lower edge and measured flow contacts.
 [Database description source](../examples/database-description-source.ink)
 shows a graphical Database in a named Folder.
 [Stack description source](../examples/stack-description-source.ink)

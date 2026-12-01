@@ -29,6 +29,7 @@ import { mathArtifactNotice } from '../math-license.js';
 import { paintEmoji } from '../emoji-paint.js';
 import type { ExtendedArrowHead, ExtendedArrowMarker } from './extended-arrow-heads.js';
 import { arrowHeadGeometry } from './arrow-head-geometry.js';
+import { documentOutline } from './flowchart-document.js';
 
 const svgNotice = (attribute: string, text: string) => `<metadata ${attribute}="true">${escapeXml(text)}</metadata>\n`;
 
@@ -377,6 +378,13 @@ export class Canvas {
     }
     const paint = this.options(key, geometry, { fill: this.paint(this.fallbackNodePaint()), fillStyle: 'solid' });
     this.draw(this.generator.path(path, paint));
+  }
+
+  flowchartDocument(box: CornerBox, key: string, style?: FrameStyle): void {
+    const { width, height } = box;
+    const paint = { color: this.backend.ink, background: this.fallbackNodePaint(), fill: 'solid', ...style } as const;
+    this.styledPath(documentOutline(box), { type: 'path', width, height }, key,
+      { ...paint, width: style?.width ?? (style?.line === 'bold' ? 4 : undefined) }, box);
   }
 
   cylinder({ x, y, width, height, axis, cap }: CylinderBounds, key: string, style: FrameStyle): void {

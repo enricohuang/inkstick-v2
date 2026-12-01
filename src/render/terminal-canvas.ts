@@ -5,6 +5,7 @@ import type { RichRun } from '../rich-text.js';
 import type { ArrowMarker, CylinderBounds, DrawingSurface, Marker, Point } from './canvas.js';
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, visibleFrameStroke } from './document-frame.js';
+import { documentOutlineSamples } from './flowchart-document.js';
 import type { TextMetrics } from './text.js';
 import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
 
@@ -230,6 +231,10 @@ export class TerminalCanvas implements DrawingSurface {
 
   roundedRectangle(x: number, y: number, width: number, height: number, _radius: number, key: string): void {
     this.rectangle(x, y, width, height, key);
+  }
+
+  flowchartDocument(box: CornerBox, key: string): void {
+    this.outline(documentOutlineSamples(box), key);
   }
 
   cylinder({ x, y, width, height, axis, cap }: CylinderBounds, key: string): void {

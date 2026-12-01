@@ -1,0 +1,13 @@
+{
+  "type": "flowchart",
+  "title": "Release a pallet",
+  "nodes": [
+    { "id": "Approve", "kind": "process", "label": "Approve the shipment" },
+    { "id": "Release", "kind": "document", "label": "Prepare release slip\nRecord the seal", "style": { "background": "wheat", "color": "navy", "width": 2 } },
+    { "id": "File", "kind": "process", "label": "File the signed copy" }
+  ],
+  "edges": [
+    { "from": "Approve", "to": "Release", "kind": "control-flow" },
+    { "from": "Release", "to": "File", "kind": "control-flow" }
+  ]
+}

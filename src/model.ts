@@ -34,7 +34,7 @@ export type ColorMode = z.infer<typeof ColorModeSchema>;
 export const nodeKinds = [
   'class', 'object', 'package', 'interface', 'enumeration', 'datatype', 'association', 'association-class', 'component', 'artifact',
   'provided-interface', 'required-interface', 'part', 'device', 'execution-environment', 'actor', 'usecase', 'system',
-  'process', 'terminator', 'decision', 'input-output', 'database',
+  'process', 'terminator', 'decision', 'input-output', 'database', 'document',
   'action', 'object-node', 'initial', 'final', 'flow-final', 'fork', 'join', 'synchronization', 'split', 'split-merge', 'flow-connector', 'merge', 'swimlane', 'state',
   'choice', 'junction', 'history', 'deep-history', 'entry-point', 'exit-point', 'terminate', 'group', 'region', 'interaction', 'stereotype', 'metaclass', 'note',
 ] as const;

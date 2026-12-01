@@ -10,6 +10,7 @@ import { drawSmallStateSymbol, fitSmallStateSymbol, isStateHistory, measureHisto
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { ellipseReception, polygonReception } from './orthogonal-routing.js';
 import { captionRowsHeight, escapeXml, LINE_HEIGHT, type TextMetrics } from './text.js';
+import { documentOutlineSamples, documentWaveBand } from './flowchart-document.js';
 
 const boundaries = new Set<DiagramNode['kind']>(['initial', 'final', 'flow-final']);
 const syncBars = new Set<DiagramNode['kind']>(['fork', 'join', 'synchronization']);
@@ -24,7 +25,7 @@ export function isSplitJunction(kind: DiagramNode['kind']): kind is 'split' | 's
   return kind === 'split' || kind === 'split-merge';
 }
 export const workflowShapes = new Set<DiagramNode['kind']>([
-  'process', 'terminator', 'decision', 'merge', 'input-output', 'action', 'object-node', 'choice', 'split', 'split-merge', 'flow-connector', ...boundaries, ...syncBars, ...smallStateSymbols,
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'document', 'action', 'object-node', 'choice', 'split', 'split-merge', 'flow-connector', ...boundaries, ...syncBars, ...smallStateSymbols,
 ]);
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
@@ -134,6 +135,7 @@ export function measureWorkflow(
     height = labelWidth ? Math.max(94, labelHeight * 1.5 + 32) : 46;
   }
   if (node.kind === 'input-output') width += slope * 2;
+  if (node.kind === 'document') height += documentWaveBand;
   return { node, header, width, height, headerHeight: height, compartments: [] };
 }
 
@@ -201,12 +203,14 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
       canvas.ellipse({ x: x + width / 2, y: y + height / 2 }, width, height, id, false,
         { fill: style?.background, fillStyle: style?.fill, outline: style }, node);
     } else if (shape && (shape !== 'object' || node.node.activityShape)) drawActivityGlyph(canvas, node, shape);
+    else if (kind === 'document') canvas.flowchartDocument(node, id, node.node.style);
     else if (kind === 'process' || kind === 'object-node') canvas.rectangle(x, y, width, height, id, false, node.node.style);
     else if (kind === 'terminator' || kind === 'action')
       canvas.roundedRectangle(x, y, width, height, cornerRadius(node), id, node.node.style, true);
     else canvas.outline(corners(node), id, false, node.node.style);
     if (externalConditionCaption(node.node)) return;
-    const top = shape === 'time-event' ? y + 5 : y + (height - captionRowsHeight(node.header)) / 2;
+    const captionHeight = kind === 'document' ? height - documentWaveBand : height;
+    const top = shape === 'time-event' ? y + 5 : y + (captionHeight - captionRowsHeight(node.header)) / 2;
     node.header.forEach(({ text }, index) => canvas.text(text, x + width / 2, top + index * LINE_HEIGHT, inside(node.node) ? 15 : undefined));
   }, node.node.link, node);
 }
@@ -243,7 +247,7 @@ function drawActivityBoundary(canvas: DrawingSurface, { node, x, y, width, heigh
 }
 
 export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
-  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || node.kind === 'flow-connector' || smallStateSymbols.has(node.kind) || isSplitJunction(node.kind))
+  const shapes = new Map(nodes.filter(({ node }) => activityViewShape(node) || rounded(node) || predicate(node) || node.kind === 'input-output' || node.kind === 'document' || node.kind === 'flow-connector' || smallStateSymbols.has(node.kind) || isSplitJunction(node.kind))
     .map(node => [node.node.id, node]));
   if (!shapes.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {
@@ -274,9 +278,11 @@ export function fitWorkflowEnds(nodes: readonly PlacedNode[], edges: readonly Pl
     // Preserve the perpendicular coordinate on both sides of the edge.
     // In particular, an offset branch into a diamond meets its sloping face.
     if (node.node.kind === 'flow-connector') points[index] = ellipseReception(node, point, horizontal);
-    else points[index] = rounded(node.node)
-      ? roundedReception(node, point, horizontal)
-      : polygonReception(corners(node), point, next, horizontal);
+    else if (rounded(node.node)) points[index] = roundedReception(node, point, horizontal);
+    else {
+      const outline = node.node.kind === 'document' ? documentOutlineSamples(node) : corners(node);
+      points[index] = polygonReception(outline, point, next, horizontal);
+    }
   }
 }
 

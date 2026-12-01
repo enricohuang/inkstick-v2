@@ -430,6 +430,7 @@ const exampleEntries = [
   ['source-color-mode', 'source-color-mode.ink'],
   ['sequence-spot-style', 'sequence-spot-style.json'],
   ['flowchart-database', 'flowchart-database.json'],
+  ['flowchart-document', 'flowchart-document.json'],
   ['description-rectangles-source', 'description-rectangles-source.ink'],
   ['graph-explicit-directions', 'graph-explicit-directions.ink'],
   ['graph-painted-directions', 'graph-painted-directions.ink'],
