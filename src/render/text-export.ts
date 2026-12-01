@@ -1,5 +1,5 @@
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from '../builder.js';
-import { locatedLayoutDiagnostics, transferAuthoring } from '../authoring-context.js';
+import { locatedLayoutDiagnostics, locatedSequencePlacement, transferAuthoring } from '../authoring-context.js';
 import { validate } from '../compile.js';
 import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import type { Diagram, SequenceDiagram } from '../model.js';
@@ -68,9 +68,10 @@ function drawing(
   return { canvas, viewport: canvas.viewport(document.width, document.height) };
 }
 
-function sequenceDrawing(diagram: SequenceDiagram, format: TextExportFormat): TextDrawing {
+function sequenceDrawing(diagram: SequenceDiagram, format: TextExportFormat, diagnostics: Diagnostic[]): TextDrawing {
   const metrics = terminalTextMetrics(diagram.textFormat);
   const measured = placeSequence(diagram, metrics);
+  diagnostics.push(...locatedSequencePlacement(diagram, measured.diagnostics ?? []));
   const count = (measured.pageBreaks?.length ?? 0) + 1;
   const logical = count > 1 || sequenceHasPageTemplates(diagram);
   const draw = (view: SequenceDiagram, layout: SequenceLayout) =>
@@ -89,7 +90,7 @@ function sequenceDrawing(diagram: SequenceDiagram, format: TextExportFormat): Te
 }
 
 async function prepareDrawing(diagram: Diagram, format: TextExportFormat, options: TextRenderOptions, diagnostics: Diagnostic[]): Promise<TextDrawing> {
-  if (diagram.type === 'sequence') return sequenceDrawing(diagram, format);
+  if (diagram.type === 'sequence') return sequenceDrawing(diagram, format, diagnostics);
   const metrics = terminalTextMetrics(diagram.textFormat);
   if (diagram.type === 'timing') {
     const layout = measureTiming(diagram, metrics);

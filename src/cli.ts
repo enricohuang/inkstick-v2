@@ -1326,7 +1326,7 @@ async function main(): Promise<void> {
         for await (const result of iterateTextDocumentExports(checked.documentSet, { ...options, format: options.format })) {
           const path = destinations.get(result.artifact.number);
           await writeFrame(result.text, path);
-          for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
+          for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback' || row.code.startsWith('sequence-parallel-')))
             stderr(formatDiagnostic(row) + '\n');
           if (path) stderr(`Rendered ${result.columns} × ${result.rows} cells → ${path}\n`);
         }
@@ -1402,7 +1402,7 @@ async function main(): Promise<void> {
     if (isTextExportFormat(format)) {
       const result = await renderText(model, { format,smetana,graphviz });
       await write(result.text, output, values.overwrite);
-      for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
+      for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback' || row.code.startsWith('sequence-parallel-')))
         stderr(formatDiagnostic(row) + '\n');
       if (output) stderr(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
       return;
@@ -1410,7 +1410,7 @@ async function main(): Promise<void> {
     if (!isSvgExportFormat(format))
       throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
     const image = await render(model, drawingExportOptions(format, { renderer, metadata, smetana, graphviz, pngPresentation }));
-    for (const row of image.diagnostics.filter(row => row.code === 'graphviz-fallback')) stderr(formatDiagnostic(row) + '\n');
+    for (const row of image.diagnostics.filter(row => row.code === 'graphviz-fallback' || row.code.startsWith('sequence-parallel-'))) stderr(formatDiagnostic(row) + '\n');
     const scale = values.scale === undefined ? 1 : Number(values.scale);
     const encoded = await encodeSvgExport(image.svg, format, scale);
     const { width, height, outputUnits } = encoded;

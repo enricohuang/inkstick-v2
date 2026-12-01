@@ -40,3 +40,8 @@ the two simultaneous requests with both drawing backends.
 PlantUML documents this view convention under “Parallel messages (with teoz)”.
 UML 2.5.1 §§17.4.3.2–17.4.3.4 define the directed message ends and
 their occurrences. [PlantUML Sequence diagrams](https://plantuml.com/sequence-diagram) · [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+A coincident shaft warning points to the ampersand in compact source.
+The warning travels with SDK, CLI and terminal output. Run
+`npm run examples -- sequence-parallel-diagnostics` for a reply that
+moves below the original message. [Compact collision example](../examples/sequence-parallel-diagnostics.ink)

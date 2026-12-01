@@ -10,7 +10,7 @@ import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions }
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessedSource, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { LibrarySession } from './preprocess/library-session.js';
 import { expandedLocation, locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
-import { captureLayoutSource, rememberAuthoring, type FamilySource } from './authoring-context.js';
+import { captureLayoutSource, captureSequencePlacementSources, rememberAuthoring, type FamilySource, type SequencePlacementSources } from './authoring-context.js';
 import { splitStructuralPages } from './text-source-pages.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { z } from 'zod';
@@ -67,7 +67,7 @@ function* compilePacket(
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, sourceMap, diagnostics };
   const lines = sourceLines(source);
   const entries: DocumentSetTextInput['documents'] = [];
-  const readerSources: { input: string; offset: number; scopedRows: number; scope?: string; familySource?: FamilySource; layoutSource?: FamilySource }[] = [];
+  const readerSources: { input: string; offset: number; scopedRows: number; scope?: string; familySource?: FamilySource; layoutSource?: FamilySource; sequencePlacementSources?: SequencePlacementSources }[] = [];
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
@@ -174,6 +174,7 @@ function* compilePacket(
         input: page.source, offset: expanded ? 0 : document.lineOffset,
         scopedRows: expanded ? sourceLines(page.source).length : lines.length, scope: document.scope,
         layoutSource: captureLayoutSource(located.sourceMap, lines, file => sources.get(file)),
+        sequencePlacementSources: captureSequencePlacementSources(located.sourceMap, lines, file => sources.get(file)),
         ...(familyLocation && { familySource: { location: familyLocation, sourceLine: familyLine } }),
       });
       entries.push({
@@ -197,7 +198,7 @@ function* compilePacket(
       id, number: index + 1, count: entries.length,
       ...(sourceId !== undefined && { sourceId }), ...(outputName !== undefined && { outputName }),
       ...(sourcePage && { sourcePage }),
-    }, reader.scope, reader.familySource, reader.layoutSource);
+    }, reader.scope, reader.familySource, reader.layoutSource, reader.sequencePlacementSources);
   }
   return {
     ok: true, input: { version: 1, type: 'document-set', documents: entries },

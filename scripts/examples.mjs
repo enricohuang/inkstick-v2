@@ -594,6 +594,7 @@ const exampleEntries = [
   ['sequence-parallel-frame-peers', 'sequence-parallel-frame-peers.json'],
   ['sequence-parallel-frame-source', 'sequence-parallel-frame-source.ink'],
   ['sequence-parallel-source', 'sequence-parallel-source.ink'],
+  ['sequence-parallel-diagnostics', 'sequence-parallel-diagnostics.ink'],
   ['sequence-parallel-notes', 'sequence-parallel-notes.json'],
   ['sequence-parallel-note-source', 'sequence-parallel-note-source.ink'],
   ['sequence-note-appearance', 'sequence-note-appearance.json'],

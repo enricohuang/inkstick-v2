@@ -3,7 +3,7 @@ import { outsideGraphNoteBodies } from './text-graph-notes.js';
 import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
-import { captureLayoutSource, rememberAuthoring } from './authoring-context.js';
+import { captureLayoutSource, captureSequencePlacementSources, rememberAuthoring } from './authoring-context.js';
 import { locateDisplayDiagnostic, selectsCreole } from './display-text.js';
 import { preprocessInSession, preprocessInSessionAsync, type AsyncPreprocessOptions, type PreprocessOptions, type PreprocessResult } from './preprocess/index.js';
 import { locatePreprocessed, readerSource, rootPreprocessed, usesPreprocessor } from './text-preprocessing.js';
@@ -116,12 +116,14 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(expanded.logs.length && { logs: expanded.logs }) };
     if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
     rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length, undefined, document.scope, undefined,
-      captureLayoutSource(located.sourceMap, lines, file => expanded.sources[file]));
+      captureLayoutSource(located.sourceMap, lines, file => expanded.sources[file]),
+      compiled.input.type === 'sequence' ? captureSequencePlacementSources(located.sourceMap, lines, file => expanded.sources[file]) : undefined);
     return { ...compiled, ...located, diagnostics, preprocessed: expanded };
   }
   const located = transport.wrapped ? locateSourceEnvelope(compiled, document, lines) : undefined;
   if (compiled.ok) rememberAuthoring(compiled.input, source, document.source, document.lineOffset, lines.length, undefined,
-    document.scope, undefined, captureLayoutSource(located?.sourceMap ?? compiled.sourceMap, lines));
+    document.scope, undefined, captureLayoutSource(located?.sourceMap ?? compiled.sourceMap, lines),
+    compiled.input.type === 'sequence' ? captureSequencePlacementSources(located?.sourceMap ?? compiled.sourceMap, lines) : undefined);
   if (!located) return compiled;
   const diagnostics = [...transport.diagnostics, ...located.diagnostics];
   return compiled.ok || compiled.sourceMap ? { ...compiled, sourceMap: located.sourceMap, diagnostics } : { ok: false, diagnostics };

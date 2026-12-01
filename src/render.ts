@@ -1,5 +1,5 @@
 import { collectLayoutTrace, combineLayoutTraces, type LayoutTrace } from './render/layout-trace.js';
-import { authoringMetadata, locatedLayoutDiagnostics, transferAuthoring } from './authoring-context.js';
+import { authoringMetadata, locatedLayoutDiagnostics, locatedSequencePlacement, transferAuthoring } from './authoring-context.js';
 import { withSvgMetadata, type DiagramMetadata } from './image-metadata.js';
 import { GraphBuilder, SequenceBuilder, TimingBuilder } from './builder.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
@@ -124,7 +124,7 @@ async function renderScene(
   transferAuthoring(model,diagram);
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options, diagnostics);
-  if (diagram.type === 'sequence') diagnostics.push(...((image.layout as SequenceLayout).diagnostics ?? []));
+  if (diagram.type === 'sequence') diagnostics.push(...locatedSequencePlacement(diagram, (image.layout as SequenceLayout).diagnostics ?? []));
   const sized = sizeExport(image, diagram.exportOptions);
   const hover = diagram.exportOptions?.svg?.hoverColor;
   const hoverColor = hover === undefined ? undefined : colorModePaint(hover, diagram.colorMode);
