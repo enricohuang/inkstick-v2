@@ -16,8 +16,9 @@ const boxOperand = new RegExp('^' + boxName, 'u');
 const pairedRole = new RegExp(String.raw`^(?:${quoted}|[^\s"]+)`, 'u');
 const prefixes = compactDirectionPrefix.replace(/[a-z]/g, letter => `[${letter}${letter.toUpperCase()}]`);
 const optionBlock = String.raw`\[[^\[\]]*\]`;
-const headed = String.raw`(?<start>${classArrowStart})(?:(?:(?<direction>[A-Za-z]+)(?<after>${optionBlock})?|(?<before>${optionBlock})(?<optionDirection>[A-Za-z]+))(?<end>${attachmentArrowEnd})\s*|(?<glued>${prefixes})(?=[\p{L}\p{N}_]|::))`;
-const tuple = new RegExp(String.raw`^\(\s*(?<left>${name})\s*,\s*(?<right>${name})\s*\)\s+(?:${headed}|(?<arrow>${attachmentArrow})\s*)(?<box>${boxName})`, 'du');
+const joinedMark = String.raw`(?:\(0?|0|x|\*(?!\*)|\+|@|\^|//|\\\\)`;
+const headed = String.raw`(?<start>${classArrowStart})(?:(?:(?<direction>[A-Za-z]+)(?<after>${optionBlock})?|(?<before>${optionBlock})(?<optionDirection>[A-Za-z]+))(?<end>${attachmentArrowEnd})\s*|(?<glued>${prefixes})(?:(?<joined>${joinedMark})\s*|(?=[\p{L}\p{N}_>{*\\]|::)))`;
+const tuple = new RegExp(String.raw`^\(\s*(?<left>${name})\s*,\s*(?<right>${name})\s*\)\s+(?:${headed}|(?<arrow>${attachmentArrow})\s*)(?<box>${boxName}|(?<=0)\)${boxName})`, 'du');
 
 interface AttachmentIssue {
   at: SourceLocation;
@@ -162,8 +163,21 @@ export function readAssociationTuple(source: string, location: SourceLocation) {
     message: `Unknown relationship direction ${JSON.stringify(direction)}.`,
     hint: 'Use left/right/up/down, their first letter, or le/ri/do.', expected: ['relationship direction'],
   } };
-  const { box: boxSpan } = match.indices!.groups!;
-  const parsedBox = readAttachmentBox(source, boxSpan![0], parts.box!, at);
+  const boxSpan = match.indices!.groups!.box!;
+  if (parts.glued && !parts.joined && /^[>{*]/.test(parts.box!))
+    return { issue: unexpectedAttachmentTail(source, boxSpan[0], at) };
+  if (parts.arrow && compactDirection(parts.box!) && /^\(0?\s*$/.test(source.slice(boxSpan[1])))
+    return { issue: { at: at(source.length), message: 'Expected an element source name or quoted name.',
+      hint: 'Give the attachment a box after its interface mark.' } };
+  const joined = match.indices!.groups!.joined;
+  // PlantUML 1.2026.8 keeps a joined zero in a bare target after a
+  // marked source. A space or quoted target gives the zero its own
+  // interface marker. Deployment, “Type of '0' arrow or circle arrow”.
+  // https://plantuml.com/deployment-diagram
+  const retainZero = parts.joined === '0' && joined?.[1] === boxSpan[0]
+    && /^[^-.=~]/.test(parts.start!) && !parts.box!.startsWith('"');
+  const boxStart = retainZero ? joined[0] : boxSpan[0];
+  const parsedBox = readAttachmentBox(source, boxStart, source.slice(boxStart, boxSpan[1]), at);
   if ('issue' in parsedBox) return parsedBox;
   const tail = readAttachmentTail(source, parsedBox.end, at);
   if ('issue' in tail) return { issue: tail.issue };
@@ -177,10 +191,11 @@ export function readAssociationTuple(source: string, location: SourceLocation) {
   // glyph spellings. The tether always runs from the relationship to its
   // box, so a left-facing glyph keeps its written end.
   // https://plantuml.com/deployment-diagram
-  const shaft = parts.arrow ? (options?.shape ?? raw) : parts.start! + (parts.end ?? '');
+  const shaft = parts.arrow ? (options?.shape ?? raw) : parts.start! + (parts.end ?? (retainZero ? '' : parts.joined ?? ''));
   const { length, dotted, endNotation, navigation, interfaces } = graphicalRelationship(shaft, classRelationship(shaft));
   const presentation = { ...(endNotation && { endNotation }), ...(navigation && { navigation }), ...(interfaces && { interfaces }) };
+  const interfaceSuffix = Boolean(parts.joined?.startsWith('(') || parts.joined === '0' || parts.box === '0');
   return { left: reference('left'), right: reference('right'), shaftAt,
-    length, dotted, presentation, box: parsedBox.box, label: tail.label, directionAt, gluedDirection: parts.glued !== undefined,
+    length, dotted, presentation, box: parsedBox.box, label: tail.label, directionAt, gluedDirection: parts.glued !== undefined && !interfaceSuffix,
     optionsAt: options ? inShaft(raw.indexOf('[')) : undefined, warnings };
 }

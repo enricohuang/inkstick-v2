@@ -46,6 +46,14 @@ whole name, as in `(Intake, Inspection) .. "/trail-"`.
 Run `npm run examples -- association-tuple-slash-boxes`.
 [Runnable slash caption example](../examples/association-tuple-slash-boxes.ink) · [PlantUML Class, Association classes and Role label to associations](https://plantuml.com/class-diagram)
 
+In a compact tether such as `..r0Box`, `0` places a provided interface
+mark beside `Box`. The direction hint is accepted with a warning, and
+the graph provider places the box. A left mark already on the tether
+can make the joined zero part of the target name. Add a space before
+the box to keep both endpoint marks.
+Run `npm run examples -- association-tuple-joined-marks`.
+[Runnable joined marks](../examples/association-tuple-joined-marks.ink) · [PlantUML Deployment, Type of '0' arrow](https://plantuml.com/deployment-diagram)
+
 Set `associationAttachment.rankConstraint` to `false` when the box
 already has a position in the surrounding layout. The renderer ranks the
 primary relationship as usual and routes the tether after measuring its
