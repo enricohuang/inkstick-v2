@@ -132,6 +132,7 @@ const exampleEntries = [
   ['class-role-font-sizes', 'class-role-font-sizes.ink'],
   ['object-default-font-size', 'object-default-font-size.ink'],
   ['description-default-font-size', 'description-default-font-size.ink'],
+  ['state-default-font-size', 'state-default-font-size.ink'],
   ['document-spacing-source', 'document-spacing-source.ink'],
   ['document-wrap-source', 'document-wrap-source.ink'],
   ['document-root-paint', 'document-root-paint.ink'],

@@ -948,7 +948,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     });
   const pageStyles = new TextPageStyles(lines, sourceMap, {
     borderSettings, ownedPorts: portReader, state: type === 'state',
-    ...(type !== 'state' && { graphFontSize: type }),
+    graphFontSize: type,
   });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);

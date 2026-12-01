@@ -129,7 +129,7 @@ const legacyClassSizeName = 'class(?:attribute|stereotype)?fontsize';
 const legacyClassSizeKey = new RegExp(`^${legacyClassSizeName}$`);
 const flatLegacyClassSize = new RegExp(String.raw`^skinparam(?:locked)?\s+(${legacyClassSizeName})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const workflowDefaultSizeParts = ['node-header', 'node-member', 'node-stereotype', 'edge', 'note'] as const;
-type GraphSizeFamily = 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case';
+type GraphSizeFamily = 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state';
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
@@ -1443,6 +1443,13 @@ export class TextPageStyles {
     if (!match) return false;
     const field = match[2] as FontProperty;
     const isDefault = match[1] === 'default';
+    if (isDefault && field === 'fontsize') {
+      // The State body, notes and adjacent arrows use the structural
+      // size rules. A legacy ArrowFontSize still has placement priority
+      // on an inline caption node. Metadata inherits face and color only.
+      this.assignDefaultSize(value, origin, at, qualifier);
+      return true;
+    }
     if (isDefault && field === 'fontstyle') {
       const words = value.toLowerCase().split(/\s+/);
       this.stateCaptionDefaultStyle = { text: { bold: words.includes('bold'), italic: words.includes('italic') }, at, origin };

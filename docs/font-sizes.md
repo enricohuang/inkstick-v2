@@ -66,3 +66,17 @@ npm run examples -- description-default-font-size
 ```
 
 [Runnable Deployment caption sizes](../examples/description-default-font-size.ink) · [PlantUML Deployment, Declaring element](https://plantuml.com/deployment-diagram)
+
+## Set State caption sizes
+
+`DefaultFontSize` applies to State names, description rows, ordinary
+stereotype captions, notes and transition labels. The adjacent transition
+caption uses the later of `ArrowFontSize` and `DefaultFontSize`. An
+inline caption node takes its explicit `ArrowFontSize` in either order.
+Document annotations keep their independent sizes.
+
+```sh
+npm run examples -- state-default-font-size
+```
+
+[Runnable State caption sizes](../examples/state-default-font-size.ink) · [PlantUML State, Edge Label Style](https://plantuml.com/state-diagram)
