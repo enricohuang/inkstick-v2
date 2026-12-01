@@ -38,8 +38,9 @@ interface MarkedMember extends LoweredMember {
   displayKind: 'method' | 'field';
 }
 
-function memberParts(row: string, displayKinds: false | 'any-case' | 'lowercase' = false) {
+function memberParts(row: string, displayKinds = false) {
   const modifiers = new Set<string>();
+  const ignoredKinds: { name: string; offset: number }[] = [];
   // Public PlantUML Class guide, “Static and abstract”. These modifiers affect
   // the authored member row; the renderer receives parsed presentation flags.
   // The same guide's “Defining fields and methods” section defines the
@@ -51,14 +52,17 @@ function memberParts(row: string, displayKinds: false | 'any-case' | 'lowercase'
   for (const match of maskDisplayPunctuation(row).matchAll(tokens)) {
     const authored = match[1]!;
     const lower = authored.toLowerCase();
-    if (displayKinds === 'lowercase' && (lower === 'field' || lower === 'method') && authored !== lower) continue;
     parts.push(row.slice(from, match.index));
     from = match.index + match[0].length;
-    if (displayKinds === 'lowercase') from += /^\s*/.exec(row.slice(from))![0].length;
-    modifiers.add(lower);
+    if (displayKinds) from += /^\s*/.exec(row.slice(from))![0].length;
+    // Kind markers are exact lowercase spellings. Typography markers
+    // still apply in any case, per the Class member syntax above.
+    if ((lower === 'field' || lower === 'method') && authored !== lower)
+      ignoredKinds.push({ name: authored, offset: match.index });
+    else modifiers.add(lower);
   }
   const text = (parts.join('') + row.slice(from)).trim();
-  return { text, modifiers };
+  return { text, modifiers, ignoredKinds };
 }
 
 function modifierPresentation(modifiers: ReadonlySet<string>) {
@@ -93,6 +97,15 @@ export function lowerClassMember(row: string): LoweredMember {
   return { field: member?.parameters === undefined ? 'attributes' : 'operations', member: member ?? row };
 }
 
+/** A recognized modifier can remove an entire row from the display.
+ * Preserve inactive spellings and their offsets for source diagnostics. */
+export function readMemberKindModifiers(row: string): ReturnType<typeof memberParts> | undefined {
+  if (!row.includes('{')) return;
+  const parsed = memberParts(row, true);
+  const kindMarker = parsed.modifiers.has('field') || parsed.modifiers.has('method') || parsed.ignoredKinds.length > 0;
+  if (kindMarker || !parsed.text && parsed.modifiers.size) return parsed;
+}
+
 /** PlantUML Class “Defining fields and methods” gives the lowercase
  * method modifier priority. Object “Adding fields” keeps the caption
  * in a slot even when it uses a method glyph. UML 2.5.1 §9.9.20
@@ -100,15 +113,14 @@ export function lowerClassMember(row: string): LoweredMember {
  * https://plantuml.com/class-diagram
  * https://plantuml.com/object-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function lowerExplicitMember(row: string, objectSlot: boolean): MarkedMember | undefined {
-  if (!row.includes('{field}') && !row.includes('{method}')) return;
-  const { text, modifiers } = memberParts(row, 'lowercase');
-  const asField = modifiers.has('field'), method = modifiers.has('method');
-  if ((!asField && !method) || !text || memberMandatory(text)) return;
+export function lowerExplicitMember({ text, modifiers }: ReturnType<typeof memberParts>, objectSlot: boolean): MarkedMember | undefined {
+  if (!text || memberMandatory(text)) return;
+  const asField = modifiers.has('field'), asMethod = modifiers.has('method');
+  const hasSignature = maskDisplayPunctuation(text).includes('(');
+  const method = asMethod || !asField && hasSignature;
   const displayKind = method ? 'method' : 'field';
   const field = method && !objectSlot ? 'operations' : 'attributes';
   const typed = structuredMember(text, modifiers);
-  const hasSignature = maskDisplayPunctuation(text).includes('(');
   const parsedVisibility = visibility[text[0]!];
   let member: StructuredMember;
   if (!typed || !method && typed.parameters !== undefined) {
@@ -119,7 +131,7 @@ export function lowerExplicitMember(row: string, objectSlot: boolean): MarkedMem
       ...slot, parameters: parameters ?? [], ...(parameters === undefined && { display: text }),
     } : slot;
   }
-  if (objectSlot) {
+  if (objectSlot && (asField || asMethod || hasSignature || !typed)) {
     member.display = text;
     member.displayKind = displayKind;
     if (method && (asField || !hasSignature)) member.filterAsField = true;
@@ -135,7 +147,7 @@ export function lowerExplicitMember(row: string, objectSlot: boolean): MarkedMem
  * https://plantuml.com/class-diagram */
 export function lowerMarkedMember(row: string, objectSlot: boolean, link?: Hyperlink): MarkedMember | undefined {
   if (!row.includes('*')) return;
-  const { text, modifiers } = memberParts(row, 'any-case');
+  const { text, modifiers } = memberParts(row, true);
   const mandatory = memberMandatory(text);
   const leadingVisibility = visibility[text[0]!];
   if (!mandatory && !(leadingVisibility && text.slice(1).trimStart().startsWith('*'))) return;
@@ -163,7 +175,7 @@ export function lowerMarkedMember(row: string, objectSlot: boolean, link?: Hyper
  * "Adding fields". https://plantuml.com/class-diagram
  * https://plantuml.com/object-diagram */
 export function lowerLinkedClassMember(row: string, link: Hyperlink, objectSlot: boolean): LoweredMember {
-  const { text, modifiers } = memberParts(row, 'any-case');
+  const { text, modifiers } = memberParts(row, true);
   const display = text || row;
   const member = structuredMember(text, modifiers, true);
   const method = modifiers.has('method') || (!modifiers.has('field') && maskDisplayPunctuation(text).includes('('));

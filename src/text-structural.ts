@@ -20,7 +20,7 @@ import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './te
 import { readDeclarationTags } from './text-view-tags.js';
 import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
-import { lowerClassMember, lowerExplicitMember, lowerLinkedClassMember, lowerMarkedMember } from './text-class-members.js';
+import { lowerClassMember, lowerExplicitMember, lowerLinkedClassMember, lowerMarkedMember, readMemberKindModifiers } from './text-class-members.js';
 import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
 import { readQuotedTextTemplate, readTextTemplateLabels } from './text-template-labels.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
@@ -1365,7 +1365,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (!rowText) return;
     const rowStyle = display.alignment && { alignment: display.alignment.value };
     const marked = boxed ? lowerMarkedMember(rowText, node.kind === 'object', linked?.link) : undefined;
-    const explicit = marked || linked ? undefined : lowerExplicitMember(rowText, node.kind === 'object');
+    const roles = readMemberKindModifiers(rowText);
+    if (roles) {
+      for (const { name, offset } of roles.ignoredKinds) diagnostics.push(withSourceContext({
+        severity: 'warning', code: 'text-member-noop', path: '$', location: { ...location, column: location.column + offset },
+        message: `The {${name}} marker is removed from the caption without overriding member kind.`,
+        hint: 'Use lowercase {field} or {method} for kind overrides. Typography modifiers are case-insensitive.',
+      }, lines));
+      if (!roles.text) {
+        diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-member-noop', path: '$', location,
+          message: 'This modifier-only row does not create a member.',
+          hint: 'Add a field or method name after the modifiers, or omit the row.',
+        }, lines));
+        return;
+      }
+    }
+    const explicit = !marked && !linked && roles ? lowerExplicitMember(roles, node.kind === 'object') : undefined;
     const marker = marked?.markerOffset === undefined ? undefined
       : { ...location, column: location.column + marked.markerOffset };
     // The compact Enumeration body is a list of literals. A literal

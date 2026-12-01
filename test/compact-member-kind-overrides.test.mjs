@@ -43,3 +43,15 @@ test('the compact Object example preserves slots and filters the overlapping fie
     assert.deepEqual(layout.nodes[0].compartments.flat().map(row => row.text), ['flush()']);
   }
 });
+
+test('inactive kind markers and empty modifier rows preserve physical diagnostics', () => {
+  const result = compileText('\uFEFFclass Station {\r\n\t{FIELD} -lookup()\r\n\t{Method}\r\n\t{STATIC} +tag\r\n}');
+  assert.equal(result.ok, true);
+  const [node] = result.input.nodes;
+  assert.deepEqual(node.operations, [{ name: 'lookup', visibility: 'private', parameters: [] }]);
+  assert.deepEqual(node.attributes, [{ name: 'tag', visibility: 'public', static: true }]);
+  assert.deepEqual(result.diagnostics.map(diagnostic => [diagnostic.code, diagnostic.location.line, diagnostic.location.column]), [
+    ['text-member-noop', 2, 2], ['text-member-noop', 3, 2], ['text-member-noop', 3, 2],
+  ]);
+  assert.ok(result.diagnostics.every(diagnostic => diagnostic.hint && diagnostic.sourceLine));
+});

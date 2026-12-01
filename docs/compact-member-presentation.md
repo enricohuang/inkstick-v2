@@ -6,6 +6,13 @@ row, the method glyph takes precedence. The caption keeps its written
 parentheses. An Enumeration keeps its original literal row and stores
 the display decisions in `bodyPresentations`.
 
+`{FIELD}` and `{Method}` disappear from the displayed caption and
+leave the usual parentheses-based role in effect. Inkstick reports
+their physical source positions and suggests lowercase markers.
+Typography modifiers such as `{STATIC}` and `{Abstract}` accept
+either case. A row containing only recognized modifiers produces a
+warning and leaves the member list unchanged.
+
 ```plantuml
 class Station {
   {field} +onReceipt()
