@@ -224,3 +224,37 @@ test('namespace descriptors resolve through SDK, MCP and the documented source p
   assert.equal(anchor.edges[0].to, 'Station.drop');
   assert.equal(anchor.nodes.find(node => node.kind === 'note').attachment.of, 'Station.drop');
 });
+
+test('Description discovery describes the declared stencils, mixed views and caption semantics', async () => {
+  const top = ['descriptionDeclarations', 'relationshipKeywordCaptions'];
+  const graphTopics = ['descriptionShapes', 'descriptionBlocks', 'actorStyles', 'viewConnections'];
+  const topics = [...top, ...graphTopics, 'descriptionReaders', 'mixedViews'];
+  for (const topic of topics) {
+    const [path, anchor] = textCapabilities[topic].reference.split('#');
+    const guide = await readFile(new URL('../' + path, import.meta.url), 'utf8');
+    const headings = [...guide.matchAll(/^## (.+)$/gm)].map(match => match[1].toLowerCase().replaceAll(' ', '-'));
+    if (anchor) assert.ok(headings.includes(anchor), `Missing ${topic} guide heading`);
+  }
+  const { descriptionShapes, viewConnections } = textCapabilities;
+  assert.deepEqual(new Set(descriptionShapes.values), new Set(Object.keys(descriptionShapes.definitions)));
+  assert.equal(descriptionShapes.definitions.rectangle.nestable, true);
+  assert.equal(descriptionShapes.definitions.interface.kind, 'provided-interface');
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+    for (const topic of graphTopics) assert.deepEqual(structuredContent.graph[topic], textCapabilities[topic]);
+  }
+  const example = async name => parseText(await readFile(new URL(`../examples/${name}.ink`, import.meta.url), 'utf8'));
+  const business = await example('business-description-source');
+  const mix = await example('source-mixed-structural-view');
+  const deployment = await example('source-description-stereotypes');
+  const actors = await example('source-use-case-actor-silhouette');
+  assert.equal(business.nodes[0].descriptionShape, 'actor-business');
+  assert.deepEqual([business.edges[0].kind, business.edges[0].label, business.edges[0].showKindLabel], ['include', 'include', false]);
+  assert.equal(mix[textCapabilities.mixedViews.field], true);
+  assert.ok(mix.edges.some(edge => edge.kind === viewConnections.kind));
+  assert.ok(viewConnections.families.includes(deployment.type));
+  assert.ok(deployment.nodes.every(node => descriptionShapes.values.includes(node.descriptionShape)));
+  assert.ok(actors.styleRules.some(rule => textCapabilities.actorStyles.values.includes(rule.style.actorStyle)));
+});
