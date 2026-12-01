@@ -78,6 +78,7 @@ const usage = `Inkstick — declarative UML diagrams
 
   inkstick validate <files|directories|patterns...|-> [--exclude PATTERN] [--recursive] [--json]
   inkstick preprocess <file.ink|file.puml|-> [-o expanded.ink] [--json]
+    render --format preproc, render --preproc and render -preproc select this operation.
     Text inputs accept repeatable --include-path DIR and --include-behavior documented|plantuml-1.2026.8.
     Use !import to add local or HTTP ZIP/JAR source libraries.
     Repeat --theme-path DIR or --stdlib-path DIR to supply installed source catalogs.
@@ -138,6 +139,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
   inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
+    --check-syntax validates the inputs without drawing.
     --check-before-run validates every selected source before rendering.
     --stop-on-error ends the run after the first failed input.
     --jobs N|auto bounds concurrent inputs. --threads is an alias.
@@ -416,6 +418,7 @@ async function main(): Promise<void> {
     ['--version', 'version'], ['--author', 'about'],
     ['-pipedelimitor', '--pipe-delimiter'], ['-pipeNoStderr', '--pipe-no-stderr'],
     ['--threads', '--jobs'],
+    ['--help-more', '--help'], ['-verbose', '--verbose'],
     ['-failfast', '--stop-on-error'], ['-failfast2', '--check-before-run'],
   ]);
   const statisticsAliases = new Map([
@@ -432,6 +435,7 @@ async function main(): Promise<void> {
     if (statistics) return ['--stats-format', statistics];
     if (token.startsWith('--threads=')) return ['--jobs=' + token.slice('--threads='.length)];
     if (token === '--obfuscate') return ['--format', 'obfuscate'];
+    if (token === '--preproc' || token === '-preproc') return ['--format', 'preproc'];
     if (token === '-stdrpt' || token === '-stdrpt:2') return ['--report', 'single'];
     if (token === '-stdrpt:1') return ['--report', 'verbose'];
     if (token === '-extractstdlib') return ['stdlib', '--extract-stdlib', 'stdlib'];
@@ -458,6 +462,7 @@ async function main(): Promise<void> {
       'loop-stats': { type: 'boolean' },
       'stop-on-error': { type: 'boolean' },
       'check-before-run': { type: 'boolean' },
+      'check-syntax': { type: 'boolean' },
       'pipe-delimiter': { type: 'string' },
       'pipe-no-stderr': { type: 'boolean' },
       output: { type: 'string', short: 'o' },
@@ -592,8 +597,13 @@ async function main(): Promise<void> {
   });
 
   const [requestedCommand, input] = positionals;
-  const obfuscationAlias = requestedCommand === 'render' && values.format === 'obfuscate';
-  const command = obfuscationAlias ? 'obfuscate' : requestedCommand;
+  // The PlantUML CLI exposes syntax checking and preprocessed source
+  // through render flags. Dispatch before selecting drawing outputs.
+  // https://plantuml.com/command-line
+  const validatingRender = requestedCommand === 'render' && values['check-syntax'];
+  const preprocessingAlias = requestedCommand === 'render' && !validatingRender && values.format === 'preproc';
+  const obfuscationAlias = requestedCommand === 'render' && !validatingRender && values.format === 'obfuscate';
+  const command = validatingRender ? 'validate' : preprocessingAlias ? 'preprocess' : obfuscationAlias ? 'obfuscate' : requestedCommand;
   if (values.help || command === undefined || command === 'help') {
     process.stdout.write(usage);
     return;
@@ -855,6 +865,7 @@ async function main(): Promise<void> {
   };
   if (command === 'preprocess') {
     const allowed = ['json', 'input-format', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags, ...statisticsFlags];
+    if (preprocessingAlias) allowed.push('format');
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
@@ -1148,7 +1159,7 @@ async function main(): Promise<void> {
     throw new Error(`Unknown renderer "${values.renderer}". Use inkstick or excalidraw.`);
   }
   const renderer = values.renderer;
-  if (command !== 'render' && !obfuscationAlias && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
+  if (command !== 'render' && !obfuscationAlias && !validatingRender && (values.format !== undefined || values.renderer !== undefined || values.scale !== undefined)) {
     throw new Error('The --format, --renderer and --scale flags apply to render.');
   }
 

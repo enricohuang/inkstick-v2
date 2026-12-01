@@ -56,6 +56,15 @@ Use `--report single` for one diagnostic per line, or
 `--report verbose` for labeled fields. Choose either a standard
 report or `--json` for each invocation.
 
+Use `render --check-syntax` to validate a file selection without
+creating images. `render --format preproc`, `render --preproc` and
+`render -preproc` run the `preprocess` command on one compact input.
+
+```sh
+node dist/cli.js render examples/class.ink --check-syntax --json
+node dist/cli.js render examples/source-definition-phases.ink --preproc -o output/expanded.ink
+```
+
 [PlantUML Command line, Wildcards and Excluded files](https://plantuml.com/command-line)
 
 ## Select the input format
