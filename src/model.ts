@@ -99,8 +99,22 @@ export const MemberCompartmentSchema = z.strictObject({
   ])).default([]),
 }).meta({ id: 'MemberCompartment' });
 export type MemberCompartment = z.infer<typeof MemberCompartmentSchema>;
-export const VisibilityIconsSchema = z.strictObject({ size: z.number().nonnegative().max(256).optional() });
+const visibilityIconPaint = z.lazy(() => FrameStyleSchema).optional();
+export const VisibilityIconsSchema = z.strictObject({
+  size: z.number().nonnegative().max(2147483647).optional(),
+  styles: z.strictObject({ public: visibilityIconPaint, private: visibilityIconPaint,
+    protected: visibilityIconPaint, package: visibilityIconPaint, mandatory: visibilityIconPaint }).optional(),
+}).meta({ id: 'VisibilityIcons' });
 export type VisibilityIcons = z.infer<typeof VisibilityIconsSchema>;
+
+/** UML 2.5.1 §7.8.24 names the visibility literals. Applying a glyph
+ * to a relationship caption carries presentation data on that label. */
+export const RelationshipLabelPresentationSchema = z.strictObject({
+  visibility: VisibilitySchema,
+  visibilityIcons: VisibilityIconsSchema.optional(),
+  visibilityIconStyle: visibilityIconPaint,
+}).meta({ id: 'RelationshipLabelPresentation' });
+export type RelationshipLabelPresentation = z.infer<typeof RelationshipLabelPresentationSchema>;
 
 /** Actor silhouettes are presentation choices for the same UML role. */
 export const actorStyles = ['stickman', 'awesome', 'hollow'] as const;
@@ -314,6 +328,7 @@ export const EdgeSchema = z.strictObject({
   kind: z.enum(relationKinds),
   label: text.optional(),
   labelPlacement: z.enum(['adjacent', 'node']).optional(),
+  labelPresentation: RelationshipLabelPresentationSchema.optional(),
   labelFrameStyle: z.lazy(() => FrameStyleSchema).optional(),
   link: HyperlinkSchema.optional(),
   /** Name-reading symbol relative to the canonical relationship ends. */
@@ -369,7 +384,7 @@ export function relationshipViewKind(edge: Pick<DiagramEdge, 'kind' | 'linkNotat
 }
 export type EdgeOptions = Omit<z.input<typeof EdgeSchema>, 'from' | 'to' | 'kind'>;
 export type ViewConnectionOptions = Pick<EdgeOptions,
-  'id' | 'label' | 'labelDirection' | 'labelPlacement' | 'labelFrameStyle' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
+  'id' | 'label' | 'labelDirection' | 'labelPlacement' | 'labelFrameStyle' | 'labelPresentation' | 'fromMember' | 'toMember' | 'fromEntry' | 'toEntry' |
   'endNotation' | 'navigation' | 'sourceRole' | 'targetRole' |
   'sourceEndLabels' | 'targetEndLabels' | 'sourceQualifierLabel' | 'targetQualifierLabel' |
   'sourceQualifierTextStyle' | 'targetQualifierTextStyle' | 'inheritanceGrouping' | 'interfaces' | 'layout' | 'style' | 'link'>;

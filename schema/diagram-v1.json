@@ -1492,6 +1492,9 @@
                   "node"
                 ]
               },
+              "labelPresentation": {
+                "$ref": "#/$defs/RelationshipLabelPresentation"
+              },
               "labelFrameStyle": {
                 "$ref": "#/$defs/FrameStyle"
               },
@@ -2078,15 +2081,7 @@
           ]
         },
         "visibilityIcons": {
-          "type": "object",
-          "properties": {
-            "size": {
-              "type": "number",
-              "minimum": 0,
-              "maximum": 256
-            }
-          },
-          "additionalProperties": false
+          "$ref": "#/$defs/VisibilityIcons"
         },
         "viewRules": {
           "minItems": 1,
@@ -13002,6 +12997,62 @@
               }
             ]
           }
+        }
+      },
+      "additionalProperties": false
+    },
+    "RelationshipLabelPresentation": {
+      "type": "object",
+      "properties": {
+        "visibility": {
+          "type": "string",
+          "enum": [
+            "public",
+            "private",
+            "protected",
+            "package"
+          ]
+        },
+        "visibilityIcons": {
+          "$ref": "#/$defs/VisibilityIcons"
+        },
+        "visibilityIconStyle": {
+          "$ref": "#/$defs/FrameStyle"
+        }
+      },
+      "required": [
+        "visibility"
+      ],
+      "additionalProperties": false
+    },
+    "VisibilityIcons": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "styles": {
+          "type": "object",
+          "properties": {
+            "public": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "private": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "protected": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "package": {
+              "$ref": "#/$defs/FrameStyle"
+            },
+            "mandatory": {
+              "$ref": "#/$defs/FrameStyle"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

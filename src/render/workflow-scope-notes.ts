@@ -219,7 +219,7 @@ export function arrangeWorkflowNotes(
         note?.node.noteShape === 'callout' ? calloutLead : undefined);
     }
     const label = measureRelationshipName(edge, text, text.terminal ? undefined : edge.style?.text,
-      { wrapWidth: 220, padding: 8, omitEmptyRows: true });
+      { wrapWidth: 220, padding: 8, omitEmptyRows: true, visibilityIcons: diagram.visibilityIcons, textFormat: diagram.textFormat });
     const placed = { edge, points, labels: routeIndependentLabel(points, label, obstacles) };
     placedAnnotations.push(placed);
     layout.edges.splice(index, 0, placed);

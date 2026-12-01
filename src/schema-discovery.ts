@@ -5,7 +5,7 @@ import { DiagramSchema, DocumentSetSchema } from './model.js';
  * entry's diagram alternatives inline for discovery clients. Nested
  * children use the local reusable definition for their recursion.
  * https://json-schema.org/draft/2020-12/json-schema-core */
-export function diagramJsonSchema(kind: 'diagram' | 'document-set') {
+export function diagramJsonSchema(kind: 'diagram' | 'document-set'): z.core.JSONSchema.JSONSchema {
   const schema = z.toJSONSchema(kind === 'document-set' ? DocumentSetSchema : DiagramSchema,
     { target: 'draft-2020-12', io: 'input' });
   if (kind === 'document-set') {

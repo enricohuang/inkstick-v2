@@ -215,6 +215,10 @@ Run `npm run examples -- graph-relationship-style`.
 [Relationship and message paint](edge-style-contract.md) describes the
 shared `EdgeStyleSchema` and `GraphEdgeStyleSchema`.
 
+Set `labelPresentation.visibility` to display a visibility glyph beside a
+Graph relationship's caption. Use `visibilityIcons.size: 0` to display the
+visibility symbol as text. [Visibility on relationship captions](relationship-label-visibility.md)
+
 Use `style.strokeGradient` to paint a relationship shaft with two colors.
 The endpoint glyphs inherit the shaft gradient. Use `style.headGradient`
 for independent glyph paint or pass `null` to select the scalar color.

@@ -1,0 +1,16 @@
+{
+  "type": "class",
+  "title": "Tool loan visibility",
+  "seed": 47,
+  "visibilityIcons": { "size": 24, "styles": { "protected": { "background": "gold", "color": "navy" } } },
+  "nodes": [
+    { "id": "Desk", "kind": "class", "label": "Lending desk" },
+    { "id": "Stock", "kind": "class", "label": "Stock record" }
+  ],
+  "edges": [
+    { "id": "Inventory", "kind": "association", "from": "Desk", "to": "Stock", "label": "record the borrowed tool\nfor inventory review",
+      "labelDirection": "target", "labelPresentation": { "visibility": "protected", "visibilityIconStyle": { "fill": "cross-hatch" } } },
+    { "id": "Receipt", "kind": "dependency", "from": "Stock", "to": "Desk", "label": "read receipt",
+      "labelPresentation": { "visibility": "public", "visibilityIcons": { "size": 0 } } }
+  ]
+}

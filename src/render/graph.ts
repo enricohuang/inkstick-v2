@@ -49,7 +49,7 @@ import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
 import { packageFrameHidden, packageStencil } from './package-stencil.js';
 import { edgeShaftPaint, edgeViewNotation } from './edges.js';
-import { drawRelationshipName, drawRelationshipRows, measureRelationshipName } from './relationship-labels.js';
+import { drawRelationshipName, drawRelationshipRows, measureRelationshipName, type RelationshipGlyphRow } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { balanceInterfaceCaption, drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
 import { classifierBoxShadow, graphShadowExtent } from './graph-shadow.js';
@@ -156,6 +156,7 @@ export interface PlacedEdge {
 export interface PlacedEdgeLabel {
   lines: string[];
   styledRows?: StyledCaptionRow[];
+  rows?: RelationshipGlyphRow[];
   readingColor?: TextColor;
   x: number;
   y: number;
@@ -507,7 +508,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     return text.terminal || !style || !Object.keys(style).length ? undefined : style;
   });
   const captionOptions = { wrapWidth: stateRegions ? 200 : 220, padding: diagram.swimlanes ? 8 : 12,
-    omitEmptyRows: stateRegions || Boolean(diagram.swimlanes) };
+    omitEmptyRows: stateRegions || Boolean(diagram.swimlanes), visibilityIcons: diagram.visibilityIcons, textFormat: diagram.textFormat };
   const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
   const engine = diagram.layoutOptions?.engine;
   const measured = engine === 'smetana' ? createSmetanaLayout(options.smetana) : engine === 'graphviz'
