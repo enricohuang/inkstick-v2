@@ -132,6 +132,7 @@ const usage = `Inkstick — declarative UML diagrams
     Template render options: --show-templates, --max-template-view-steps COUNT
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
+    Use --input-format auto|json|text to choose how the input is read.
   inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
   inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
@@ -251,12 +252,21 @@ async function readSourceText(input: string, decode = defaultSourceDecoder): Pro
   return decode(bytes, cliSourceId(input));
 }
 
-async function readSource(input: string, decode?: SourceDecoder): Promise<unknown> {
+type CliInputFormat = 'auto' | 'json' | 'text';
+
+function cliInputFormat(value: string | undefined): CliInputFormat {
+  if (value === undefined || value === 'auto') return 'auto';
+  if (value === 'json' || value === 'text') return value;
+  throw new Error('--input-format must be auto, json, or text.');
+}
+
+async function readSource(input: string, decode?: SourceDecoder, format: CliInputFormat = 'auto'): Promise<unknown> {
   const extension = extname(input).toLowerCase();
   const source = await readSourceText(input, decode);
+  if (format === 'text') return source;
   // An initial State marker can be the first token of a stdin document.
   const stateInitial = source.trimStart().startsWith('[*]');
-  const json = extension === '.json' ||
+  const json = format === 'json' || extension === '.json' ||
     (!stateInitial && !['.ink', '.puml', '.uml'].includes(extension) && /^[\s\uFEFF]*[\[{]/.test(source));
   if (!json) return source;
   try {
@@ -420,6 +430,7 @@ async function main(): Promise<void> {
     options: {
       help: { type: 'boolean', short: 'h' },
       json: { type: 'boolean' },
+      'input-format': { type: 'string' },
       exclude: { type: 'string', short: 'x', multiple: true },
       recursive: { type: 'boolean' },
       report: { type: 'string' },
@@ -574,6 +585,9 @@ async function main(): Promise<void> {
     process.stdout.write(usage);
     return;
   }
+  const inputFormat = cliInputFormat(values['input-format']);
+  if (values['input-format'] !== undefined && !['compile', 'render', 'validate', 'preprocess', 'obfuscate'].includes(command))
+    throw new Error('--input-format applies to compile, render, validate, preprocess or obfuscate.');
   const batchCommand = command === 'render' || command === 'validate';
   if (values.jobs !== undefined && !batchCommand) throw new Error('--jobs/--threads applies to render or validate.');
   const jobs = cliJobLimit(values.jobs);
@@ -822,15 +836,17 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags, ...statisticsFlags];
+    const allowed = ['json', 'input-format', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags, ...statisticsFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
     const statistics = observe([input]);
     try {
       await statistics.track(input, 'execute', async () => {
-        const authored = values.config || cliDefaults || values.font ? await readSource(input, sourceDecoder) : await readSourceText(input, sourceDecoder);
-        if (typeof authored !== 'string') throw new Error((values.config ? '--config' : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') : '--font') + ' requires text input.');
+        const textOptions = values.config ? '--config' : values.pragma ? '--pragma' : values.skinparam ? '--skinparam' : values.font ? '--font' : undefined;
+        const authored = textOptions || inputFormat !== 'auto'
+          ? await readSource(input, sourceDecoder, inputFormat) : await readSourceText(input, sourceDecoder);
+        if (typeof authored !== 'string') throw new Error((textOptions ?? 'preprocess') + ' requires text input.');
         const checked = await preprocessTextAsync(authored, await sourceOptions(input));
         writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
         if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
@@ -1161,7 +1177,7 @@ async function main(): Promise<void> {
     };
     const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
       writeRenderArtifact(artifact, target, writeFrame);
-    const supplied = await readSource(input, sourceDecoder);
+    const supplied = await readSource(input, sourceDecoder, inputFormat);
     const fromPipe = command === 'render' && input === '-';
     const transport = fromPipe && typeof supplied === 'string' ? readCliPipeSource(supplied) : undefined;
     if (transport?.diagnostics.length) throw new DiagramError(transport.diagnostics);

@@ -78,6 +78,7 @@ node dist/cli.js render output/class.model.json -o output/class.svg
 
 The package provides the `inkstick` binary for the same commands. Pass `-` to
 read stdin and omit `-o` to write piped results to stdout.
+[Choose an input format or process a batch](docs/cli-batches.md).
 
 Check an input or retrieve its JSON Schema from the command line.
 

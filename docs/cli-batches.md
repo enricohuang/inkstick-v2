@@ -58,6 +58,20 @@ report or `--json` for each invocation.
 
 [PlantUML Command line, Wildcards and Excluded files](https://plantuml.com/command-line)
 
+## Select the input format
+
+Use `--input-format json` to read a canonical model from a file with
+any suffix. Use `--input-format text` to read compact source from a
+file with any suffix or from stdin. The default is `auto`. Files
+ending in `.json` use JSON, while `.ink`, `.puml` and `.uml` use
+compact source. For other names and stdin, the CLI also checks the
+first input token. The option applies to every input in a batch.
+
+```sh
+node dist/cli.js compile examples/class.ink --input-format text -o output/class.model.json
+node dist/cli.js validate - --input-format json --json < output/class.model.json
+```
+
 ## Progress and statistics
 
 Use `--progress-bar` to see completed attempts and `--duration` for
