@@ -57,3 +57,17 @@ wire, and a vertical closure uses its default convergence symbol.
 
 Run `npm run examples -- source-workflow-condition-views`.
 [Compact condition example](../examples/source-workflow-condition-views.ink) · [PlantUML Activity condition style](https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02) · [Condition end style](https://plantuml.com/activity-diagram-beta#27fee13230d4c6de)
+
+`ActivityDiamondFontColor`, `ActivityDiamondFontName`,
+`ActivityDiamondFontSize`, and `ActivityDiamondFontStyle` set modern
+Decision and Merge captions. A nested `skinparam activity` block
+accepts `DiamondFontColor` and the other `DiamondFont` fields.
+Actions and guard labels keep their own text appearance.
+
+```sh
+npm run examples -- source-activity-diamond-font
+```
+
+[Compact inspection predicate](../examples/source-activity-diamond-font.ink)
+· [PlantUML Activity condition style](https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02)
+· [PlantUML Skinparam](https://plantuml.com/skinparam)

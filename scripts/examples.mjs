@@ -62,6 +62,7 @@ const exampleEntries = [
   ['workflow-condition-typography', 'workflow-condition-typography.json'],
   ['workflow-merge-line', 'workflow-merge-line.json'],
   ['source-workflow-condition-views', 'source-workflow-condition-views.ink'],
+  ['source-activity-diamond-font', 'source-activity-diamond-font.ink'],
   ['workflow-vertical-conditional-arms', 'workflow-vertical-conditional-arms.json'],
   ['workflow-conditional-swimlanes', 'workflow-conditional-swimlanes.json'],
   ['source-workflow-conditional-chains', 'source-workflow-conditional-chains.ink'],
