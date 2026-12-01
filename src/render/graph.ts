@@ -34,10 +34,10 @@ import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-
 import { compactNamespaceView } from './graph-namespaces.js';
 import { classifierView, visibleClassifierSpot } from './classifier-view.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
-import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
+import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import { createRequire } from 'node:module';
 import type { ELK, ElkExtendedEdge, ElkNode } from 'elkjs/lib/elk-api.js';
-import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, Direction, FlowAnchor, GraphDiagram, Spot, TextColor } from '../model.js';
+import type { ArrowShaft, BackgroundPaint, DiagramEdge, DiagramNode, Direction, FlowAnchor, GraphDiagram, Insets, Spot, TextColor } from '../model.js';
 import { boxedClassifierKinds, notation } from '../registry.js';
 import { visibilitySymbols } from '../members.js';
 import { escapeRichLiteral } from '../rich-text.js';
@@ -65,7 +65,7 @@ import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { drawMemberVisibility, measureCompartments, memberCompartmentHeight, type MeasuredMember, type MemberCompartmentView } from './members.js';
-import { classifierTextStyles, partitionCaptionRules, styleGraphElement, styleRelationship } from './graph-text-rules.js';
+import { classifierHeaderPadding, classifierTextStyles, partitionCaptionRules, styleGraphElement, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
 import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs } from './assembly.js';
@@ -116,6 +116,7 @@ export interface PlacedNode {
   height: number;
   header: (StyledCaptionRow & { underline: boolean })[];
   headerHeight: number;
+  headerSpacing?: { padding: Insets; stereotypeRows: number };
   cornerInset?: number;
   spot?: Spot;
   spotMetrics?: SpotMetrics;
@@ -376,8 +377,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     // Explicit MaximumWidth sets the limit for styled captions.
     // https://plantuml.com/style-evolution
     const stereotypeWidth = diagram.stereotypeDelimiters === 'angle' ? 0 : 340;
-    const header: PlacedNode['header'] = [
-      ...(stereotypeText
+    const stereotypeRows = (stereotypeText
         ? (explicitLabels ?? markers).flatMap(value => measureStyledCaption(value, stereotypeWidth, text, stereotypeText,
           { underline: false, italic: stereotypeText.italic ?? true }, false))
         : explicitLabels
@@ -385,7 +385,9 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
           const lines = stereotypeWidth ? wrapMeasured(value, stereotypeWidth, text) : value.split(/\r\n|\r|\n/);
           return lines.map(text => ({ text, underline: false }));
         })
-        : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading)),
+        : authoredClassifierLabel ? markers.map(text => ({ text, underline: false })) : markers.map(heading));
+    const header: PlacedNode['header'] = [
+      ...stereotypeRows,
       ...(nameText ? measureStyledCaption(caption, captionLimit, text, nameText, nameStyle) : classifier || useCase
         ? measureCaptionRows(caption, captionLimit, text, undefined, nameStyle).map(row => ({ ...row, ...nameStyle }))
         : wrapMeasured(caption, node.kind === 'state' ? 330 : 340, text).map(heading)),
@@ -456,17 +458,24 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     }
     const spotMetrics = spot ? measureSpot(spot, node.spotStyle, text) : undefined;
     const spotSpace = spotMetrics?.reserve ?? 0;
+    const authoredPadding = classifier && node.kind !== 'part' ? classifierHeaderPadding(node, diagramRules) : undefined;
+    const padding = authoredPadding === undefined ? undefined : boxInsets(authoredPadding);
+    const legacyVerticalPadding = 22;
+    const topClearance = padding ? padding.top + (stereotypeRows.length ? legacyVerticalPadding / 2 : 0) : 0;
+    const verticalPadding = padding ? topClearance + padding.bottom : legacyVerticalPadding;
     const width = Math.max(
       template ? template.width + 64 : 0,
       reserve('north', 'width') + (template?.width ?? 0),
       reserve('south', 'width'),
       node.kind === 'package' || node.kind === 'state' || node.kind === 'system' || component || node.kind === 'artifact' ||
         node.kind === 'part' || database || deployment ? 144 : 192,
-      ...header.map(line => (line.width ?? text.measure(line.text)) + 40 + spotSpace),
+      ...header.map((line, index) => (line.width ?? text.measure(line.text)) + spotSpace +
+        (padding && index >= stereotypeRows.length ? padding.left + padding.right : 40)),
       ...compartments.flat().map(row => (row.width ?? text.measure(row.text)) + row.leadingWidth + 40),
     ) + decoration + (template ? templateOverhang : 0);
-    const captionHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 22);
-    const headerHeight = Math.max(captionHeight, (spotMetrics?.height ?? 0) + 20) + (template?.height ?? 0) +
+    const captionHeight = header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), verticalPadding);
+    const spotHeight = spotMetrics ? spotMetrics.height + (padding ? padding.top + padding.bottom : 20) : 20;
+    const headerHeight = Math.max(captionHeight, spotHeight) + (template?.height ?? 0) +
       (node.kind === 'interaction' ? 24 : node.kind === 'package' ? 18 : deployment ? deploymentBevel : 0);
     const bodyClearance = node.container && (node.kind === 'state' || database) ? 50 : database ? 24 : 0;
     const height = Math.max(
@@ -475,7 +484,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
       reserve('east', 'height') + (template?.height ?? 0), reserve('west', 'height') + (template?.height ?? 0) / 2,
     );
     return { node, header, headerHeight, width, height, compartments, ...(compartmentViews && { compartmentViews }), ...(template && { template }),
-      ...(spotMetrics && { spot, spotMetrics }) };
+      ...(spotMetrics && { spot, spotMetrics }), ...(padding && { headerSpacing: { padding, stereotypeRows: stereotypeRows.length } }) };
   };
   const widthRules = diagramRules.filter(rule=>'minimumWidth' in rule.style && rule.style.minimumWidth!==undefined && ['node','element'].includes(rule.selector.target));
   const widthEnvironment = widthRules.length ? { ...diagram,styleRules:widthRules } : undefined;
@@ -1234,19 +1243,29 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
     }
     const bodyWidth = classifierBody(node).width;
     const inset = node.cornerInset ?? 0;
-    let headerTop = node.y + (node.template?.height ?? 0) + (database ? 32 : 11) + inset;
+    const { headerSpacing } = node;
+    const headerBase = node.y + (node.template?.height ?? 0) + inset;
+    let headerTop = headerBase + (database ? 32 : headerSpacing && !headerSpacing.stereotypeRows ? 0 : 11);
     const { spot, spotMetrics: metrics } = node;
     const headingLeft = node.x + (metrics?.reserve ?? 0);
     if (spot && metrics) {
       const captionHeight = node.header.reduce((sum, row) => sum + (row.height ?? LINE_HEIGHT), 0);
       const x = node.x + 15 + metrics.width / 2 + inset;
-      const y = headerTop + Math.max(captionHeight, metrics.height) / 2;
+      const y = headerSpacing
+        ? node.y + node.headerHeight / 2
+        : headerTop + Math.max(captionHeight, metrics.height) / 2;
       canvas.group(`data-classifier-spot="${escapeXml(node.node.id)}" data-spot-label="${escapeXml(spot.label)}"`, () =>
         drawSpot(canvas, spot, node.node.spotStyle, metrics, x, y, node.node.id + ':spot'));
     }
-    for (const row of node.header) {
+    for (const [index, row] of node.header.entries()) {
+      // Keep any stereotype rows at their measured position when the
+      // author pads only the name. Apply the name insets to the draw
+      // bounds and the header divider used by the member compartments.
+      const namePadding = headerSpacing && index >= headerSpacing.stereotypeRows ? headerSpacing.padding : undefined;
+      if (namePadding && index === headerSpacing?.stereotypeRows) headerTop += namePadding.top;
       const { text, underline, italic, structured } = row;
-      if (row.appearance) drawStyledCaption(canvas, row, headingLeft + 20 + inset, node.x + bodyWidth - 20 - inset,
+      if (row.appearance || namePadding) drawStyledCaption(canvas, row,
+        headingLeft + (namePadding?.left ?? 20) + inset, node.x + bodyWidth - (namePadding?.right ?? 20) - inset,
         headerTop, 'center', node.node.style?.background);
       else canvas.text(text, (headingLeft + node.x + bodyWidth) / 2, headerTop, undefined, 'center', { italic, underline, structured });
       headerTop += row.height ?? LINE_HEIGHT;

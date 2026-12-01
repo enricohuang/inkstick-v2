@@ -1,4 +1,4 @@
-import type { DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { BoxSpacing, DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
@@ -46,6 +46,24 @@ export function classifierTextStyles(node: DiagramNode, diagramRules: readonly S
     return Object.keys(style).length ? style : undefined;
   };
   return { 'node-header': part('node-header'), 'node-member': part('node-member'), 'node-stereotype': part('node-stereotype') };
+}
+
+/** Resolve a caption's spacing before measuring it. PlantUML Style
+ * “Properties that can be styled” defines Padding. UML 2.5.1 §9.2.4.1
+ * places the classifier name and optional keywords in its first compartment.
+ * https://plantuml.com/style-evolution
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function classifierHeaderPadding(node: DiagramNode, rules: readonly StyleRule[]): BoxSpacing | undefined {
+  const inline = node.headerPadding ?? node.style?.padding;
+  if (inline !== undefined) return inline;
+  let name: BoxSpacing | undefined;
+  let box: BoxSpacing | undefined;
+  for (const rule of matchingGraphTextRules(rules, node, node)) {
+    if (!('padding' in rule.style) || rule.style.padding === undefined) continue;
+    if (rule.selector.target === 'node-header') name = rule.style.padding;
+    else if (rule.selector.target === 'node' || rule.selector.target === 'element') box = rule.style.padding;
+  }
+  return name ?? box;
 }
 
 /** Keep arranged lane title wrapping out of local partition captions. */

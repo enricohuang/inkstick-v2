@@ -153,6 +153,7 @@ const nodeStyle = z.strictObject({
   background: z.lazy(() => BackgroundPaintSchema).optional(),
   fill: z.lazy(() => FrameStyleSchema.shape.fill.unwrap()).optional(),
   text: z.lazy(() => TextStyleSchema).optional(),
+  padding: z.lazy(() => BoxSpacingSchema).optional(),
 });
 
 export const PortSchema = z.strictObject({
@@ -215,6 +216,7 @@ export const NodeSchema = z.strictObject({
   style: nodeStyle.optional(),
   styleClasses: styleClasses.optional(),
   headerTextStyle: z.lazy(() => TextStyleSchema).optional(),
+  headerPadding: z.lazy(() => BoxSpacingSchema).optional(),
   memberTextStyle: z.lazy(() => TextStyleSchema).optional(),
   stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),
   qualifiedName: QualifiedNameSchema.optional(),
@@ -626,7 +628,7 @@ const noKindSelector = { not: { properties: { selector: { required: ['kind'] } }
 const documentSelector = styleSelectorFields.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
 const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: true })
   .extend(StyleSchema.pick({ background: true, fill: true, shadow: true, cornerRadius: true, cornerCut: true }).shape)
-  .extend({ actorStyle, packageStyle, packageFrame, minimumWidth: StyleSchema.shape.minimumWidth, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
+  .extend({ actorStyle, packageStyle, packageFrame, minimumWidth: StyleSchema.shape.minimumWidth, padding: StyleSchema.shape.padding, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
 // Validate the relationship between the selector and its style at the
 // rule path. The JSON Schema also describes each part's allowed fields.
@@ -646,7 +648,7 @@ export const StyleRuleSchema = z.union([
     style: StyleSchema.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('node') }),
-    style: StyleSchema.pick({ actorStyle: true, packageStyle: true, packageFrame: true, text: true, minimumWidth: true, conditionStyle: true, mergeStyle: true,
+    style: StyleSchema.pick({ actorStyle: true, packageStyle: true, packageFrame: true, text: true, minimumWidth: true, padding: true, conditionStyle: true, mergeStyle: true,
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),
@@ -654,7 +656,11 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('visibility-icon'), visibility: VisibilitySchema.optional() }),
     style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
-    style: z.strictObject({ text: TextStyleSchema.optional() }) }),
+    style: z.strictObject({ text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional() }) })
+    .refine(rule => rule.style.padding === undefined || rule.selector.target === 'node-header',
+      'Padding belongs to the node-header role.')
+    .meta({ if: { properties: { style: { required: ['padding'] } } },
+      then: { properties: { selector: { properties: { target: { const: 'node-header' } } } } } }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('participant') }), style: participantStyle }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameBodyTargets) }), style: StyleSchema })
     .refine(rule => rule.style.padding === undefined && rule.style.margin === undefined,

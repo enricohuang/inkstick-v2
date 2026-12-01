@@ -574,6 +574,9 @@
                   },
                   "text": {
                     "$ref": "#/$defs/TextStyle"
+                  },
+                  "padding": {
+                    "$ref": "#/$defs/BoxSpacing"
                   }
                 },
                 "additionalProperties": false
@@ -589,6 +592,9 @@
               },
               "headerTextStyle": {
                 "$ref": "#/$defs/TextStyle"
+              },
+              "headerPadding": {
+                "$ref": "#/$defs/BoxSpacing"
               },
               "memberTextStyle": {
                 "$ref": "#/$defs/TextStyle"
@@ -8832,6 +8838,9 @@
                   "type": "number",
                   "minimum": 0
                 },
+                "padding": {
+                  "$ref": "#/$defs/BoxSpacing"
+                },
                 "conditionStyle": {
                   "type": "string",
                   "enum": [
@@ -9038,6 +9047,9 @@
                 "minimumWidth": {
                   "type": "number",
                   "minimum": 0
+                },
+                "padding": {
+                  "$ref": "#/$defs/BoxSpacing"
                 },
                 "conditionStyle": {
                   "type": "string",
@@ -9929,6 +9941,9 @@
               "properties": {
                 "text": {
                   "$ref": "#/$defs/TextStyle"
+                },
+                "padding": {
+                  "$ref": "#/$defs/BoxSpacing"
                 }
               },
               "additionalProperties": false
@@ -9938,7 +9953,27 @@
             "selector",
             "style"
           ],
-          "additionalProperties": false
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "style": {
+                "required": [
+                  "padding"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "selector": {
+                "properties": {
+                  "target": {
+                    "const": "node-header"
+                  }
+                }
+              }
+            }
+          }
         },
         {
           "type": "object",

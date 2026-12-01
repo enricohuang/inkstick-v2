@@ -1,0 +1,23 @@
+{
+  "type": "class",
+  "title": "Parcel intake cards",
+  "nodes": [
+    {
+      "id": "Arrival",
+      "kind": "class",
+      "label": "Arrival record",
+      "stereotype": "Audited",
+      "headerPadding": { "top": 16, "right": 18, "bottom": 24, "left": 51 },
+      "attributes": [{ "name": "trackingCode", "type": "String" }]
+    },
+    {
+      "id": "Receipt",
+      "kind": "class",
+      "label": "Receipt",
+      "style": { "padding": 32 },
+      "operations": [{ "name": "confirm", "parameters": [] }]
+    }
+  ],
+  "styleRules": [{ "selector": { "target": "node-header", "kind": "class" }, "style": { "padding": 20 } }],
+  "edges": [{ "from": "Arrival", "to": "Receipt", "kind": "association" }]
+}

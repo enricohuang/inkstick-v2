@@ -63,3 +63,15 @@ typed canonical member and `bodyTextStyles` for an opaque body row.
 
 Run `npm run examples -- classifier-row-controls` for a Class and
 Enumeration with independently aligned rows. [Compact parcel review example](../examples/classifier-row-controls.ink) · [PlantUML Newline](https://plantuml.com/newline)
+
+## Classifier name padding
+
+Set `headerPadding` to a distance or to an object with `top`, `right`,
+`bottom` and `left`. The inset applies to the name and lets stereotype
+rows keep their usual spacing. Individual padding wins over
+`style.padding`. A `node-header` rule takes precedence over matching
+`node` or `element` rules.
+
+Run `npm run examples -- classifier-heading-padding` for a Class
+with asymmetric name padding and a Class with uniform padding.
+[Parcel intake cards](../examples/classifier-heading-padding.json) · [PlantUML style properties](https://plantuml.com/style-evolution)
