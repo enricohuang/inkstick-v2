@@ -24,9 +24,10 @@ export function sourceIdentity(token: string): string {
 
 export const sequenceArrowToken = '-{1,2}>{1,2}|<{1,2}-{1,2}';
 
-const classifierVisibilitySymbols = new Map<string, Visibility>([
+const visibilityBySymbol = new Map<string, Visibility>([
   ['+', 'public'], ['-', 'private'], ['#', 'protected'], ['~', 'package'],
 ]);
+export const writtenVisibility = (symbol: string): Visibility | undefined => visibilityBySymbol.get(symbol);
 export const classifierVisibilityPrefix = String.raw`(?:[+#~\-]\s*)?`;
 // PlantUML Class “Defining visibility — Visibility for class”. A leading
 // dash qualifies a classifier only when a declaration word follows it.
@@ -34,10 +35,10 @@ export const classifierVisibilityPrefix = String.raw`(?:[+#~\-]\s*)?`;
 // https://plantuml.com/class-diagram#3644720244dd6c6a
 const visibilityDeclaration = new RegExp(String.raw`^[+#~\-]\s*(?:abstract|class|interface|enum|datatype|circle|diamond|${classifierNotations.join('|')})(?=\s|$)`, 'i');
 export function classifierVisibility(source: string): Visibility | undefined {
-  return visibilityDeclaration.test(source) ? classifierVisibilitySymbols.get(source[0]!) : undefined;
+  return visibilityDeclaration.test(source) ? writtenVisibility(source[0]!) : undefined;
 }
 const classifierMemberOpener = new RegExp(String.raw`^${classifierVisibilityPrefix}(?:(?:abstract\s+)?class|abstract|interface|enum|datatype|object|${classifierNotations.join('|')})\s+.*\{[^}]*$`, 'i');
-export const opensClassifierMembers = (statement: string): boolean => (!classifierVisibilitySymbols.has(statement[0]!) || classifierVisibility(statement) !== undefined) &&
+export const opensClassifierMembers = (statement: string): boolean => (!writtenVisibility(statement[0]!) || classifierVisibility(statement) !== undefined) &&
   classifierMemberOpener.test(statement);
 
 export function scopedReaderText(reader: string, offset: number, lineCount: number): string {

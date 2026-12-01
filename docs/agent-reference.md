@@ -217,7 +217,9 @@ shared `EdgeStyleSchema` and `GraphEdgeStyleSchema`.
 
 Set `labelPresentation.visibility` to display a visibility glyph beside a
 Graph relationship's caption. Use `visibilityIcons.size: 0` to display the
-visibility symbol as text. [Visibility on relationship captions](relationship-label-visibility.md)
+visibility symbol as text. In compact Graph source, start the caption with
+the symbol, as in `Counter *-- Receipt : - file receipt`.
+[Visibility on relationship captions](relationship-label-visibility.md)
 
 Use `style.strokeGradient` to paint a relationship shaft with two colors.
 The endpoint glyphs inherit the shaft gradient. Use `style.headGradient`

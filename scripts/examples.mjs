@@ -163,6 +163,7 @@ const exampleEntries = [
   ['graph-inline-shafts', 'graph-inline-shafts.ink'],
   ['shared-edge-styles', 'shared-edge-styles.json'],
   ['relationship-label-visibility', 'relationship-label-visibility.json'],
+  ['relationship-caption-visibility-source', 'relationship-label-visibility.ink'],
   ['description-arrow-options', 'description-arrow-options.ink'],
   ['graph-link-paint', 'graph-link-paint.ink'],
   ['graph-parallel-arrows', 'graph-parallel-arrows.json'],

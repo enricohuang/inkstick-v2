@@ -2868,6 +2868,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         from: reverse ? right : left,
         to: reverse ? left : right,
         kind, ...stateEnds?.decorations, ...(label !== undefined && { label }),
+        ...(caption?.visibility && { labelPresentation: { visibility: caption.visibility.value } }),
         ...(arrowOptions?.rankOffset !== undefined && { rankConstraint: false }),
         ...(type === 'state' && arrowOptions?.nodeOffset !== undefined && { labelPlacement: 'node' }),
         ...((line || arrowOptions || (suffixPaint && Object.keys(suffixPaint.style).length)) &&
@@ -2941,7 +2942,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[key + '.style'] = paintAt;
         for (const [field, origin] of Object.entries(suffixPaint.origins)) sourceMap[key + '.style.' + field] = origin;
       }
-      if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
+      if (caption?.visibility) {
+        sourceMap[`${key}.labelPresentation`] = sourceMap[`${key}.labelPresentation.visibility`] = caption.visibility.location;
+        mapInlineDisplayOrigins(sourceMap, `${key}.label`, caption.label);
+      } else if (caption) mapStructuralDisplay(sourceMap, `${key}.label`, caption.label);
       else if (labelAt) sourceMap[`${key}.label`] = labelAt;
       if (showKindLabel !== undefined && labelAt) sourceMap[key + '.showKindLabel'] = labelAt;
       if (relationshipUrl) {
