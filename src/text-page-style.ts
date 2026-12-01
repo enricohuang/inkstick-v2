@@ -139,6 +139,7 @@ const fontProperty = (value: string): value is FontProperty =>
 type HyperlinkDecorationProperty = 'hyperlinkunderlinethickness' | 'hyperlinkunderlinestyle';
 const hyperlinkDecorationProperty = (value: string): value is HyperlinkDecorationProperty =>
   value === 'hyperlinkunderlinethickness' || value === 'hyperlinkunderlinestyle';
+const timingRulerStroke = (field: string): boolean => field === 'linecolor' || field === 'linestyle' || field === 'linethickness';
 
 
 /** PlantUML Style “Current Working Model” passes rules through root,
@@ -284,6 +285,7 @@ export class TextPageStyles {
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
   private topUrlOrigin?: SourceLocation;
   private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
+  private timingRulerVisible = false;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private readonly descriptionFontRules = new Set<StyleRule>();
   private graphNodes?: readonly DiagramNode[];
@@ -427,6 +429,10 @@ export class TextPageStyles {
 
   noteSequenceCaption(role: SequenceCaptionRole): void {
     this.sequenceCaptions.add(role);
+  }
+
+  noteTimingRuler(visible: boolean): void {
+    this.timingRulerVisible = visible;
   }
 
   /** Inkstick's compact base appearance sets one document field.
@@ -2344,6 +2350,22 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (names.includes('timeline')) {
+      this.assignTimingRulerCss(cssPartScope(scopes, 'timeline'), field, key, value,
+        { ...location, column: declarationColumn }, valueLocation);
+      return;
+    }
+    if (this.options.timing && timingRulerStroke(field) && names.every(name =>
+      name === 'root' || name === 'element' || name === 'timingdiagram')) {
+      const origin = { ...location, column: declarationColumn };
+      const paint = this.parseFramePaint(field, value, origin);
+      if (!paint) return;
+      const scope = names.includes('timingdiagram') ? 'timing' : undefined;
+      this.recordTimingStroke(paint.style, origin, valueLocation, scope);
+      if (role !== 'element') this.recordRootFramePaint(paint.style, origin, valueLocation,
+        scope ? [scope] : undefined, paint.stopOffsets);
+      return;
+    }
     const iconRole = names.findIndex(scope => /^visibilityicon(?:\.|$)/.test(scope));
     if (iconRole >= 0) {
       const at = { ...location, column: declarationColumn };
@@ -2638,6 +2660,82 @@ export class TextPageStyles {
       return;
     }
     this.assignBackground(value, false, location, valueLocation, family);
+  }
+
+  /** PlantUML Style “Current Working Model” and “Properties that can
+   * be styled”. The Timing ruler reads numeric stroke patterns and the
+   * first stop of a source stroke gradient. Keep these source values on
+   * the ruler even when the canonical model also carries a guide pen.
+   * https://plantuml.com/style-evolution */
+  private assignTimingRulerCss(scope: PartCssScope | undefined, field: string, name: string, value: string,
+    origin: SourceLocation, valueLocation: SourceLocation): void {
+    if (!scope || scope.mixed) {
+      this.warning('A timeline nested under another element role has no native ruler paint effect.', origin,
+        'Use timeline directly or inside timingDiagram, root or element.');
+      return;
+    }
+    let style: Style | undefined;
+    let overflow = false;
+    if (fontProperty(field)) {
+      const typography = this.readTypography(field, value, origin, false);
+      if (!typography) return;
+      style = { text: typography.text };
+      overflow = typography.overflow;
+    } else if (field === 'hyperlinkcolor' || hyperlinkDecorationProperty(field)) {
+      const text = field === 'hyperlinkcolor' ? this.readHyperlinkText(value, origin, 'css')
+        : this.readHyperlinkDecoration(field, value, origin);
+      if (!text) return;
+      style = { text };
+    } else if (timingRulerStroke(field)) {
+      if (field === 'linecolor' && /^#?(?:none|transparent)$/i.test(value)) {
+        style = { color: '#00000000' };
+      } else if (field === 'linecolor' && !/^#?\?/.test(value) && !/[-|/\\]/.test(value) && !colorHex(value)) {
+        this.warning('This timeline LineColor uses the native white fallback.', origin,
+          'Use a CSS color, two valid gradient stops, none or transparent.');
+        style = { color: '#ffffff' };
+      } else {
+        if (field === 'linestyle' && /^(?:solid|dashed|dotted|bold)$/i.test(value)) {
+          if (value.toLowerCase() !== 'solid') this.warning(`Style timeline LineStyle ${value} uses the native solid fallback.`, origin,
+            'Use 0 or a numeric dash-gap pair such as 3-6.');
+          value = '0';
+        }
+        const paint = this.parseFramePaint(field, value, origin);
+        if (!paint) return;
+        style = field === 'linecolor' ? { color: paint.style.color } : paint.style;
+      }
+    } else {
+      this.warning(`Style timeline ${name} has no native ruler paint effect.`, origin,
+        'Use LineColor, LineThickness or numeric LineStyle. Use font properties for ruler labels.');
+      return;
+    }
+    const rules: StyleRule[] = [];
+    for (const diagram of scope.families ?? [undefined]) for (const stereotype of scope.stereotypes ?? [undefined]) {
+      rules.push(this.recordRoleStyle({ selector: { target: 'timeline', cascade: 'source-order',
+        ...(diagram && { diagram }), ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first',
+          ...(!diagram && { excludeKinds: ['initial', 'final', 'choice'] }) }) }, style }, origin, valueLocation));
+    }
+    if (overflow) this.overflowingFontSizes.set(origin, rules);
+  }
+
+  private recordTimingStroke(style: FrameStyle, origin: SourceLocation, valueLocation: SourceLocation, diagram?: 'timing'): void {
+    const scope = { cascade: 'source-order' as const, ...(diagram && { diagram }) };
+    const clearsGradient = style.color !== undefined && style.strokeGradient === undefined && this.rules.some(rule =>
+      rule.selector.target === 'element' && (!rule.selector.diagram || rule.selector.diagram === 'timing') &&
+      'strokeGradient' in rule.style && rule.style.strokeGradient);
+    this.recordRoleStyle({ selector: { target: 'element', ...scope },
+      style: clearsGradient ? { ...style, strokeGradient: null } : style }, origin, valueLocation);
+    if (!style.strokeGradient) return;
+    this.recordRoleStyle({ selector: { target: 'message', ...scope },
+      style: { color: style.color, strokeGradient: null, headGradient: style.strokeGradient } }, origin, valueLocation);
+    this.recordRoleStyle({ selector: { target: 'timeline', ...scope },
+      style: { color: style.color, strokeGradient: null } }, origin, valueLocation);
+  }
+
+  private recordRootFramePaint(style: FrameStyle, origin: SourceLocation, valueLocation: SourceLocation,
+    family?: readonly DiagramType[], stopOffsets?: [number, number]): void {
+    for (const diagram of family ?? [undefined]) for (const target of annotationsForRole('root', Boolean(family))) {
+      this.recordFrame(target, style, origin, valueLocation, diagram ? { diagram } : {}, stopOffsets);
+    }
   }
 
   private assignAnnotationPaint(role: AnnotationRole | 'root', scopes: readonly string[], key: string, value: string,
@@ -3387,6 +3485,7 @@ export class TextPageStyles {
     if (!this.overflowingFontSizes.size) return;
     const targets: StyleSelector['target'][] = annotationRoles.filter(role => annotations[role]);
     if (type === 'sequence') targets.push(...this.sequenceCaptions);
+    if (this.timingRulerVisible) targets.push('timeline');
     const selected = new Set(targets.map(role => this.rules.filter(rule =>
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)

@@ -90,6 +90,12 @@ export const textCapabilities = Object.freeze({
     'signed windows and zero-duration snapshots', 'explicit ruler scales and captions',
   ],
   timingStyles: { modes: timingModes, reference: 'docs/agent-reference.md' },
+  timingRuler: {
+    source: ['timeline { LineColor COLOR }', 'timeline { LineThickness WIDTH }', 'timeline { LineStyle DASH-GAP }',
+      'timeline { FontColor COLOR; FontSize SIZE; FontName FAMILY }'],
+    canonical: ['timeAxisStyle', 'timeGridStyle'],
+    reference: 'docs/timing-ruler.md',
+  },
   extensions: ['UML version and theme/seed directives', 'diagram FAMILY declaration', 'flowchart lowering of activity syntax', 'timing duration/unit declarations'],
   text: {
     canonicalFormat: ['plain', 'creole'],

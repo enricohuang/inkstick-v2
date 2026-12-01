@@ -15,4 +15,17 @@ Use a `timeTicks` array with `timeAxis: 'manual'` to name occurrences.
 Changing their display labels leaves the time values and their marks
 at the same positions.
 
+In compact source, style the `timeline` role directly or nest it under
+`timingDiagram`, `root`, or `element`. `LineColor` uses a literal color
+or the first stop of a source gradient. `LineThickness` uses an absolute
+finite width. A numeric `LineStyle` gives the dash and gap lengths.
+Font and hyperlink properties apply to tick labels and the unit caption.
+Other properties on this role produce a located warning when they have
+no ruler effect.
+
+Run `npm run examples -- timing-ruler-source` to render the compact
+version in both styles.
+
+[Compact example](../examples/timing-ruler-source.ink) · [PlantUML Style, Properties that can be styled](https://plantuml.com/style-evolution#faebbd3c7bf835b5)
+
 [Runnable example](../examples/timing-ruler.json) · [PlantUML Timing, Manage time axis labels](https://plantuml.com/timing-diagram#manage-time-axis-labels) · [OMG UML 2.5.1 §17.11](https://www.omg.org/spec/UML/2.5.1/PDF)
