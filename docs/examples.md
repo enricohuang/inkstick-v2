@@ -80,6 +80,18 @@ Reader sends a lookup message to Library, which replies with a result.
 
 <img src="previews/sequence.png" alt="Reader sends lookup to Library, and Library returns found on a dashed arrow" width="440">
 
+### Parcel pickup
+
+Four lifelines trace the pickup from the initial scan to an approved
+collection or a request for a new code. The example uses numbered messages,
+an activation, and an `alt` frame. [Compact text](../examples/sequence-parcel-pickup.ink)
+
+[<img src="previews/sequence-parcel-pickup.png" alt="Recipient scans a pickup code at a locker. The service checks with the parcel register, records an approved collection, or asks for a new code if the code expired." width="720">](previews/sequence-parcel-pickup.png)
+
+```sh
+node dist/cli.js render examples/sequence-parcel-pickup.ink --renderer excalidraw --scale 2 -o output/parcel-pickup.png
+```
+
 ## Activity
 
 A pickup code decision splits the workflow into two branches. Both paths

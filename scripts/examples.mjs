@@ -542,6 +542,7 @@ const exampleEntries = [
   ['source-participant-header', 'source-participant-header.ink'],
   ['source-participant-underline', 'source-participant-underline.ink'],
   ['sequence-branches', 'sequence-branches.ink'],
+  ['sequence-parcel-pickup', 'sequence-parcel-pickup.ink'],
   ['sequence-references', 'sequence-references.ink'],
   ['sequence-boundaries', 'sequence-boundaries.ink'],
   ['sequence-message-ends', 'sequence-message-ends.json'],

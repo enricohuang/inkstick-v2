@@ -1,10 +1,15 @@
 # Inkstick
 
-Inkstick is a TypeScript toolkit for authoring UML diagrams.
+Inkstick is a TypeScript toolkit for authoring UML diagrams and flowcharts
+from compact text, JSON, or JavaScript.
 
-<img src="docs/previews/class.png" alt="Class diagram showing Article as a specialization of Entry" width="240">
+[Browse rendered examples](docs/examples.md) with runnable sources.
 
-[Browse rendered examples](docs/examples.md) with runnable text and JSON sources.
+[<img src="docs/previews/sequence-parcel-pickup.png" alt="Parcel pickup Sequence diagram with four lifelines, numbered messages, a service activation, and branches for approved and expired codes" width="720">](docs/previews/sequence-parcel-pickup.png)
+
+The [parcel pickup source](examples/sequence-parcel-pickup.ink) shows how a
+locker terminal, a pickup service, and a parcel register handle the two
+outcomes of a recipient scanning a code.
 
 ## Development
 
@@ -70,6 +75,8 @@ node examples/class-svg.mjs
 
 Open `output/class.svg` in a browser. See the [coverage
 table](docs/coverage.md) and [agent authoring reference](docs/agent-reference.md).
+
+<img src="docs/previews/class.png" alt="Class diagram showing Article as a specialization of Entry" width="240">
 
 ## Compile and render files with the CLI
 
@@ -183,6 +190,14 @@ node dist/cli.js render examples/sequence.ink -o output/sequence.svg
 ```
 
 <img src="docs/previews/sequence.png" alt="Sequence diagram showing Reader sending lookup to Library and Library replying found" width="440">
+
+Render the [parcel pickup sequence](examples/sequence-parcel-pickup.ink) from
+the top of the README to try typed participants, activation, numbering, and
+guarded alternatives together.
+
+```sh
+node dist/cli.js render examples/sequence-parcel-pickup.ink --renderer excalidraw -o output/parcel-pickup.svg
+```
 
 Render compact examples of [nested branches](examples/sequence-branches.ink),
 [a paged reference frame](examples/sequence-references.ink), and
