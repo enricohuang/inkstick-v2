@@ -12,6 +12,16 @@ const notations = arguments_ => client.callTool({ name: 'inkstick_notations', ar
 before(() => client.connect(new StdioClientTransport({ command: process.execPath, args: [entry], stderr: 'pipe' })));
 after(() => client.close());
 
+async function assertCapabilityGuide(topic) {
+  const [path, anchor] = textCapabilities[topic].reference.split('#');
+  const guide = await readFile(new URL('../' + path, import.meta.url), 'utf8');
+  if (!anchor) return;
+  const headings = [...guide.matchAll(/^## (.+)$/gm)].map(match => match[1].toLowerCase().replaceAll(' ', '-'));
+  assert.ok(headings.includes(anchor), `Missing ${topic} guide heading`);
+}
+
+const readExample = async name => parseText(await readFile(new URL(`../examples/${name}.ink`, import.meta.url), 'utf8'));
+
 test('each discovered source family has a runnable source sample and existing references', async () => {
   assert.equal(textCapabilities.types, textDiagramTypes);
   assert.deepEqual(Object.keys(textCapabilities.examples), textDiagramTypes);
@@ -198,23 +208,17 @@ test('font size and consumer discovery matches the schema, inline reader and exa
 test('namespace descriptors resolve through SDK, MCP and the documented source paths', async () => {
   const topics = ['structuralNames', 'structuralDeclarationAliases', 'quotedNames', 'absoluteNames',
     'namespaceSeparators', 'packageNames', 'containmentScopes', 'graphNoteOwners'];
-  for (const topic of topics) {
-    const [guide, section] = textCapabilities[topic].reference.split('#');
-    const documentation = await readFile(new URL('../' + guide, import.meta.url), 'utf8');
-    const headings = [...documentation.matchAll(/^## (.+)$/gm)].map(match => match[1].toLowerCase().replaceAll(' ', '-'));
-    assert.ok(headings.includes(section), `Missing guide section for ${topic}`);
-  }
+  for (const topic of topics) await assertCapabilityGuide(topic);
   for (const umlVersion of ['1.5', '2.5.1']) {
     const { structuredContent } = await notations({ umlVersion });
     for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
     assert.deepEqual(structuredContent.structuralDeclarationAliases, textCapabilities.structuralDeclarationAliases);
     assert.deepEqual(structuredContent.graph.structuralNames, textCapabilities.structuralNames);
   }
-  const example = async name => parseText(await readFile(new URL(`../examples/${name}.ink`, import.meta.url), 'utf8'));
-  const relative = await example('source-qualified-namespace-references');
-  const qualified = await example('source-configured-namespace-separators');
-  const compact = await example('source-namespace-compaction-pragma');
-  const anchor = await example('qualified-boundary-anchors');
+  const relative = await readExample('source-qualified-namespace-references');
+  const qualified = await readExample('source-configured-namespace-separators');
+  const compact = await readExample('source-namespace-compaction-pragma');
+  const anchor = await readExample('qualified-boundary-anchors');
   const field = textCapabilities.structuralNames.field;
   const ends = model => [model.edges[0].from, model.edges[0].to].map(id => model.nodes.find(node => node.id === id)[field]);
   assert.deepEqual(ends(relative), [['Receiving', 'Queue'], ['Dispatch', 'Queue']]);
@@ -229,12 +233,7 @@ test('Description discovery describes the declared stencils, mixed views and cap
   const top = ['descriptionDeclarations', 'relationshipKeywordCaptions'];
   const graphTopics = ['descriptionShapes', 'descriptionBlocks', 'actorStyles', 'viewConnections'];
   const topics = [...top, ...graphTopics, 'descriptionReaders', 'mixedViews'];
-  for (const topic of topics) {
-    const [path, anchor] = textCapabilities[topic].reference.split('#');
-    const guide = await readFile(new URL('../' + path, import.meta.url), 'utf8');
-    const headings = [...guide.matchAll(/^## (.+)$/gm)].map(match => match[1].toLowerCase().replaceAll(' ', '-'));
-    if (anchor) assert.ok(headings.includes(anchor), `Missing ${topic} guide heading`);
-  }
+  for (const topic of topics) await assertCapabilityGuide(topic);
   const { descriptionShapes, viewConnections } = textCapabilities;
   assert.deepEqual(new Set(descriptionShapes.values), new Set(Object.keys(descriptionShapes.definitions)));
   assert.equal(descriptionShapes.definitions.rectangle.nestable, true);
@@ -245,11 +244,10 @@ test('Description discovery describes the declared stencils, mixed views and cap
     for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
     for (const topic of graphTopics) assert.deepEqual(structuredContent.graph[topic], textCapabilities[topic]);
   }
-  const example = async name => parseText(await readFile(new URL(`../examples/${name}.ink`, import.meta.url), 'utf8'));
-  const business = await example('business-description-source');
-  const mix = await example('source-mixed-structural-view');
-  const deployment = await example('source-description-stereotypes');
-  const actors = await example('source-use-case-actor-silhouette');
+  const business = await readExample('business-description-source');
+  const mix = await readExample('source-mixed-structural-view');
+  const deployment = await readExample('source-description-stereotypes');
+  const actors = await readExample('source-use-case-actor-silhouette');
   assert.equal(business.nodes[0].descriptionShape, 'actor-business');
   assert.deepEqual([business.edges[0].kind, business.edges[0].label, business.edges[0].showKindLabel], ['include', 'include', false]);
   assert.equal(mix[textCapabilities.mixedViews.field], true);
@@ -257,4 +255,33 @@ test('Description discovery describes the declared stencils, mixed views and cap
   assert.ok(viewConnections.families.includes(deployment.type));
   assert.ok(deployment.nodes.every(node => descriptionShapes.values.includes(node.descriptionShape)));
   assert.ok(actors.styleRules.some(rule => textCapabilities.actorStyles.values.includes(rule.style.actorStyle)));
+});
+
+test('layout discovery matches the active providers and canonical geometry controls', async () => {
+  const optionTopics = { engines: 'layoutEngines', aspectRatio: 'graphAspectRatio', routing: 'graphRouting',
+    inheritanceGrouping: 'inheritanceGrouping', interfaceLabelSpace: 'interfaceLabelSpace' };
+  const topics = [...Object.values(optionTopics), 'graphSpacing', 'externalGraphviz', 'smetana', 'edgeRanking',
+    'graphArrowLayout', 'layoutGroups', 'layoutTrace'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    const { graph, externalGraphviz, exportOptions } = structuredContent;
+    assert.deepEqual(externalGraphviz, textCapabilities.externalGraphviz);
+    assert.deepEqual(exportOptions.layoutTrace, textCapabilities.layoutTrace);
+    assert.deepEqual(graph.edgeRanking, textCapabilities.edgeRanking);
+    assert.deepEqual(graph.layoutGroups, textCapabilities.layoutGroups);
+    assert.deepEqual(graph.layoutOptions.numericFields, textCapabilities.graphSpacing.fields);
+    for (const [field, topic] of Object.entries(optionTopics)) assert.deepEqual(graph.layoutOptions[field], textCapabilities[topic]);
+  }
+  const engine = await readExample('source-layout-engine');
+  const aspect = await readExample('source-graph-aspect');
+  const trace = await readExample('source-layout-trace');
+  const groups = await readExample('source-layout-groups');
+  const ranks = await readExample('source-graph-rank-constraints');
+  assert.deepEqual([engine.layoutOptions.engine, engine.layoutOptions.rankSpacing], ['graphviz', 76]);
+  assert.equal(aspect.layoutOptions.aspectRatio, 2);
+  assert.equal(trace.exportOptions.layoutTrace, true);
+  assert.ok(groups.layoutGroups.some(group => group.members.includes('Cache')));
+  assert.equal(ranks.edges.find(edge => edge.label === 'request revision').rankConstraint, false);
 });

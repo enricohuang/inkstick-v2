@@ -5,6 +5,7 @@ import { preprocessingCapabilities } from './preprocess/index.js';
 import { boundaryPortOwnerShapes } from './registry.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
 import { descriptionCapabilities } from './text-description-capabilities.js';
+import { graphLayoutCapabilities } from './text-graph-layout-capabilities.js';
 import { namespaceCapabilities } from './text-namespace-capabilities.js';
 
 const examples = {
@@ -33,6 +34,7 @@ export const textCapabilities = Object.freeze({
   dialect: 'inkstick-plantuml-subset',
   ...namespaceCapabilities,
   ...descriptionCapabilities,
+  ...graphLayoutCapabilities,
   types: textDiagramTypes,
   familySelection: 'Structural declarations select their diagram family. Bare headed arrows select Sequence. Use diagram FAMILY when an input could select more than one reader.',
   wrapper: '@startuml / @enduml optional paired lines',

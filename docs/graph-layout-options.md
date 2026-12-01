@@ -1,5 +1,12 @@
 # Control graph spacing
 
+Read `textCapabilities.layoutEngines`, `graphSpacing`, and
+`graphRouting` in the SDK to discover the measured providers, gaps,
+and route modes. MCP also exposes these under
+`inkstick_notations.graph.layoutOptions`. See the separate controls for
+[layout groups](layout-groups.md), [edge ranking](edge-ranking.md), and
+[layout traces](layout-tracing.md).
+
 Set `layoutOptions.nodeSpacing` for the minimum gap between nodes within
 the same layer. Set `layoutOptions.rankSpacing` for the minimum gap
 between layers. These values are logical drawing units. The same
