@@ -45,7 +45,7 @@ import { applySourceClassifierPaint, applySourceStatePaint, compactNodePaintToke
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
-import { mapInlineDisplay, mapInlineDisplayOrigins, matchDisplaySyntax, readInlineDisplay } from './text-display.js';
+import { mapInlineDisplay, mapInlineDisplayOrigins, matchDisplaySyntax, readInlineDisplay, type InlineDisplay } from './text-display.js';
 import { applyClassifierLabels, readClassifierLabels, type ClassifierLabels } from './text-classifier-labels.js';
 import { compactDirectionPrefix, malformedQualifierOffset, qualifiedArrow, qualifierCaptionPattern, structuralArrowWithDirection } from './text-qualified-association.js';
 import { sequenceGroupOpener } from './text-sequence-group-labels.js';
@@ -424,7 +424,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined || word === 'abstract', tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint, statePaint, stateRow, classifierPaint,
+    label, rawLabel, labelColumn, trimHeading: Boolean(quotedTemplate), labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint, statePaint, stateRow, classifierPaint,
   };
 }
 
@@ -1067,6 +1067,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const containmentIndex = () => {
     const frame = scope.at(-1);
     return frame?.stateRegion ?? frame?.index;
+  };
+
+  const setHeadingAlignment = (index: number, display: InlineDisplay | undefined): void => {
+    const key = `nodes.${index}.headerTextStyle`;
+    const node = nodes[index]!;
+    if (display?.alignment) {
+      node.headerTextStyle = { ...node.headerTextStyle, alignment: display.alignment.value };
+      sourceMap[key + '.alignment'] = display.alignment.location;
+    } else if (sourceMap[key + '.alignment'] && node.headerTextStyle) {
+      delete sourceMap[key + '.alignment'];
+      delete node.headerTextStyle.alignment;
+      if (!Object.keys(node.headerTextStyle).length) delete node.headerTextStyle;
+    }
   };
 
   const addNode = (id: string, location: SourceLocation, label?: string, kind: NodeKind = defaultKind) => {
@@ -2289,14 +2302,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // an ordinary measured caption, including authored line breaks.
       const display = rawLabel !== undefined && at ? readInlineDisplay(`"${rawLabel}"`, at, true) : undefined;
       const label = display?.text;
-      const id = alias ?? name ?? sourceNameId(label!);
+      const sourceName = rawLabel !== undefined && at ? readInlineDisplay(`"${rawLabel}"`, at, true, 'name').text : name;
+      const id = alias ?? sourceNameId(sourceName!);
       const nameColumn = circle.indices![alias ? 2 : name ? 3 : 1]![0] - (alias || name ? 0 : 1);
       const incompatible = implicitRoleIssue(id, nameColumn);
       if (incompatible) return failMember(incompatible);
       const prior = ids.get(id);
       if (prior !== undefined && nodes[prior]!.objectNotation === 'json')
         return redeclaration(id, 'json', { ...location, column: location.column + (circle.indices![2]?.[0] ?? circle.indices![3]?.[0] ?? 3) });
-      if (forwardMixedClass(id, alias ?? name ?? label)) return redeclaration(id, 'classifier',
+      if (forwardMixedClass(id, alias ?? sourceName)) return redeclaration(id, 'classifier',
         { ...location, column: location.column + nameColumn });
       const kind = type === 'component' ? 'provided-interface' : 'interface';
       const index = addNode(id, location, label, kind);
@@ -2305,14 +2319,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const node = nodes[index]!;
       node.kind = kind;
       node.classifierSymbol = 'circle';
-      if (type === 'class') node.interfaceNotation = 'circle';
+      if (type === 'class') {
+        node.interfaceNotation = 'circle';
+        setHeadingAlignment(index, prior === undefined ? display : undefined);
+      }
       sourceMap[`nodes.${index}.classifierSymbol`] = location;
       if (display && at) {
         const path = `nodes.${index}.label`;
         mapInlineDisplayOrigins(sourceMap, path, display);
         sourceMap[path] = at;
-        if (!alias && id !== label) {
-          node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], label!];
+        if (!alias && id !== sourceName) {
+          node.qualifiedName = [...node.qualifiedName?.slice(0, -1) ?? [], sourceName!];
           sourceMap[`nodes.${index}.qualifiedName`] = at;
         }
       }
@@ -2354,7 +2371,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       });
     }
     if (declaration) {
-      const { label, labelColumn, nameColumn, tail, labels, template, statePaint, stateRow } = declaration;
+      const { rawLabel, labelColumn, nameColumn, tail, labels, template, statePaint, stateRow } = declaration;
+      // PlantUML Class “Relations between classes” and “Newline”.
+      // A quoted identity still matches the original spelling in a
+      // relationship. Its heading decodes tab and newline controls after
+      // the scanner has separated the alias and optional template.
+      // https://plantuml.com/class-diagram
+      // https://plantuml.com/newline
+      const captionToken = declaration.trimHeading ? rawLabel?.trimStart() : rawLabel;
+      const heading = captionToken === undefined || rawLabel === undefined || labelColumn === undefined ? undefined
+        : readInlineDisplay(`"${captionToken}"`, {
+          ...location, column: location.column + labelColumn - 1 + rawLabel.length - captionToken.length,
+        }, true);
+      const label = heading?.text ?? declaration.label;
       const literalName = namespaceSeparator !== '.' && declaration.id.includes('.') ||
         classRows && namespaceSeparator !== '::' && declaration.id.includes('::');
       const markedIdentity = declaration.id.startsWith('-');
@@ -2447,8 +2476,6 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           'Use a class interface view for contract members.', { code: 'text-unsupported' });
         kind = 'provided-interface';
       }
-      const packageAlias = !scopeKeyword && type === 'package' && kind === 'package' && !descriptionPackage &&
-        label !== undefined && !declaration.quotedIdentity;
       const forward = prior !== undefined && implicitQualifiedEndpoints.has(prior);
       const retained = forwardMixedClass(id, declaration.id);
       if (retained && (kind === 'object' || diamondDeclaration || circleDeclaration))
@@ -2457,7 +2484,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (keepClass) kind = 'class';
       const namedLeaf = literalName || explicitPath && (!scopeKeyword || prior === undefined);
       const inferredCaption = namedLeaf && !forward ? declaration.id : undefined;
-      const display = packageAlias ? id : label ?? inferredCaption;
+      // A standalone Package in inferred Package syntax displays its
+      // alias. An explicit family or brace scope displays its title.
+      const flatPackageAlias = !hasHeader && !scopeKeyword && type === 'package' && kind === 'package' &&
+        tail === undefined && !descriptionPackage && label !== undefined && !declaration.quotedIdentity;
+      const display = flatPackageAlias ? id : label ?? inferredCaption;
       const earlierChoiceCaption = earlier?.kind === 'choice' && earlier.label === '';
       const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
@@ -2520,6 +2551,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const paintDiagnostics = applySourceClassifierPaint(nodes[index]!, index, declaration.classifierPaint, location, sourceMap, lines);
         diagnostics.push(...paintDiagnostics);
         if (paintDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
+      }
+      if (kind === 'state' || kind === 'package' || (!stencil && !diamondDeclaration &&
+        boxedClassifierKinds.some(candidate => candidate === kind))) {
+        setHeadingAlignment(index, prior === undefined ? heading : undefined);
       }
       if (template) {
         const node = nodes[index]!;
@@ -2594,13 +2629,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (literalName && labelColumn === undefined)
         sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + identityColumn };
-      if (labelColumn !== undefined && declaration.rawLabel !== undefined && display === label) {
-        // The token anchor can be on a quote or a namespace. Caption
+      if (heading && display === heading.text) {
+        // The token anchor can be on a quote or namespace. Caption
         // resources use decoded character columns within the actual label.
         const path = `nodes.${index}.label`;
         const anchor = sourceMap[path];
-        const at = { ...location, column: location.column + labelColumn - 1 };
-        mapInlineDisplayOrigins(sourceMap, path, readInlineDisplay(`"${declaration.rawLabel}"`, at, true, 'name'));
+        const displayPrefix = path + '.$display.';
+        for (const key of Object.keys(sourceMap)) if (key.startsWith(displayPrefix)) delete sourceMap[key];
+        mapInlineDisplayOrigins(sourceMap, path, heading);
         if (anchor) sourceMap[path] = anchor;
       }
       if (declaration.quotedIdentity && id !== declaration.id && !explicitPath && !literalName) {

@@ -13,6 +13,12 @@ their own text style, such as a Classifier heading or a document caption.
 npm run examples -- canonical-tab-stops
 ```
 
+Quoted structural headings also accept `\t`, `\n`, `\l` and `\r`.
+The first two give a tab or another row. The final alignment control
+sets the heading’s text alignment where the stencil supports it.
+Use the original quoted spelling when a relationship refers to an
+unaliased name.
+
 [Tabbed loading checklist](../examples/canonical-tab-stops.json) · [PlantUML display controls](https://plantuml.com/newline) · [CSS Text Level 3 §4.2](https://www.w3.org/TR/css-text-3/#tab-size-property)
 
 In compact source, `skinparam tabSize 4` sets stops on boxed
