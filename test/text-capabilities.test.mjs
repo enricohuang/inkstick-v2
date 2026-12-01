@@ -16,7 +16,8 @@ async function assertCapabilityGuide(topic) {
   const [path, anchor] = textCapabilities[topic].reference.split('#');
   const guide = await readFile(new URL('../' + path, import.meta.url), 'utf8');
   if (!anchor) return;
-  const headings = [...guide.matchAll(/^## (.+)$/gm)].map(match => match[1].toLowerCase().replaceAll(' ', '-'));
+  const headings = [...guide.matchAll(/^## (.+)$/gm)].map(match =>
+    match[1].toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, '').replaceAll(' ', '-'));
   assert.ok(headings.includes(anchor), `Missing ${topic} guide heading`);
 }
 
@@ -452,4 +453,31 @@ test('compact reader discovery describes eligible statement, operand and legacy 
   assert.deepEqual(dots.edges.map(edge => edge.kind), ['association', 'association']);
   assert.ok(hyphens.nodes.some(node => node.qualifiedName?.join('/') === '-Intake/Dock'));
   assert.equal(views.viewRules.length, 2);
+});
+
+test('State and Timing capability discovery reflects ownership, calendar and annotation models', async () => {
+  const topics = ['stateFrames', 'stateDataPanels', 'stateTypography', 'stateDescriptions', 'statePaths', 'stateSymbols',
+    'stateDeclarationCase', 'orthogonalHistory', 'transitionLabelNodes', 'scxmlExport', 'timingCalendars', 'timingCommandCase',
+    'timingSourceNames', 'timingAnnotationPaints', 'timingIntervalPaints', 'timingAmbiguity'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.graph.statePaths, textCapabilities.statePaths);
+    assert.deepEqual(structuredContent.graph.stateDescriptions, textCapabilities.stateDescriptions);
+    assert.deepEqual(structuredContent.exports.scxml.profiles, textCapabilities.scxmlExport.profiles);
+  }
+  const frame = await readExample('state-frame-source');
+  const history = await readExample('source-orthogonal-state-history');
+  const label = await readExample('state-default-font-size');
+  const category = await readExample('timing-categorical');
+  const calendar = await readExample('timing-calendar');
+  const notes = await readExample('timing-note-source-classes');
+  assert.equal(frame.nodes[0].descriptionShape, 'frame');
+  assert.deepEqual(history.edges.filter(edge => edge.targetHistory).map(edge => [edge.to, edge.targetHistory]),
+    [['Preparing', 'deep'], ['Preparing', 'shallow']]);
+  assert.ok(label.edges.every(edge => edge.labelPlacement === 'node'));
+  assert.equal(category.tracks[0].changes[0].state, 'Paused');
+  assert.equal(calendar.tracks[0].changes[0].at, 1709164800);
+  assert.deepEqual(notes.notes[0].styleClasses, ['review']);
 });

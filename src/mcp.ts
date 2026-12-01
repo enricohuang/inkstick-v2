@@ -369,6 +369,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         }),
       },
       graph: {
+        statePaths: textCapabilities.statePaths,
+        stateDescriptions: textCapabilities.stateDescriptions,
         keywordCase: textCapabilities.structuralKeywordCase,
         sourceViews: textCapabilities.sourceViews,
         colonStatements: textCapabilities.colonStatements,

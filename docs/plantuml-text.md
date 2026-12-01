@@ -44,6 +44,9 @@ Use branches, typed actions, and swimlanes in the
 Use explicit families and stable operands to
 [resolve compact source ambiguity](compact-reader-selection.md).
 
+Use qualified State endpoints and measured Timing signals in the
+[State and Timing walkthrough](state-timing-source.md).
+
 The reader follows documented PlantUML syntax and uses original test
 examples. Diagram semantics and rendering are implemented by Inkstick.
 Recognized unsupported syntax is reported with its source location.

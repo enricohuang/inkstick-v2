@@ -11,6 +11,7 @@ import { namespaceCapabilities } from './text-namespace-capabilities.js';
 import { readerCapabilities } from './text-reader-capabilities.js';
 import { sequenceMessageCapabilities } from './text-sequence-message-capabilities.js';
 import { sequenceViewCapabilities } from './text-sequence-view-capabilities.js';
+import { stateTimingCapabilities } from './text-state-timing-capabilities.js';
 import { structuralLinkCapabilities } from './text-structural-link-capabilities.js';
 import { workflowCapabilities } from './text-workflow-capabilities.js';
 
@@ -47,6 +48,7 @@ export const textCapabilities = Object.freeze({
   ...sequenceMessageCapabilities,
   ...workflowCapabilities,
   ...readerCapabilities,
+  ...stateTimingCapabilities,
   types: textDiagramTypes,
   familySelection: 'Structural declarations select their diagram family. Bare headed arrows select Sequence. Use diagram FAMILY when an input could select more than one reader.',
   wrapper: '@startuml / @enduml optional paired lines',
