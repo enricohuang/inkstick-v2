@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { createFileImageResolver, parseText, render, rendererNames, svgToPng } from '@inkstick/core';
+import { createFileImageResolver, createFileIncludeResolver, parseText, render, rendererNames, svgToPng } from '@inkstick/core';
 import {
   registeredClassExample, registeredClassifierExample, registeredClassifierSourceExample, registeredClassifierStyleExample,
   registeredDocumentExample, registeredInlineExample, registeredPortExample, registeredQualifierExample, registeredRelationshipExample,
@@ -416,6 +416,10 @@ const exampleEntries = [
   ['source-inline-images', async () => {
     const file = new URL('../examples/source-inline-images.ink', import.meta.url);
     return parseText(await readFile(file, 'utf8'), { sourceName: fileURLToPath(file), image: createFileImageResolver() });
+  }],
+  ['source-external-styles', async () => {
+    const file = new URL('../examples/source-styles/handoff.ink', import.meta.url);
+    return parseText(await readFile(file, 'utf8'), { sourceName: fileURLToPath(file), include: createFileIncludeResolver() });
   }],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],

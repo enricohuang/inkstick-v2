@@ -61,6 +61,7 @@ function* compilePacket(
   source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, asynchronousImages = false,
 ): Generator<{
   source: string; definitions: SourceDefinition[]; rows?: readonly PhysicalLine[]; configurations?: readonly IncludeSource[];
+  prepareStyles: boolean;
 }, DocumentSetCompilation, PreprocessResult> {
   const sourceMap: SourceMap = {};
   if (source.length > maxTextLength) return { ok: false, sourceMap, diagnostics: compileText(source).diagnostics };
@@ -86,6 +87,7 @@ function* compilePacket(
       ? rootPreprocessed(yield {
         source: document.readerRows ? source : scopedReaderText(document.source, document.lineOffset, lines.length),
         rows: document.readerRows, definitions: [...definitions.values()], configurations,
+        prepareStyles: document.definitionHeader === undefined,
       }, source, options.sourceName)
       : undefined;
     // Registration follows receipt execution. Even a duplicate receipt
@@ -217,8 +219,8 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   const packet = compilePacket(source, options, libraries);
   let step = packet.next();
   while (!step.done) {
-    const { source, rows, definitions, configurations } = step.value;
-    step = packet.next(preprocessInSession(source, { ...options, definitions, configurations }, libraries, rows));
+    const { source, rows, definitions, configurations, prepareStyles } = step.value;
+    step = packet.next(preprocessInSession(source, { ...options, definitions, configurations }, libraries, rows, prepareStyles));
   }
   return step.value;
 }
@@ -229,8 +231,8 @@ export async function compileDocumentSetAsync(source: string, options: AsyncAuth
   const packet = compilePacket(source, synchronous, libraries, image !== undefined);
   let step = packet.next();
   while (!step.done) {
-    const { source, rows, definitions, configurations } = step.value;
-    step = packet.next(await preprocessInSessionAsync(source, { ...synchronous, definitions, configurations }, libraries, rows));
+    const { source, rows, definitions, configurations, prepareStyles } = step.value;
+    step = packet.next(await preprocessInSessionAsync(source, { ...synchronous, definitions, configurations }, libraries, rows, prepareStyles));
   }
   const compiled = step.value;
   if (!compiled.ok || !image) return compiled;

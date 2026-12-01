@@ -140,7 +140,7 @@ export function compileText(source: string, options?: PreprocessOptions): TextCo
   const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
   const settings = { ...options, configurations: ready.transport.configurations };
   const libraries = new LibrarySession();
-  const expanded = preprocessInSession(input, settings, libraries, readerRows);
+  const expanded = preprocessInSession(input, settings, libraries, readerRows, definitionHeader === undefined);
   return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings, libraries);
 }
 
@@ -153,7 +153,7 @@ export async function compileTextAsync(source: string, options?: AsyncAuthoringO
   const libraries = new LibrarySession();
   const expanded = definitionHeader !== undefined || usesPreprocessor(reader, synchronous)
     ? await preprocessInSessionAsync(readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length),
-      settings, libraries, readerRows)
+      settings, libraries, readerRows, definitionHeader === undefined)
     : undefined;
   // An explicit async loader takes part in the archive search after
   // an owning member and before the imported fallback libraries.

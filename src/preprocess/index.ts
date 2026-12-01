@@ -22,8 +22,9 @@ import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegist
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
+import { externalStyleSource, styleResourceContents, styleResourceRows, styleResourceTarget } from './style-resources.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
-  type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
+  type IncludeRequest, type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
   type ExpandedLine, type SourceCallArgument, type SourceEmission, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
 
 export { includeBehaviors } from './types.js';
@@ -100,7 +101,7 @@ class FunctionReturn {
 }
 type CallResult = { kind: 'value'; value: SourceValue } | { kind: 'rows'; source: SourceEmission };
 
-const firstToken = ({ raw, location, origins }: ReaderLine): SourceLocation => {
+const firstToken = ({ raw, location, origins }: Pick<ExpandedLine, 'raw' | 'location' | 'origins'>): SourceLocation => {
   const leading = raw.length - raw.trimStart().length;
   return sourceSpanLocation(origins, leading) ?? { ...location, column: location.column + leading };
 };
@@ -148,6 +149,7 @@ function assertionParts(input: string): { expression: string; detail?: string; d
  * https://plantuml.com/preprocessing */
 function* expand(
   source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, selectedRows?: readonly PhysicalLine[],
+  prepareStyles = false,
 ): SourceWork<PreprocessResult> {
   const root: SourceLocation = { line: 1, column: 1, ...(options.sourceName && { file: options.sourceName }) };
   if (source.length > 200_000) return { ok: false, diagnostics: [withSourceContext({
@@ -158,7 +160,7 @@ function* expand(
   const limits = { ...defaults, ...options.limits };
   const sources: Record<string, string> = Object.create(null);
   sources[options.sourceName ?? '<input>'] = source;
-  const lines: PreprocessedSource['lines'] = [];
+  let lines: PreprocessedSource['lines'] = [];
   const svgOptionDirectives: ExpandedLine[] = [];
   const handwrittenOptionDirectives: ExpandedLine[] = [];
   const diagnostics: Diagnostic[] = [];
@@ -216,6 +218,16 @@ function* expand(
       token, trace, 'text-syntax', 'Check the resource path, archive integrity or resolver.');
   }
 
+  function* resolveResource(request: IncludeRequest): SourceWork<IncludeSource | undefined> {
+    // An owning catalog or imported archive has first access to its
+    // siblings. The remaining imports follow the explicit resolver.
+    let imported = catalog.include(request);
+    if (imported) catalogSources.add(imported.id);
+    if (!imported) imported = libraries.ownedMember(request);
+    if (!imported && options.include) imported = (yield request) as IncludeSource | undefined;
+    return imported ?? libraries.importedMember(request);
+  }
+
   function* readResource(target: string, row: ReaderLine, trace: SourceLocation[], required = false): SourceWork<IncludeSource | undefined> {
     const token = firstToken(row);
     const request = { target, from: resourceBase(row.location.file), location: row.location };
@@ -223,13 +235,7 @@ function* expand(
       catalogSources.has(row.location.file ?? '');
     let imported: IncludeSource | undefined;
     try {
-      // A supplied catalog can own the reference. The containing archive
-      // then has first access to siblings, ahead of other resolve paths.
-      imported = catalog.include(request);
-      if (imported) catalogSources.add(imported.id);
-      if (!imported) imported = libraries.ownedMember(request);
-      if (!imported && options.include) imported = (yield request) as IncludeSource | undefined;
-      if (!imported) imported = libraries.importedMember(request);
+      imported = yield* resolveResource(request);
     } catch (error) {
       return resolverFailure(error, target, token, trace);
     }
@@ -246,6 +252,57 @@ function* expand(
     if (imported.source.length > limits.inputCharacters)
       return failure('Included source exceeds its character budget.', token, trace, 'text-unsupported');
     return imported;
+  }
+
+  function* applyExternalStyles(): SourceWork<void> {
+    if (!lines.some(row => externalStyleSource.test(row.raw))) return;
+    const visible = styleResourceRows(lines);
+    const output: ExpandedLine[] = [];
+    let size = outputSize;
+    let requests = 0;
+    for (const [index, row] of lines.entries()) {
+      const statement = visible[index]!.trim();
+      if (!externalStyleSource.test(statement)) {
+        output.push(row);
+        continue;
+      }
+      const location = firstToken(row);
+      if (++requests > 1000) failure('Style resources exceed the 1000-reference budget.', location, row.trace,
+        'text-unsupported', 'Reduce external style references.');
+      const target = styleResourceTarget(statement);
+      if (!target) failure('Malformed external style reference. Write <style file="styles.css"> on its own line.',
+        location, row.trace, 'text-syntax', 'Supply one quoted or unquoted style path and a closing >.');
+      const request = { target, from: resourceBase(location.file ?? options.sourceName), location };
+      let resource: IncludeSource | undefined;
+      try {
+        resource = yield* resolveResource(request);
+        if (resource && (typeof resource.id !== 'string' || !resource.id || typeof resource.source !== 'string'))
+          throw new Error('Style resolver returned an invalid source.');
+      } catch (error) {
+        return failure(`Cannot load style ${target}: ${error instanceof Error ? error.message : String(error)}`,
+          location, row.trace, 'text-unsupported', 'Provide the resource through the configured include resolver, catalog or imported library.');
+      }
+      if (!resource) failure(`Style ${target} was not found.`, location, row.trace,
+        options.include || options.catalog || libraries.hasLibraries ? 'text-syntax' : 'text-unsupported',
+        'Provide the stylesheet through a source catalog, include resolver or imported archive.');
+      if (!Object.hasOwn(sources, resource.id)) inputSize += resource.source.length;
+      if (inputSize > limits.inputCharacters) failure('Style resources exceed the input character budget.', location, row.trace,
+        'text-unsupported', 'Reduce styles or raise limits.inputCharacters.');
+      sources[resource.id] = resource.source;
+      if (!resource.source.trim()) failure('An external stylesheet cannot be empty.', location, row.trace,
+        'text-syntax', 'Supply CSS selector declarations or remove the reference.');
+      // CSS is passive. Feed newly loaded rows straight to the style
+      // reader, preserving physical origins and skipping source execution.
+      const stylesheet = styleResourceContents(resource);
+      const illegal = stylesheet.find(line => /^\s*(?:!|@(?:start|end)uml\b)/i.test(line.raw));
+      if (illegal) failure('A style file must contain raw CSS declarations.', illegal.location, [],
+        'text-syntax', 'Remove diagram wrappers and preprocessing directives. Supply variables through CSS --name declarations.');
+      size += stylesheet.reduce((total, line) => total + line.raw.length + 1, -row.raw.length - 1);
+      if (size > limits.outputCharacters) failure('Expanded styles exceed the output character budget.', root, [],
+        'text-unsupported', 'Reduce styles or raise limits.outputCharacters.');
+      for (const line of stylesheet) output.push(line);
+    }
+    lines = output;
   }
 
   function* expandModule(
@@ -891,6 +948,7 @@ function* expand(
     }
     registerDefinitions();
     yield* visit(selectedRows ?? configuredRows(physicalLines(source, options.sourceName), configurations), []);
+    if (prepareStyles) yield* applyExternalStyles();
     return { ok: true, value: snapshot() };
   } catch (error) {
     if (!(error instanceof PreprocessFailure)) throw error;
@@ -903,9 +961,9 @@ export function preprocessText(source: string, options: PreprocessOptions = {}):
 }
 
 export function preprocessInSession(
-  source: string, options: PreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[],
+  source: string, options: PreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[], prepareStyles = false,
 ): PreprocessResult {
-  const work = expand(source, options, libraries, rows);
+  const work = expand(source, options, libraries, rows, prepareStyles);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;
@@ -930,9 +988,9 @@ export function preprocessTextAsync(source: string, options: AsyncPreprocessOpti
 }
 
 export async function preprocessInSessionAsync(
-  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[],
+  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[], prepareStyles = false,
 ): Promise<PreprocessResult> {
-  const work = expand(source, options, libraries, rows);
+  const work = expand(source, options, libraries, rows, prepareStyles);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;
