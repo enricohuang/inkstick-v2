@@ -58,6 +58,7 @@ import { textExportFormats } from './render/text-export.js';
 import { braillePngOption, pngPresentations } from './render/png-presentation.js';
 import { interactionFragmentTopics, textCapabilities } from './text-capabilities.js';
 import { FontsSchema } from './fonts.js';
+import { ImagesSchema } from './images.js';
 
 const maxEncodedArchiveBytes = Math.ceil(archiveLimits.bytes / 3) * 4;
 const paddedBase64 = /^[A-Za-z0-9+/]*={0,2}$/;
@@ -82,6 +83,7 @@ const preprocessingInput = z.strictObject({
   catalog: catalogInput.optional(),
   archives: z.record(z.string().min(1).max(archiveLimits.nameCharacters), z.string().max(maxEncodedArchiveBytes)).optional(),
   fonts: FontsSchema.optional(),
+  images: ImagesSchema.optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
   implicitSkin: z.boolean().optional(),
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
@@ -170,7 +172,7 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
   return validateAutomaticText(input, {
     sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, implicitSkin: preprocess?.implicitSkin,
     variables: preprocess?.variables, include,
-    runtime: preprocess?.runtime, configurations: preprocess?.configurations, fonts: preprocess?.fonts,
+    runtime: preprocess?.runtime, configurations: preprocess?.configurations, fonts: preprocess?.fonts, images: preprocess?.images,
     library: preprocess?.archives && suppliedArchives(preprocess.archives),
     catalog: preprocess?.catalog && suppliedCatalog(preprocess.catalog),
   }, forceCollection);

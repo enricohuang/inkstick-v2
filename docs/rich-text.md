@@ -210,6 +210,17 @@ inkstick render dispatch.json -o dispatch.svg
 
 [Compact source with a local image](../examples/source-inline-images.ink)
 
+Stdio MCP accepts portable image snapshots in `preprocess.images`.
+Use the source's written image name as the key, and a snapshot made with
+`inlineImage` as the value. Validation, rendering and freshness checks
+accept the same resource object.
+
+```sh
+node examples/source-image-mcp.mjs > dispatch.svg
+```
+
+[Render a supplied image over MCP](../examples/source-image-mcp.mjs)
+
 A source library can bundle a caption and its image in the same ZIP or
 JAR. A caption inside an imported member resolves the image relative to
 that member. Compilation captures the image and gives it a portable key,
