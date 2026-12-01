@@ -1,0 +1,16 @@
+{
+  "type": "sequence",
+  "title": "Arrange pickup in two queues",
+  "participants": [
+    { "id": "Dock", "label": "Dock scheduler" },
+    { "id": "Driver", "label": "Driver" },
+    { "id": "Office", "label": "Dispatch office" },
+    { "id": "Archive", "label": "Archive clerk" }
+  ],
+  "events": [
+    { "type": "numbering", "action": "start" },
+    { "type": "message", "id": "pickup", "from": "Dock", "to": "Driver", "label": "Arrange pickup" },
+    { "type": "message", "id": "retain", "from": "Archive", "to": "Office", "label": "Retain manifest", "parallel": true },
+    { "type": "message", "id": "reply", "from": "Driver", "to": "Dock", "kind": "reply", "label": "Confirm the time" }
+  ]
+}

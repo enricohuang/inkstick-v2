@@ -124,6 +124,7 @@ async function renderScene(
   transferAuthoring(model,diagram);
   const image = diagram.type === 'sequence' ? renderSequence(diagram, options)
     : diagram.type === 'timing' ? renderTiming(diagram, options) : await renderGraph(diagram, options, diagnostics);
+  if (diagram.type === 'sequence') diagnostics.push(...((image.layout as SequenceLayout).diagnostics ?? []));
   const sized = sizeExport(image, diagram.exportOptions);
   const hover = diagram.exportOptions?.svg?.hoverColor;
   const hoverColor = hover === undefined ? undefined : colorModePaint(hover, diagram.colorMode);

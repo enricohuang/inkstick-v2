@@ -31,6 +31,7 @@
 [Caption inspection](caption-inspection.md) reads plain text from SDK layout rows and derived rich text content.
 [Relationship box attachments](association-boxes.md) connect a displayed Class or Object box to a relationship path.
 [Spot style rules](spot-style-rules.md) select Class and Sequence marks by owner or displayed label.
+[Parallel Sequence messages](sequence-parallel-messages.md) prefer a common send row while keeping coincident shafts legible.
 [Sequence boxes](sequence-boxes.md) draw measured nested scopes over existing participant IDs.
 
 [ZIP and JAR source libraries](archive-libraries.md) supply SDK module resolvers.

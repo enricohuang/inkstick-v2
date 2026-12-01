@@ -72,7 +72,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
     // row is the send occurrence. Above captions need their full height.
     const captions = 'captionRows' in row ? row.captionRows : undefined;
     return row.event.type === 'message' && row.event.labelPosition !== 'below'
-      ? sequenceMessageCaptionTop(row.y, captions ? captionRowsHeight(captions) : row.lines.length * LINE_HEIGHT)
+      ? ('captionTop' in row ? row.captionTop : undefined) ?? sequenceMessageCaptionTop(row.y, captions ? captionRowsHeight(captions) : row.lines.length * LINE_HEIGHT)
       : row.y;
   };
   // References have their own paint collection but occupy the same
@@ -92,6 +92,7 @@ export function layoutSequencePage(source: SequenceLayout, index: number): Seque
   const rows = localRows.map(row => ({
     ...row, y: row.y + shift,
     ...('delayEnd' in row && { delayEnd: row.delayEnd + shift }),
+    ...('captionTop' in row && row.captionTop !== undefined && { captionTop: row.captionTop + shift }),
     ...('receiveY' in row && row.receiveY !== undefined && { receiveY: Math.min(bottom, row.receiveY + shift) }),
   }));
 

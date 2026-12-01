@@ -952,6 +952,7 @@ export const MessageSchema = z.strictObject({
   label: text.default(''),
   link: HyperlinkSchema.optional(),
   kind: z.enum(['sync', 'async', 'reply', 'create', 'destroy']).default('sync'),
+  parallel: z.boolean().optional(),
   labelPosition: z.enum(['above', 'below']).optional(),
   labelAlignment: MessageLabelAlignmentSchema.optional(),
   lifecycle: z.enum(['create', 'destroy']).optional(),

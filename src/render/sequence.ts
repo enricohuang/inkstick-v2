@@ -1,4 +1,6 @@
 import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
+import type { Diagnostic } from '../diagnostics.js';
+import { scopeParallelMessagePlacements, type MessageBandMetrics, type ParallelMessagePlacement } from './sequence-message-bands.js';
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment, TextStyle } from '../model.js';
 import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from '../sequence-lifetimes.js';
 import { sequencePageBreaks } from '../sequence-pages.js';
@@ -72,6 +74,7 @@ interface MessageRow {
   receiveY?: number;
   lines: string[];
   captionRows?: StyledCaptionRow[];
+  captionTop?: number;
   labelX?: number;
   number?: number | string;
   numberLabel?: string;
@@ -108,6 +111,7 @@ export interface SequencePageWindow {
 export interface SequenceLayout {
   width: number;
   height: number;
+  diagnostics?: Diagnostic[];
   lifelines: Lifeline[];
   rows: (MessageRow | PointRow | SequenceNoteRow | SequenceDividerRow | SequenceDelayRow)[];
   executions?: ExecutionSpan[];
@@ -486,7 +490,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const placement = new Map<Fragment, SequenceFrame>();
   const births = new Map<SequenceEvent, number>();
   const deaths = new Map<SequenceEvent, Destruction>();
-  let rowIndex = 0;
+  const measurements = new Map(measured.map(row => [row.event, row]));
+  const placementDiagnostics: Diagnostic[] = [];
   let y = Math.max(defaultHeaderY + maximumHeaderHeight + 70,
     20 + Math.max(0, ...durationCaptions.map(caption => caption.labelHeight / 2)));
   const paged = sequencePageBreaks(diagram.events).length > 0;
@@ -534,24 +539,63 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   const captionPlacement = (alignment: TextAlignment | undefined, captions: readonly CaptionRow[]) => alignment && {
     alignment, captionWidth: Math.max(0, ...captions.map(row => row.width ?? text.measure(row.text, messageFont))),
   };
-  const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame) => {
-    for (const event of events) {
+  const measureBandItem = (event: Message): MessageBandMetrics => {
+    const row = measurements.get(event)!;
+    const source = typeof event.from === 'string' ? lifelines[indices.get(event.from)!] : undefined;
+    const target = typeof event.to === 'string' ? lifelines[indices.get(event.to)!] : undefined;
+    const self = source !== undefined && source === target;
+    const creates = messageLifecycle(event) === 'create';
+    const axis = (end: MessageEndpoint, other: Lifeline | undefined) => typeof end === 'string'
+      ? lifelines[indices.get(end)!]!.x : end.short ? outward(end, other!, row.labelWidth, creates)
+        : end.side === 'left' ? border : width - border;
+    const from = axis(event.from, target);
+    const to = axis(event.to, source);
+    const arrival = self ? 28 : event.receiveAt ? 0 : event.slant ?? 0;
+    const loopX = from + (event.selfLoopSide === 'left' ? -1 : 1) * (spanning ? 80 : Math.max(80, row.labelWidth + 35));
+    const endX = creates && target ? to + (from < to ? -headerReach(target, true) : headerReach(target, false)) : to;
+    const other = self ? loopX : endX;
+    const start = labelCenters.has(event) ? labelCenters.get(event)! - row.labelWidth / 2
+      : sequenceSpanningCaptionStart(event, from, other, row.labelWidth, diagram.messageLabelAlignment ?? 'center', 0);
+    const shaft = event.style?.hidden ? [] : self
+      ? [{ x: from, y: 0 }, { x: loopX, y: 0 }, { x: loopX, y: arrival }, { x: to, y: arrival }]
+      : event.receiveAt ? [] : [{ x: from, y: 0 }, { x: endX, y: arrival }];
+    const topClearance = creates && target
+      ? sequenceHeadGeometry[target.participant.kind].createY ?? target.headerHeight / 2 + (sequenceHeadGeometry[target.participant.kind].createBias ?? 0)
+      : 0;
+    return { message: event, shaft, left: start - 8, right: start + row.labelWidth + 8, topClearance, arrival,
+      captionHeight: row.captionRows ? captionRowsHeight(row.captionRows) : row.lines.length * LINE_HEIGHT };
+  };
+  const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame, path = 'events') => {
+    const parallel = scopeParallelMessagePlacements(events, measureBandItem, LINE_HEIGHT, index => {
+      placementDiagnostics.push({ severity: 'warning', code: 'sequence-parallel-shaft-overlap', path: path + '.' + index + '.parallel',
+        message: 'Intersecting parallel message shafts use separate measured bands to keep each message visible.',
+        hint: 'Disjoint shafts retain alignment. The event order and sender and receiver stay in their authored scope.' });
+    });
+    const bands = new Map<ParallelMessagePlacement['band'], number>();
+    for (const [eventIndex, event] of events.entries()) {
+      const eventPath = path + '.' + eventIndex;
       switch (event.type) {
         case 'message': {
-          const { labelWidth: _labelWidth, ...content } = measured[rowIndex++]!;
+          const { labelWidth: _labelWidth, ...content } = measurements.get(event)!;
           const labelX = labelCenters.get(event);
           const self = typeof event.from === 'string' && event.from === event.to;
           const captionHeight = content.captionRows ? captionRowsHeight(content.captionRows) : content.lines.length * LINE_HEIGHT;
           const below = event.labelPosition === 'below';
+          const preference = parallel.get(event);
+          let send = below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT);
+          if (preference) {
+            send = bands.get(preference.band) ?? y + preference.band.above;
+            bands.set(preference.band, send);
+          }
           const placed: MessageRow = {
-            ...content, y: below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT),
+            ...content, y: send, ...(preference && { captionTop: send + preference.captionOffset }),
             ...(labelX !== undefined && { labelX }),
             ...(paged && { page, index: rows.length }),
           };
           const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
           lastOccurrenceY = event.receiveAt ? placed.y : receiveY;
-          y = lastOccurrenceY + 72;
-          if (below) {
+          y = preference ? Math.max(y, send + preference.band.below) : lastOccurrenceY + 72;
+          if (below && !preference) {
             const captionTop = sequenceMessageCaptionTop(placed.y, captionHeight, 'below', receiveY);
             // A tall caption extends the next row's available space.
             // The send and receive positions still own lifecycle changes.
@@ -701,7 +745,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             ...(paged && { startPage: page, index: 0 }),
           });
           y += group.headerHeight + LINE_HEIGHT + 16;
-          place(event.events, depth + 1, group);
+          place(event.events, depth + 1, group, eventPath + '.events');
           y += 12;
           group.height = y - group.y;
           const finalSection = group.guards.at(-1);
@@ -774,7 +818,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             // https://www.omg.org/spec/UML/2.5.1/PDF
             y += captionRowsHeight(captions) + LINE_HEIGHT + 16;
             lastOccurrenceY = y;
-            place(operand.events, depth + 1);
+            place(operand.events, depth + 1, undefined, eventPath + '.operands.' + operandIndex + '.events');
             y += 12;
             band.end = y;
             if (paged) band.endPage = page;
@@ -819,6 +863,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   }
   return {
     width: finalWidth, height, lifelines, rows,
+    ...(placementDiagnostics.length && { diagnostics: placementDiagnostics }),
     ...(showFootbox && { footboxY: bottom }),
     ...(frame && { mainframe: frame }),
     ...((frame || annotations.durations.length) && { contentWidth: width }),
@@ -1046,7 +1091,7 @@ function drawRows(canvas: DrawingSurface, layout: SequenceLayout, text: TextMetr
     const labelWidth = Math.max(0, ...captions.map(caption => caption.width ?? text.measure(caption.text, messageFont)));
     const labelHeight = captionRowsHeight(captions);
     const receiveY = ('receiveY' in row ? row.receiveY : undefined) ?? y + (self ? 28 : 0);
-    const labelTop = sequenceMessageCaptionTop(y, labelHeight, event.labelPosition, receiveY);
+    const labelTop = ('captionTop' in row ? row.captionTop : undefined) ?? sequenceMessageCaptionTop(y, labelHeight, event.labelPosition, receiveY);
     const change = messageLifecycle(event);
     const position = (end: MessageEndpoint, other: Lifeline | undefined) => {
       if (typeof end === 'string') return byId.get(end)!.x;

@@ -15457,6 +15457,9 @@
                 "destroy"
               ]
             },
+            "parallel": {
+              "type": "boolean"
+            },
             "labelPosition": {
               "type": "string",
               "enum": [
