@@ -1,4 +1,4 @@
-# Member kind overrides in compact source
+# Member display and visibility
 
 Add lowercase `{field}` to display a member with a field glyph or
 `{method}` to display it with a method glyph. When both appear on a

@@ -1,4 +1,4 @@
-import { componentStyles, styleTargets, timingModes } from './model.js';
+import { componentStyles, styleTargets, timingModes, type MemberPresentation } from './model.js';
 import { preprocessingCapabilities } from './preprocess/index.js';
 import { boundaryPortOwnerShapes } from './registry.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
@@ -103,6 +103,13 @@ export const textCapabilities = Object.freeze({
     source: '(Sender, Receiver) .. Box : optional caption',
     canonical: 'associationAttachment refers to the displayed box. A formal association-class may also bind to the path.',
     reference: 'docs/association-boxes.md',
+  },
+  memberPresentation: {
+    fields: ['display', 'literalPrefix', 'displayKind', 'filterAsField', 'visibility', 'static', 'abstract',
+      'textStyle', 'visibilityIconStyle'] as const satisfies readonly (keyof MemberPresentation)[],
+    canonical: 'Use the same presentation fields on member rows, bodyPresentations and literal compartments. Object slots keep their identity. Their glyphs and per-visibility filters can use different roles.',
+    source: 'Lowercase {method} takes priority over {field}. Other kind-marker casing leaves parentheses-based inference active and emits a located warning. Escaped visibility signs stay in the caption.',
+    reference: 'docs/member-presentation.md',
   },
   boundaryPorts: {
     owners: boundaryPortOwnerShapes,

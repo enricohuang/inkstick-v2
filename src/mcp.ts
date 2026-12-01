@@ -14,7 +14,7 @@ import {
   implementedMetamodelReleases, implementedStructuralSemanticReleases, maxTextLength, nodeKinds, notation, relationKinds, render, rendererNames,
   getUmlBackend, supportedUmlVersions, umlProfiles, validate, validateDocumentSet, isDocumentSetInput, DocumentSetSchema, type Diagnostic, type SourceLog,
 } from './index.js';
-import { diagramThemeNames } from './model.js';
+import { diagramThemeNames, type Member } from './model.js';
 import { hasAutomaticVisualPages } from './render/document-exports.js';
 import { visualArtifactBytes, visualAssetResources } from './mcp-visual-assets.js';
 import { maxMcpVisualBytes, renderMcpDocumentSet } from './mcp-document-exports.js';
@@ -324,6 +324,12 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         reference: 'docs/document-sets.md',
       },
       graphNotation: umlVersion ? selectedGraph : notation,
+      graph: {
+        memberFields: ['name', 'type', 'visibility', 'mandatory', 'static', 'abstract', 'value', 'parameters', 'multiplicity',
+          'display', 'literalPrefix', 'filterAsField', 'displayKind', 'textStyle', 'visibilityIconStyle', 'mandatoryIconStyle',
+          'link'] as const satisfies readonly (keyof Exclude<Member, string>)[],
+        memberPresentation: textCapabilities.memberPresentation,
+      },
       text: {
         ...textCapabilities,
         types: textCapabilities.types.filter(type => selected.profile.diagramTypes.includes(type)),

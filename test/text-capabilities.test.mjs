@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { compileText, parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
+import { compileText, MemberPresentationSchema, MemberSchema, parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
 
 const entry = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
 const client = new Client({ name: 'text-capability-inventory', version: '1.0.0' });
@@ -69,4 +69,18 @@ test('boundary anchor discovery remains available in legacy and modern profiles'
     assert.equal(owner.ports[0].notation, 'boundary');
     assert.equal(model.edges[0].kind, 'view-connection');
   }
+});
+
+test('member presentation discovery connects the SDK schema and live MCP graph controls', async () => {
+  const descriptor = textCapabilities.memberPresentation;
+  await access(new URL('../' + descriptor.reference, import.meta.url));
+  assert.ok(descriptor.fields.every(field => Object.hasOwn(MemberPresentationSchema.shape, field)));
+  const { text, graph } = (await notations({ umlVersion: '2.5.1' })).structuredContent;
+  assert.deepEqual(text.memberPresentation, descriptor);
+  assert.deepEqual(graph.memberPresentation, descriptor);
+  assert.deepEqual(new Set(graph.memberFields), new Set(Object.keys(MemberSchema.options[1].shape)));
+  const source = await readFile(new URL('../examples/compact-member-kind-overrides.ink', import.meta.url), 'utf8');
+  const model = parseText(source);
+  assert.ok(model.nodes[0].attributes[0].filterAsField);
+  assert.ok(!model.nodes[0].operations.length);
 });
