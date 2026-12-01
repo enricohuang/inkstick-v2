@@ -194,3 +194,33 @@ test('font size and consumer discovery matches the schema, inline reader and exa
     assert.ok(diagram.styleRules.some(rule => rule.selector.target === target && rule.style.text));
   }
 });
+
+test('namespace descriptors resolve through SDK, MCP and the documented source paths', async () => {
+  const topics = ['structuralNames', 'structuralDeclarationAliases', 'quotedNames', 'absoluteNames',
+    'namespaceSeparators', 'packageNames', 'containmentScopes', 'graphNoteOwners'];
+  for (const topic of topics) {
+    const [guide, section] = textCapabilities[topic].reference.split('#');
+    const documentation = await readFile(new URL('../' + guide, import.meta.url), 'utf8');
+    const headings = [...documentation.matchAll(/^## (.+)$/gm)].map(match => match[1].toLowerCase().replaceAll(' ', '-'));
+    assert.ok(headings.includes(section), `Missing guide section for ${topic}`);
+  }
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.structuralDeclarationAliases, textCapabilities.structuralDeclarationAliases);
+    assert.deepEqual(structuredContent.graph.structuralNames, textCapabilities.structuralNames);
+  }
+  const example = async name => parseText(await readFile(new URL(`../examples/${name}.ink`, import.meta.url), 'utf8'));
+  const relative = await example('source-qualified-namespace-references');
+  const qualified = await example('source-configured-namespace-separators');
+  const compact = await example('source-namespace-compaction-pragma');
+  const anchor = await example('qualified-boundary-anchors');
+  const field = textCapabilities.structuralNames.field;
+  const ends = model => [model.edges[0].from, model.edges[0].to].map(id => model.nodes.find(node => node.id === id)[field]);
+  assert.deepEqual(ends(relative), [['Receiving', 'Queue'], ['Dispatch', 'Queue']]);
+  assert.deepEqual(ends(qualified), [['Harbor', 'Intake', 'Manifest'], ['Harbor', 'Dispatch']]);
+  assert.equal(compact.namespaceDisplaySeparator, '/');
+  assert.deepEqual(ends(compact), [['Harbor', 'Receiving', 'Manifest'], ['Harbor', 'Receiving', 'Gate']]);
+  assert.equal(anchor.edges[0].to, 'Station.drop');
+  assert.equal(anchor.nodes.find(node => node.kind === 'note').attachment.of, 'Station.drop');
+});

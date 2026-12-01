@@ -29,6 +29,9 @@ Supply `umlVersion` to filter examples and gated capabilities for one
 supported profile. Use `inkstick language --json` for stylesheet vocabulary.
 [Source language queries](source-language.md) · [Agent authoring reference](agent-reference.md)
 
+Use aliases and scoped paths to identify a node independently of its
+caption. [Names and ownership in compact source](source-names.md)
+
 The reader follows documented PlantUML syntax and uses original test
 examples. Diagram semantics and rendering are implemented by Inkstick.
 Recognized unsupported syntax is reported with its source location.

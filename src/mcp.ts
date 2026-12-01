@@ -327,10 +327,12 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       fontSizes: textCapabilities.fontSizes,
       fontConsumers: textCapabilities.fontConsumers,
       associationQualifiers: textCapabilities.associationQualifiers,
+      structuralDeclarationAliases: textCapabilities.structuralDeclarationAliases,
       graph: {
         classifierNotation: textCapabilities.classifierNotations,
         classifierSymbol: textCapabilities.classifierSymbols,
         classifierVisibility: textCapabilities.classifierVisibility,
+        structuralNames: textCapabilities.structuralNames,
         genericViews: textCapabilities.genericViews,
         classifierSizing: textCapabilities.classifierSizing,
         memberFields: ['name', 'type', 'visibility', 'mandatory', 'static', 'abstract', 'value', 'parameters', 'multiplicity',
