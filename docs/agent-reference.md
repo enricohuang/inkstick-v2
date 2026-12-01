@@ -234,6 +234,10 @@ kind, direction and route. These values also work in graph `edge` style rules.
 Run `npm run examples -- graph-endpoint-colors`.
 [Graph endpoint colors](../examples/graph-endpoint-colors.json)
 
+Use a `visibility-icon` rule to change the paint of a caption glyph.
+Select a visibility level or edge ID in the rule.
+[Visibility glyph paint](visibility-caption-paint.md)
+
 In compact graph source, use `HeadColor` in an `Arrow` stylesheet block or
 write `skinparam ArrowHeadColor`. Each relationship captures the preceding
 head setting. Use a literal color, a two-stop gradient or `none`.

@@ -1,4 +1,5 @@
 import type { DiagramEdge, DiagramNode, GraphDiagram } from '../model.js';
+import { styleRelationshipVisibility } from '../styles.js';
 import { externalWorkflowNote } from '../workflow-swimlanes.js';
 import type { Point } from './canvas.js';
 import { shiftGraphOrigin } from './graph-aspect.js';
@@ -193,8 +194,10 @@ export function arrangeWorkflowNotes(
     })];
   }
 
+  const iconRules = orderedDiagramRules(diagram).filter(({ selector }) => selector.target === 'visibility-icon');
   for (const { edge: authored, index } of annotations) {
-    const edge = edgeRules.length ? styleRelationship(authored, edgeRules) : authored;
+    const painted = edgeRules.length ? styleRelationship(authored, edgeRules) : authored;
+    const edge = iconRules.length ? styleRelationshipVisibility(diagram, painted, iconRules) : painted;
     const source = nodes.get(ownerId(edge.from)), target = nodes.get(ownerId(edge.to));
     if (!source || !target) continue;
     const sourceNote = source.node.attachment, targetNote = target.node.attachment;

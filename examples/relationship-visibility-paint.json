@@ -1,0 +1,18 @@
+{
+  "type": "class",
+  "title": "Counter receipt exchange",
+  "visibilityIcons": { "size": 15, "styles": { "private": { "background": "pink" } } },
+  "styleRules": [
+    { "selector": { "target": "visibility-icon", "visibility": "private" }, "style": { "color": "navy", "background": "lightblue" } },
+    { "selector": { "target": "visibility-icon", "id": "Audit" }, "style": { "color": "teal", "width": 3 } }
+  ],
+  "nodes": [
+    { "id": "Counter", "kind": "class" },
+    { "id": "Receipt", "kind": "class" },
+    { "id": "Ledger", "kind": "class" }
+  ],
+  "edges": [
+    { "id": "Issue", "from": "Counter", "to": "Receipt", "kind": "association", "label": "issue receipt", "labelPresentation": { "visibility": "private" } },
+    { "id": "Audit", "from": "Ledger", "to": "Receipt", "kind": "dependency", "label": "audit returned tool", "labelPresentation": { "visibility": "private", "visibilityIconStyle": { "fill": "cross-hatch" } } }
+  ]
+}

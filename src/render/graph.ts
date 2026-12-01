@@ -6,7 +6,7 @@ import { inlineLabelShafts, inlineShaftClearance, placeInlineLabelNodes } from '
 import { relationshipRouteMiddle, routeIndependentEdge, routeIndependentLabel } from './measured-edge-routes.js';
 import { nodeNotation } from '../classifier-symbols.js';
 import { descriptionShapeOf } from '../description-shapes.js';
-import { resolveSpotStyle, resolveStyle } from '../styles.js';
+import { resolveSpotStyle, resolveStyle, styleRelationshipVisibility } from '../styles.js';
 import { reserveUniformWidths } from './classifier-widths.js';
 import { expandGraphAspect } from './graph-aspect.js';
 import { inheritanceBranch, placeInheritanceReceptions, type InheritanceGroup } from './inheritance-receptions.js';
@@ -306,7 +306,11 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     }) };
   }
   const edgeRules = diagramRules.filter(({ selector }) => selector.target === 'element' || selector.target === 'edge');
-  if (edgeRules.length) diagram = { ...diagram, edges: diagram.edges.map(edge => styleRelationship(edge, edgeRules)) };
+  const iconRules = diagramRules.filter(({ selector }) => selector.target === 'visibility-icon');
+  if (edgeRules.length || iconRules.length) diagram = { ...diagram, edges: diagram.edges.map(edge => {
+    const painted = edgeRules.length ? styleRelationship(edge, edgeRules) : edge;
+    return iconRules.length ? styleRelationshipVisibility(diagram, painted, iconRules) : painted;
+  }) };
   const qualifierMetrics = measureQualifiers(diagram, direction, text, diagramRules);
   const qualifiersByOwner = new Map<string, typeof qualifierMetrics>();
   const qualifierIds = new Set(qualifierMetrics.map(q => q.id));

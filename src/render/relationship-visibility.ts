@@ -1,6 +1,7 @@
 import { visibilitySymbols } from '../members.js';
 import type { FrameStyle, RelationshipLabelPresentation, TextFormat, Visibility, VisibilityIcons } from '../model.js';
 import { escapeRichLiteral } from '../rich-text.js';
+import { mergeStyles } from '../style-merge.js';
 import type { DrawingSurface } from './canvas.js';
 
 export interface RelationshipGlyph {
@@ -29,8 +30,8 @@ export function relationshipGlyph(presentation: RelationshipLabelPresentation, d
   const size = visibilityIcons?.size ?? defaults?.size ?? 10;
   if (size === 0) return;
   const { shape, color, background } = swatches[visibility];
-  const style: FrameStyle = { color, background, fill: 'solid', width: 1, roughness: .35,
-    ...defaults?.styles?.[visibility], ...visibilityIcons?.styles?.[visibility], ...visibilityIconStyle };
+  const style = mergeStyles([{ color, background, fill: 'solid', width: 1, roughness: .35 },
+    defaults?.styles?.[visibility], visibilityIcons?.styles?.[visibility], visibilityIconStyle])!;
   const width = Math.max(1, size - (shape === 'diamond' || shape === 'triangle' ? 2 : 4));
   const height = Math.max(1, size - (shape === 'diamond' ? 2 : 4));
   return { shape, width, height, envelope: Math.max(size, width, height) + (style.width ?? 1), style,
@@ -38,7 +39,9 @@ export function relationshipGlyph(presentation: RelationshipLabelPresentation, d
 }
 
 export function visibilityCaption(label: string | undefined, visibility: Visibility, format?: TextFormat): string {
-  const symbol = visibilitySymbols[visibility];
+  // The printed private mark is a minus sign. Compact source uses an
+  // ASCII hyphen and the other symbols keep their authored character.
+  const symbol = visibility === 'private' ? '−' : visibilitySymbols[visibility];
   const prefix = format === 'creole' ? escapeRichLiteral(symbol) : symbol;
   return label ? prefix + ' ' + label : prefix;
 }

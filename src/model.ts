@@ -579,7 +579,7 @@ const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;
 const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
   ...sequenceFrameTextTargets, ...sequenceFramePaintTargets, ...sequenceFrameBodyTargets,
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'edge', ...sequenceStyleTargets] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', ...sequenceStyleTargets] as const;
 const styleSelectorFields = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -597,10 +597,15 @@ const styleSelectorFields = z.strictObject({
   notation: z.enum(['classifier-box','object-map','interaction-frame','partition']).optional(),
 });
 const spotLabel = z.lazy(() => SpotSchema.shape.label).optional();
-export const StyleSelectorSchema = styleSelectorFields.extend({ spotLabel })
+export const StyleSelectorSchema = styleSelectorFields.extend({ spotLabel, visibility: VisibilitySchema.optional() })
   .refine(selector => selector.spotLabel === undefined || selector.target === 'spot',
     'Mark-label selectors belong to spot rules.')
-  .meta({ if: { required: ['spotLabel'] }, then: { properties: { target: { const: 'spot' } } } });
+  .refine(selector => selector.visibility === undefined || selector.target === 'visibility-icon',
+    'Visibility selectors belong to visibility icon rules.')
+  .meta({ allOf: [
+    { if: { required: ['spotLabel'] }, then: { properties: { target: { const: 'spot' } } } },
+    { if: { required: ['visibility'] }, then: { properties: { target: { const: 'visibility-icon' } } } },
+  ] });
 export type StyleSelector = z.infer<typeof StyleSelectorSchema>;
 const noKindSelector = { not: { properties: { selector: { required: ['kind'] } } } };
 const documentSelector = styleSelectorFields.omit({ stereotypeCase: true, stereotypePriority: true, notation: true });
@@ -631,6 +636,8 @@ export const StyleRuleSchema = z.union([
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('spot'), spotLabel }), style: SpotStyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('visibility-icon'), visibility: VisibilitySchema.optional() }),
+    style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum([...graphTextTargets, 'participant-stereotype']) }),
     style: z.strictObject({ text: TextStyleSchema.optional() }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('participant') }), style: participantStyle }),

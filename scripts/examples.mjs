@@ -156,6 +156,7 @@ const exampleEntries = [
   ['registered-font-relationship-fallback', 'registered-font-relationship.ink'],
   ['graph-relationship-style', 'graph-relationship-style.json'],
   ['graph-relationship-gradients', 'graph-relationship-gradients.json'],
+  ['relationship-visibility-paint', 'relationship-visibility-paint.json'],
   ['graph-endpoint-colors', 'graph-endpoint-colors.json'],
   ['graph-head-color-source', 'graph-head-color-source.ink'],
   ['graph-relationship-classes', 'graph-relationship-classes.ink'],

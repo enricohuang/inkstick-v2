@@ -9,7 +9,7 @@ import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
-import { resolveSpotStyle, resolveStyle, type StyleSubject } from './styles.js';
+import { resolveSpotStyle, resolveStyle, styleRelationshipVisibility, type StyleSubject } from './styles.js';
 
 function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
@@ -26,6 +26,7 @@ function textPart(diagram: GraphDiagram, target: 'node-header' | 'node-member' |
 
 function graphStyles(diagram: GraphDiagram, rules: ReturnType<typeof orderedDiagramRules>) {
   const spotRules = rules.some(({ selector }) => selector.target === 'spot');
+  const iconRules = rules.filter(({ selector }) => selector.target === 'visibility-icon');
   const nodes = diagram.nodes.map(node => {
     const subject = subjectFor(node);
     const style = resolveStyle(diagram, { target: 'node', ...subject }, node.style);
@@ -46,9 +47,10 @@ function graphStyles(diagram: GraphDiagram, rules: ReturnType<typeof orderedDiag
     const style = resolveStyle(diagram, { target: 'edge', id: edge.id, kind: edge.kind,
       labelPlacement: edge.labelPlacement, styleClasses: edge.styleClasses,
       stereotype: edge.styleClasses, stereotypeOrder: edge.styleClasses }, edge.style);
-    if (!style) return edge;
+    const decorated = styleRelationshipVisibility(diagram, edge, iconRules);
+    if (!style) return decorated;
     const { background, fill, minimumWidth, ...stroke } = style;
-    return { ...edge, style: stroke };
+    return { ...decorated, style: stroke };
   });
   return { nodes, edges };
 }
@@ -84,7 +86,7 @@ function interactionStyles(diagram: SequenceDiagram, rules: ReturnType<typeof or
  * rules available for inspection and preserve semantic identities. */
 export function applyStyleRules<T extends Diagram>(diagram: T): T {
   const rules = orderedDiagramRules(diagram);
-  if (!rules.length) return diagram;
+  if (!rules.length && !('nodes' in diagram && diagram.visibilityIcons)) return diagram;
   const authored = diagram.pageStyle;
   const page = resolveStyle(diagram, { target: 'page' }, authored
     && { background: authored.background, margin: authored.margin });

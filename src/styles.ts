@@ -1,11 +1,12 @@
-import type { Diagram, SpotStyle, Style, StyleSelector } from './model.js';
+import type { Diagram, DiagramEdge, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, VisibilityIcons } from './model.js';
+import { visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
 import { recordStyleSelection } from './style-trace.js';
 
 export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
-export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'spotLabel'> & {
+export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'spotLabel' | 'visibility'> & {
   readonly stereotype?: string | readonly string[];
   readonly stereotypeOrder?: readonly string[];
   readonly stereotypeLabels?: readonly string[];
@@ -17,6 +18,7 @@ const independentTargets = new Set<StyleSelector['target']>([
   'page', 'page-border', 'title', 'header', 'footer', 'caption', 'legend', 'notice',
   'title-frame', 'header-frame', 'footer-frame', 'caption-frame', 'legend-frame', 'notice-frame',
   'node-header', 'node-member', 'node-stereotype', 'participant-stereotype', 'qualifier',
+  'visibility-icon',
 ]);
 const paddingTargets = new Set<StyleSelector['target']>(['node','node-header','participant','title','header','footer','caption','legend','notice']);
 const marginTargets = new Set<StyleSelector['target']>(['page','participant','title','header','footer','caption','legend','notice']);
@@ -88,4 +90,31 @@ export function resolveSpotStyle(diagram: StyleEnvironment, subject: Omit<StyleS
   color: string | undefined, inline?: SpotStyle, label?: string): SpotStyle | undefined {
   const rules = matchingSubjectRules(diagram, { ...subject, target: 'spot', spotLabel: label });
   return mergeStyles([...rules.map(rule => rule.style), color ? { background: color } : undefined, inline]);
+}
+
+const visibilityKinds = Object.keys(visibilitySymbols) as (keyof typeof visibilitySymbols)[];
+
+/** A visibility icon is its own paint surface. UML 2.5.1 §7.8.24
+ * defines the visibility literals. PlantUML Style Evolution, “Current
+ * Working Model”, defines the authoring cascade for presentation roles.
+ * https://www.omg.org/spec/UML/2.5.1/PDF
+ * https://plantuml.com/style-evolution */
+export function resolveVisibilityIcons(diagram: StyleEnvironment, subject: Omit<StyleSubject, 'target' | 'visibility'>,
+  iconRules: readonly StyleRule[], defaults?: VisibilityIcons, local?: VisibilityIcons): VisibilityIcons | undefined {
+  if (!iconRules.length && !defaults && !local) return;
+  const styles: NonNullable<VisibilityIcons['styles']> = { ...defaults?.styles, ...local?.styles };
+  for (const visibility of visibilityKinds) {
+    const rules = matchingStyleRules(iconRules, { ...subject, visibility });
+    recordStyleSelection(diagram, { ...subject, visibility, target: 'visibility-icon' }, rules);
+    const paint = mergeStyles([defaults?.styles?.[visibility], ...rules.map(rule => rule.style), local?.styles?.[visibility]]);
+    if (paint) styles[visibility] = paint;
+  }
+  return { ...defaults, ...local, ...(Object.keys(styles).length && { styles }) };
+}
+
+export function styleRelationshipVisibility(diagram: GraphDiagram, edge: DiagramEdge, iconRules: readonly StyleRule[]): DiagramEdge {
+  const caption = edge.labelPresentation;
+  if (!caption) return edge;
+  const icons = resolveVisibilityIcons(diagram, { id: edge.id, kind: edge.kind }, iconRules, diagram.visibilityIcons, caption.visibilityIcons);
+  return icons ? { ...edge, labelPresentation: { ...caption, visibilityIcons: icons } } : edge;
 }
