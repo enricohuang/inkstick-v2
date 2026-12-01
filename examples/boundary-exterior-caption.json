@@ -1,0 +1,20 @@
+{
+  "type": "deployment",
+  "title": "Specimen release",
+  "layoutOptions": { "engine": "graphviz" },
+  "nodes": [
+    { "id": "Courier", "kind": "component", "label": "Courier desk" },
+    {
+      "id": "Vault",
+      "kind": "group",
+      "descriptionShape": "rectangle",
+      "label": "Specimen vault",
+      "ports": [
+        { "id": "reception", "notation": "boundary", "side": "west", "label": "Check the custody form\nFile the receiving slip" }
+      ]
+    }
+  ],
+  "edges": [
+    { "from": "Courier", "to": "Vault.reception", "kind": "view-connection", "navigation": "target" }
+  ]
+}

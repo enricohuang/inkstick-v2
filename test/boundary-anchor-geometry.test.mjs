@@ -144,3 +144,31 @@ test('long relationship captions stay inside the owner and clear its contained s
     }
   }
 });
+
+test('exterior relationships clear a measured two-line port caption in either rank mode', async () => {
+  for (const renderer of rendererNames) for (const side of Object.keys(axes)) {
+    for (const provider of ['elk', 'graphviz']) for (const rankConstraint of [true, false]) {
+      const model = {
+        type: 'deployment', layoutOptions: { engine: provider }, nodes: [
+          { id: 'Cart', kind: 'component' },
+          { id: 'Area', kind: 'group', descriptionShape: 'rectangle', ports: [
+            { id: 'gate', notation: 'boundary', side, label: 'Double-check custody\n审核并转交记录' },
+          ] },
+        ], edges: [{ from: 'Cart', to: 'Area.gate', kind: 'view-connection', navigation: 'target', rankConstraint }],
+      };
+      const { layout } = await render(model, { renderer });
+      const [port] = layout.nodes.find(node => node.node.id === 'Area').ports;
+      const [edge] = layout.edges;
+      const { x, y, width, height } = port.caption;
+      for (let index = 1; index < edge.points.length; index++) {
+        const a = edge.points[index - 1], b = edge.points[index];
+        const crossed = a.x === b.x
+          ? a.x > x && a.x < x + width && Math.max(a.y, b.y) > y && Math.min(a.y, b.y) < y + height
+          : a.y > y && a.y < y + height && Math.max(a.x, b.x) > x && Math.min(a.x, b.x) < x + width;
+        assert.equal(crossed, false, [renderer, provider, side, rankConstraint].join(' '));
+      }
+      checkRoute(edge.points, port, false, 'to');
+      assert.equal(edge.edge.navigation, 'target');
+    }
+  }
+});

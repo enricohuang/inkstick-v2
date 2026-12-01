@@ -26,6 +26,14 @@ when the Package frame is hidden with `style.packageFrame: false`.
 npm run examples -- boundary-anchor-faces
 ```
 
+The [specimen release drawing](../examples/boundary-exterior-caption.json)
+uses a multiline caption beside the port square. The route reaches its
+outer face and bends around the measured caption when their paths meet.
+
+```sh
+npm run examples -- boundary-exterior-caption
+```
+
 The [compact intake example](../examples/compact-boundary-anchors.ink)
 uses the same anchor with a description container. Put `port`, `portin`,
 or `portout` inside its braces. A quoted caption can precede `as Alias`.

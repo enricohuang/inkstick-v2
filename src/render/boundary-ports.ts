@@ -4,7 +4,7 @@ import { boundaryParentIndex, fitBoundaryCaption, insideBoundaryOwner } from './
 import { boxCorners, cornerBoxContact } from './corners.js';
 import { cardCornerRadius, descriptionOutline } from './description-stencil.js';
 import type { GraphLayout, PlacedNode } from './graph.js';
-import { polygonReception, routeOrthogonal, simplifyRoute } from './orthogonal-routing.js';
+import { expanded, polygonReception, routeOrthogonal, segmentCrossesBox, simplifyRoute } from './orthogonal-routing.js';
 import { packageFrameHidden, packageFrameOutline } from './package-stencil.js';
 import type { PlacedPort } from './ports.js';
 
@@ -46,6 +46,30 @@ function reception(owner: PlacedNode, port: PlacedPort, outline: Point[] | undef
     ? cornerBoxContact(owner, boxCorners(owner, owner.node.style), port.side, center) : wall;
 }
 
+/** An exterior run and a port caption can share the same axis. Clear
+ * the measured caption with a short perpendicular lead and rejoin the
+ * provider's route at its first point beyond the last intersection. */
+function clearBoundaryCaption(route: Point[], port: PlacedPort, owner: PlacedNode, wall: Point): Point[] {
+  if (!port.caption) return route;
+  const label = expanded(port.caption, 1);
+  let crossing = route.length - 1;
+  while (crossing > 0 && !segmentCrossesBox(route[crossing - 1]!, route[crossing]!, label)) crossing--;
+  if (!crossing) return route;
+  const tip = route[0]!;
+  const axis = along(port.side), size = extentOf(axis), sign = signOf(port.side);
+  const stub = { ...tip, [axis]: tip[axis] + sign * 2 };
+  if (segmentCrossesBox(tip, stub, label)) return route;
+  // The tangent wall can be inset from the provider's rectangular
+  // footprint, as on a stack. Keep the detour outside that wall.
+  const body = { x: owner.x, y: owner.y, width: owner.width, height: owner.height };
+  if (sign < 0) {
+    body[size] -= wall[axis] - body[axis];
+    body[axis] = wall[axis];
+  } else body[size] = wall[axis] - body[axis];
+  const detour = routeOrthogonal(stub, route[crossing]!, [label, body]);
+  return detour ? simplifyRoute([tip, ...detour, ...route.slice(crossing + 1)]) : route;
+}
+
 function receiveRoute(points: Point[], end: 'from' | 'to', wall: Point, port: PlacedPort, owner: PlacedNode, inward: boolean): void {
   const axis = along(port.side), cross = across(axis), sign = signOf(port.side);
   const heading = inward ? -sign : sign;
@@ -66,7 +90,8 @@ function receiveRoute(points: Point[], end: 'from' | 'to', wall: Point, port: Pl
     approach = detour ? detour.slice(0, -1) : [stub, { ...stub, [cross]: join[cross] }];
   }
   const fitted = simplifyRoute([tip, ...approach, ...route.slice(Math.max(1, joinIndex))]);
-  points.splice(0, points.length, ...(end === 'from' ? fitted : fitted.reverse()));
+  const clear = inward ? fitted : clearBoundaryCaption(fitted, port, owner, wall);
+  points.splice(0, points.length, ...(end === 'from' ? clear : clear.reverse()));
 }
 
 /** PlantUML Deployment, “Port [port, portIn, portOut]”, shows squares
