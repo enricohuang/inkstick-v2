@@ -5,6 +5,7 @@ import { preprocessingCapabilities } from './preprocess/index.js';
 import { boundaryPortOwnerShapes } from './registry.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
 import { captionCapabilities } from './text-caption-capabilities.js';
+import { dataViewCapabilities } from './text-data-view-capabilities.js';
 import { descriptionCapabilities } from './text-description-capabilities.js';
 import { documentExportCapabilities } from './text-document-export-capabilities.js';
 import { graphLayoutCapabilities } from './text-graph-layout-capabilities.js';
@@ -53,6 +54,7 @@ export const textCapabilities = Object.freeze({
   ...stateTimingCapabilities,
   ...paintCapabilities,
   ...captionCapabilities,
+  ...dataViewCapabilities,
   types: textDiagramTypes,
   familySelection: 'Structural declarations select their diagram family. Bare headed arrows select Sequence. Use diagram FAMILY when an input could select more than one reader.',
   wrapper: '@startuml / @enduml optional paired lines',

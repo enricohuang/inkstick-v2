@@ -529,3 +529,23 @@ test('caption discovery matches source spans, selected markers and captured font
     faceBytes: 16000000, totalBytes: 64000000, families: 64, facesPerFamily: 18,
   });
 });
+
+test('data and Package discovery matches panel limits, row handles and stencil vocabulary', async () => {
+  const topics = ['inlineJson', 'objectMaps', 'packageStyles', 'visibilitySourceReaders'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.graph.inlineJson, textCapabilities.inlineJson);
+    assert.deepEqual(structuredContent.graph.packageStyles, textCapabilities.packageStyles);
+  }
+  const panel = await readExample('class-json-source');
+  const map = await readExample('object-map-source');
+  const packages = await readExample('source-package-frame-suppression');
+  const views = await readExample('graph-element-source');
+  assert.ok(panel.nodes.some(node => node.objectNotation === 'json' && node.jsonData.type === 'object'));
+  assert.ok(map.nodes.some(node => node.objectNotation === textCapabilities.objectMaps.value && node.mapEntries.length));
+  assert.ok(packages.nodes.some(node => node.kind === 'package'));
+  assert.equal(views.viewRules.length, 2);
+  assert.deepEqual(textCapabilities.inlineJson.limits, { nesting: 40, values: 25000, stringUnits: 8000 });
+});

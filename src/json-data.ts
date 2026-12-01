@@ -13,9 +13,9 @@ export type JsonData =
   | { type: 'boolean'; value: boolean }
   | { type: 'null' };
 
-const maxDepth = 40;
-const maxValues = 25_000;
-const dataString = z.string().max(8000);
+export const jsonDataLimits = { nesting: 40, values: 25_000, stringUnits: 8000 } as const;
+const { nesting: maxDepth, values: maxValues, stringUnits } = jsonDataLimits;
+const dataString = z.string().max(stringUnits);
 
 export const JsonDataSchema: z.ZodType<JsonData, JsonData> = z.lazy(() => z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('object'), entries: z.array(z.strictObject({ key: dataString, value: JsonDataSchema })).max(maxValues) }),

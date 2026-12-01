@@ -73,3 +73,8 @@ npm run examples -- source-package-frame-suppression
 ```
 
 [Hidden lending counter and visible inventory](../examples/source-package-frame-suppression.ink) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)
+
+## Data and display selection
+
+The [data and Package walkthrough](data-and-package-views.md) includes
+runnable panel, row and visibility examples.
