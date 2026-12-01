@@ -231,6 +231,7 @@ const exampleEntries = [
   ['source-generic-display', 'source-generic-display.ink'],
   ['wide-graph-layout', 'wide-graph-layout.json'],
   ['source-graph-aspect', 'source-graph-aspect.ink'],
+  ['cross-container-direction', 'cross-container-direction.ink'],
   ['polyline-graph-routes', 'polyline-graph-routes.json'],
   ['spline-graph-routes', 'spline-graph-routes.json'],
   ['source-line-routing', 'source-line-routing.ink'],

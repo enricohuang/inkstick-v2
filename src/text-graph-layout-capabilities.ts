@@ -9,6 +9,13 @@ const routing = 'docs/edge-routing.md';
  * belong to the canonical graph and drawing style respectively.
  * https://plantuml.com/layout-engines */
 export const graphLayoutCapabilities = {
+  crossContainerCompatibility: {
+    source: '!pragma horizontalLineBetweenDifferentPackageAllowed [value]',
+    effect: 'A located text-pragma-noop diagnostic explains the historical source switch.',
+    canonical: 'Explicit link direction retains its existing edge.layout.direction field.',
+    limits: 'Layout constraints still depend on measured containment and compatible direction hints.',
+    reference: 'docs/cross-container-layout.md',
+  },
   layoutEngines: {
     field: 'layoutOptions.engine', values: graphLayoutEngines, default: 'elk', builder: 'layoutEngine(engine)',
     source: '!pragma layout elk|smetana|vizjs. Recognized source requests prefer ELK, then Smetana, then bundled Graphviz.',

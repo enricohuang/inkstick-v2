@@ -252,9 +252,10 @@ export function outsidePageStyleBlocks(lines: readonly string[]): string[] {
 }
 
 const conditionalLayoutPragma = /^!pragma\s+useVerticalIf(?=\s|$)\s*(.*)$/id;
+const crossContainerPragma = /^!pragma\s+horizontalLineBetweenDifferentPackageAllowed(?:\s+.*)?$/i;
 
 export const isPageStyleDirective = (statement: string): boolean =>
-  conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
+  crossContainerPragma.test(statement) || conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatLegacyClassSize.test(statement) || flatParticipantFont.test(statement) || packageStyleSkin.test(statement) || actorStyleSkin.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) || stateNodeFont.test(statement) ||
   classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatLegacyCaptionFont.test(statement) || flatDefaultSize.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
@@ -497,6 +498,18 @@ export class TextPageStyles {
   }
 
   read(statement: string, location: SourceLocation): boolean {
+    // The historical PlantUML switch guarded Graphviz ranks spanning
+    // clusters. Current native DOT and measured geometry are unchanged.
+    // Keep the warning at the authored directive and retain the link's
+    // existing placement preference across containers.
+    // https://forum.plantuml.net/4418
+    if (crossContainerPragma.test(statement)) {
+      this.diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-pragma-noop', path: '$', location,
+        message: 'This legacy cross-container layout switch is accepted without changing layout, matching the pinned native dialect.',
+        hint: 'Express link direction with -left->, -right->, -up-> or -down->. See docs/cross-container-layout.md.',
+      }, this.lines));
+      return true;
+    }
     const view = conditionViewSkin.exec(statement);
     if (view) {
       const key = view[1]!.toLowerCase();
