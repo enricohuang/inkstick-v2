@@ -183,6 +183,7 @@ const exampleEntries = [
   ['graph-extended-ends', 'graph-extended-ends.json'],
   ['compact-interface-views', 'compact-interface-views.json'],
   ['compact-interface-source', 'compact-interface-source.ink'],
+  ['anonymous-class-interfaces', 'anonymous-class-interfaces.ink'],
   ['compact-interface-fills', 'compact-interface-fills.json'],
   ['graph-logical-length', 'graph-logical-length.json'],
   ['class-compound-endpoints', 'class-compound-endpoints.ink'],

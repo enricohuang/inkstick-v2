@@ -17,7 +17,8 @@ interface RelationshipCaption {
  * spelling. Locating the quoted ranges before decoding display escapes
  * keeps each endpoint on its own physical source token.
  * https://plantuml.com/class-diagram#4a705b44651caa59 */
-export function readRelationshipCaption(raw: string, location: SourceLocation, separateEnds: boolean): RelationshipCaption {
+export function readRelationshipCaption(raw: string, location: SourceLocation, separateEnds: boolean,
+  readingDirection = true): RelationshipCaption {
   const quotes: number[] = [];
   if (separateEnds) for (let index = 0; index < raw.length && quotes.length < 5; index++)
     if (raw[index] === '"') quotes.push(index);
@@ -56,7 +57,7 @@ export function readRelationshipCaption(raw: string, location: SourceLocation, s
     }
   }
   const label = display(start, end);
-  const direction = readNameDirection(label);
+  const direction = readingDirection ? readNameDirection(label) : undefined;
   const semanticText = keywordText ?? label.text;
   const visibility = readCaptionVisibility(label);
   normalizeCaptionStereotypes(label);

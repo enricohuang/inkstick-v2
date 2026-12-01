@@ -30,6 +30,7 @@ import {
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
+import { readAnonymousInterface } from './text-anonymous-interface.js';
 import { readAssociationTuple } from './text-association-tuples.js';
 import { readRelationshipPaint } from './text-relationship-paint.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
@@ -593,6 +594,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
+  let anonymousInterface = false;
   let diamondDeclared = false;
   let sheetOrientation = false;
   let dottedLinks = false;
@@ -624,6 +626,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     if (note) {
       standaloneNote = true;
       noteBody = note === 'block';
+      continue;
+    }
+    if (readAnonymousInterface(value)) {
+      anonymousInterface = true;
       continue;
     }
     if (structuralSheetDirection(value)) {
@@ -811,6 +817,8 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
   if (mixing) return 'class';
+  if (anonymousInterface && !precedingParticipant && !deployment && !useCase && !component && !actor && !boxStencilsUsed)
+    return 'class';
   if (!deployment && !useCase && !component && !object && hasJson) {
     const joinsImplicitClassifier = lines.some(raw => {
       const link = structuralRelationship(raw.trim())?.groups;
@@ -947,6 +955,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const extendedEndpoints = portReader || type === 'use-case' || type === 'state' || classifierNotationReader;
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const anonymousInterfaces: { owner: DiagramNode; edge: DiagramEdge; name: string; at: SourceLocation; stem: SourceLocation }[] = [];
   const associationTuples: { left: string; right: string; box: number; inferred: boolean; edgeCount: number;
     source: Exclude<NonNullable<ReturnType<typeof readAssociationTuple>>, { issue: unknown }>; location: SourceLocation }[] = [];
   const relationshipNotes: { note: DiagramNode; index: number; relationship: number;
@@ -1131,9 +1140,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     includeInLayoutGroups(id, location);
     return nodes.length - 1;
   };
-  const freshSourceElementId = (): string => {
+  const freshSourceElementId = (role = 'element'): string => {
     let id: string;
-    do id = `_text_element_${nextSourceId++}`;
+    do id = `_text_${role}_${nextSourceId++}`;
     while (ids.has(id));
     return id;
   };
@@ -1628,6 +1637,61 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         const result = addMember(body.index, value, location);
         if (result) return failMember(result);
       }
+      continue;
+    }
+
+    const anonymous = readAnonymousInterface(value);
+    if (anonymous) {
+      const at = (offset: number) => ({ ...location, column: location.column + offset });
+      const stemAt = at(anonymous.stem.offset);
+      if (type !== 'class') return fail('Anonymous lollipop declarations require a class view.',
+        'Use a class view for anonymous interfaces. Description views can use a named interface and an ordinary link.',
+        { code: 'text-unsupported', location: stemAt });
+      const name = sourceIdentity(anonymous.owner.value);
+      const separator = namespaceSeparator || undefined;
+      const absolute = separator !== undefined && name.startsWith(separator);
+      const path = separator ? (absolute ? name.slice(separator.length) : name).split(separator) : [name];
+      const ownerId = findRelativePath(path, absolute ? undefined : currentOwner()) ?? sourceNames.get(name) ?? name;
+      const owner = nodes[ids.get(ownerId)!];
+      const ownerAt = at(anonymous.owner.offset);
+      if (!owner) return fail('Class lollipop owners must be declared or referenced earlier in the source.',
+        'Move the owner declaration before the interface stem.', { location: ownerAt });
+      const captionAt = anonymous.caption && at(anonymous.caption.offset);
+      if (anonymous.caption?.value === '' && captionAt)
+        return fail('An anonymous lollipop caption after : must not be empty.', 'Write a caption or omit the colon.',
+          { location: { ...captionAt, column: captionAt.column - 1 } });
+      // UML 2.5.1 §10.4.4 specifies the measured Interface lollipop and
+      // its plain stem. Keep the owner as the semantic client even when
+      // the written interface is on the left. The sheet transposes the
+      // layout hint through the same final pass as ordinary arrows.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const direction = anonymous.length === 1 ? 'right' : 'down';
+      const edge: DiagramEdge = {
+        from: owner.id, to: '', kind: genericRealizationEndpoint(owner) ? 'realization' : 'view-connection',
+        layout: {
+          direction: anonymous.onLeft ? oppositeDirection[direction] : direction, priority: 'normal',
+          ...(anonymous.length > 2 && { length: anonymous.length }),
+        },
+      };
+      const key = `edges.${edges.length}`;
+      const nameAt = at(anonymous.name.offset);
+      sourceMap[key] = location;
+      sourceMap[key + '.from'] = ownerAt;
+      sourceMap[key + '.to'] = nameAt;
+      sourceMap[key + '.kind'] = sourceMap[key + '.layout'] = sourceMap[key + '.layout.direction'] =
+        sourceMap[key + '.layout.priority'] = stemAt;
+      if (edge.layout?.length) sourceMap[key + '.layout.length'] = stemAt;
+      if (anonymous.caption && captionAt) {
+        const caption = readRelationshipCaption(anonymous.caption.value, captionAt, false, false);
+        edge.label = caption.label.text;
+        mapStructuralDisplay(sourceMap, key + '.label', caption.label);
+        if (caption.visibility) {
+          edge.labelPresentation = { visibility: caption.visibility.value };
+          sourceMap[key + '.labelPresentation'] = sourceMap[key + '.labelPresentation.visibility'] = caption.visibility.location;
+        }
+      }
+      anonymousInterfaces.push({ owner, edge, name: anonymous.name.value, at: nameAt, stem: stemAt });
+      edges.push(edge);
       continue;
     }
 
@@ -3315,6 +3379,22 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       location: parent.location,
     }, lines));
   }
+  // Named declarations take their IDs first. Generated interfaces then
+  // use the owner's visual parent without entering its source name table.
+  // The edge slots were reserved in source order for link notes.
+  const openScopes = scope;
+  scope = [];
+  for (const { owner, edge, name, at, stem } of anonymousInterfaces) {
+    const id = freshSourceElementId('interface');
+    const index = addNode(id, at, name, 'interface');
+    const node = nodes[index]!;
+    node.interfaceNotation = 'circle';
+    if (owner.parent !== undefined) node.parent = owner.parent;
+    sourceMap[`nodes.${index}.label`] = at;
+    sourceMap[`nodes.${index}.interfaceNotation`] = stem;
+    edge.to = id;
+  }
+  scope = openScopes;
   for (const { id, ownerAt } of dataAttachments) {
     if (nodes[ids.get(id)!]?.objectNotation === 'json') continue;
     if (!classRows) return { ok: false, diagnostics: [withSourceContext({
