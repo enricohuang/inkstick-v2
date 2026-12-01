@@ -1136,6 +1136,9 @@
                             "method"
                           ]
                         },
+                        "filterAsField": {
+                          "type": "boolean"
+                        },
                         "visibility": {
                           "type": "string",
                           "enum": [
@@ -1224,6 +1227,9 @@
                             "field",
                             "method"
                           ]
+                        },
+                        "filterAsField": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "type": "string",
@@ -1325,6 +1331,9 @@
                         "field",
                         "method"
                       ]
+                    },
+                    "filterAsField": {
+                      "type": "boolean"
                     },
                     "visibility": {
                       "type": "string",
@@ -16061,6 +16070,9 @@
                               "method"
                             ]
                           },
+                          "filterAsField": {
+                            "type": "boolean"
+                          },
                           "visibility": {
                             "type": "string",
                             "enum": [
@@ -16159,6 +16171,9 @@
                               "field",
                               "method"
                             ]
+                          },
+                          "filterAsField": {
+                            "type": "boolean"
                           },
                           "visibility": {
                             "type": "string",
@@ -16259,6 +16274,9 @@
                           "field",
                           "method"
                         ]
+                      },
+                      "filterAsField": {
+                        "type": "boolean"
                       },
                       "visibility": {
                         "type": "string",

@@ -71,6 +71,8 @@ export const MemberPresentationSchema = z.strictObject({
   display: text.optional(),
   literalPrefix: z.boolean().optional(),
   displayKind: z.enum(['field', 'method']).optional(),
+  /** Field visibility membership is independent of the displayed glyph. */
+  filterAsField: z.boolean().optional(),
   visibility: VisibilitySchema.optional(),
   visibilityIconStyle: visibilityIconPaint,
   static: z.boolean().optional(),

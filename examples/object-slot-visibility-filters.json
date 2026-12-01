@@ -1,0 +1,20 @@
+{
+  "type": "object",
+  "title": "Receiving desk view",
+  "nodes": [
+    {
+      "id": "Desk",
+      "kind": "object",
+      "label": "Receiving desk",
+      "attributes": [
+        { "name": "record", "display": "-record()", "visibility": "private", "displayKind": "method", "filterAsField": true },
+        { "name": "status", "display": "-status()", "visibility": "private", "displayKind": "method" },
+        { "name": "batchId", "visibility": "public", "value": "417" }
+      ]
+    }
+  ],
+  "edges": [],
+  "viewRules": [
+    { "action": "hide", "selector": { "kind": "id", "value": "Desk" }, "area": "attributes", "visibility": "private" }
+  ]
+}

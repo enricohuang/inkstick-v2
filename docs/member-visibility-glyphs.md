@@ -11,6 +11,23 @@ prints the visibility symbol. Set `visibilityIconStyle` on an individual
 row for a custom outline or fill. A wrapped row shows its glyph once.
 Member notes and relationships use the measured row height.
 
+Set `filterAsField: true` when a method-shaped row should also match
+field visibility filters. A row can match both field and method
+filters while retaining its underlying slot or Feature. The field
+filter defaults to matching field-shaped rows. A value of `false`
+excludes the row from field visibility filters. The same field works
+in `bodyPresentations` and a custom literal row's `presentation`.
+
+An Object's whole fields control applies to its slots and custom
+sections. The whole methods control leaves that pane visible. The
+[receiving desk example](../examples/object-slot-visibility-filters.json)
+hides a private `record()` slot through its field membership and
+keeps the private `status()` slot visible.
+
+```sh
+npm run examples -- object-slot-visibility-filters
+```
+
 [Mandatory member markers](mandatory-member-glyphs.md) use the same
 row geometry with a separate dot and palette.
 

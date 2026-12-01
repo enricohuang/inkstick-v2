@@ -67,7 +67,19 @@ export function visibleMember(member: Member, operation: boolean, node: DiagramN
   const visibility = memberVisibility(member);
   if (!visibility) return true;
   const method = memberDisplaysMethod(member, operation, node);
-  return !(method ? view.operations : view.attributes).hiddenVisibilities.has(visibility);
+  // PlantUML Object slots can match both field and method visibility
+  // controls while displaying a single glyph. UML 2.5.1 §9.9.20
+  // defines Slot identity independently of this drawing projection.
+  // https://plantuml.com/object-diagram
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  const field = typeof member === 'object' ? member.filterAsField ?? !method : !method;
+  return !(method && view.operations.hiddenVisibilities.has(visibility) || field && view.attributes.hiddenVisibilities.has(visibility));
+}
+
+/** Object slots share the field pane. A combined classifier section
+ * stays visible while either of its two panes participates. */
+export function combinedMemberPaneVisible(node: DiagramNode, view?: ClassifierView): boolean {
+  return !view || view.attributes.visible || node.kind !== 'object' && view.operations.visible;
 }
 
 export function memberEntryVisible(node: DiagramNode, entry: MemberEntry, view?: ClassifierView): boolean {
@@ -75,7 +87,7 @@ export function memberEntryVisible(node: DiagramNode, entry: MemberEntry, view?:
   if (node.kind === 'object' && entry.key.startsWith('operations.')) return false;
   if (!visibleMember(entry.member, entry.operation, node, view)) return false;
   if (!view) return true;
-  if (entry.key.startsWith('memberCompartments.')) return view.attributes.visible || view.operations.visible;
+  if (entry.key.startsWith('memberCompartments.')) return combinedMemberPaneVisible(node, view);
   if (entry.key.startsWith('operations.')) return view.operations.visible;
   if (entry.key.startsWith('attributes.')) return view.attributes.visible;
   return view.attributes.visible || node.kind !== 'object' && node.kind !== 'enumeration' && view.operations.visible;

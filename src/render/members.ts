@@ -5,7 +5,7 @@ import type { DiagramNode, GraphDiagram, Hyperlink, Member, MemberCompartment, T
 import { escapeRichLiteral } from '../rich-text.js';
 import type { DrawingSurface } from './canvas.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
-import { visibleMember, type ClassifierView } from './classifier-view.js';
+import { combinedMemberPaneVisible, visibleMember, type ClassifierView } from './classifier-view.js';
 import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawVisibilityGlyph, mandatoryGlyph, visibilityGlyph, type VisibilityGlyph } from './visibility-glyph.js';
 
@@ -84,7 +84,7 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     visibleRows(displayedBodyMember(node, index), `body.${index}`, false, node.bodyTextStyles?.[index]));
   if (node.memberCompartments) {
     const rows: MeasuredMember[][] = [], views: MemberCompartmentView[] = [];
-    const visible = !view || view.attributes.visible || view.operations.visible;
+    const visible = combinedMemberPaneVisible(node, view);
     // PlantUML “Advanced class body”. Leave room for the header
     // divider even when the first authored section starts with a
     // separator. Stable row keys refer to source order through filtering.
