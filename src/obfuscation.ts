@@ -126,7 +126,10 @@ class Aliases {
 
   string(value: string, schema: SchemaNode, { field = '', definition, owner, binary }: PathContext): string {
     if (!value || schema.enum || 'const' in schema) return value;
-    if (definition === 'FontName') return value === 'mono' || field === 'monospacedFont' ? 'mono' : 'diagram';
+    if (definition === 'FontName') {
+      if (value === 'mono' || value === 'diagram') return value;
+      return field === 'monospacedFont' ? 'mono' : 'diagram';
+    }
     if (machineValues.has(field) || (schema.maxLength !== undefined && schema.maxLength <= 3)) return value;
     if (definition === 'JsonData' && owner?.type === 'number' && field === 'value') return value;
     if (binary && binaryFields.has(field) && (value === 'low' || value === 'high')) return value;

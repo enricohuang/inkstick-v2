@@ -141,6 +141,7 @@ const exampleEntries = [
   ['svg-sequence-follow', 'svg-sequence-follow.ink'],
   ['svg-text-widths', 'svg-text-widths.json'],
   ['canonical-monospaced-face', 'canonical-monospaced-face.json'],
+  ['source-monospaced-face', 'source-monospaced-face.ink'],
   ['canonical-tab-stops', 'canonical-tab-stops.json'],
   ['svg-text-widths-source', 'svg-text-widths.ink'],
   ['source-tab-stops', 'source-tab-stops.ink'],

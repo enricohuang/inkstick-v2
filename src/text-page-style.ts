@@ -52,7 +52,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -117,14 +117,14 @@ type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boole
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`defaultmonospaced|class(?:attribute|stereotype)?|${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|delay|lifeline)?)$`);
+const graphSkinSubgroup = new RegExp(String.raw`^(defaultmonospaced|class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
+const legacyNestedSkinScope = new RegExp(`^(?:defaultmonospaced|class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type SourcePackageStyle = { value: PackageStyle | SuppressedPackageStencil; at: SourceLocation };
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
@@ -135,6 +135,13 @@ type NoteStyleRule = Extract<StyleRule, { selector: { target: 'note' } }>;
 const sequenceCssRoles = ['separator', 'lifeline', 'delay', 'activationbox'] as const;
 type SequenceCssRole = typeof sequenceCssRoles[number];
 type FontProperty = 'fontcolor' | 'fontname' | 'fontstyle' | 'fontsize';
+
+const globalFontTextParts = [
+  'node-header', 'node-member', 'qualifier', 'node-stereotype', 'edge',
+  'participant', 'participant-stereotype', 'message', 'note', 'reference-label', 'reference-header',
+  'divider', 'delay', 'frame-header', 'frame-label', 'operand', 'box',
+  'track', 'signal', 'timeline', 'title', 'header', 'footer', 'caption', 'legend',
+] as const satisfies readonly StyleSelector['target'][];
 const fontProperty = (value: string): value is FontProperty =>
   value === 'fontcolor' || value === 'fontname' || value === 'fontstyle' || value === 'fontsize';
 type HyperlinkDecorationProperty = 'hyperlinkunderlinethickness' | 'hyperlinkunderlinestyle';
@@ -741,7 +748,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance') || key.endsWith('tabsize')) this.error = this.syntax(message, location,
+      else if (key.endsWith('defaultmonospacedfontname') || key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance') || key.endsWith('tabsize')) this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -1033,14 +1040,15 @@ export class TextPageStyles {
           'Use true, reverse or false with the documented lowercase spelling.');
       return true;
     }
+    if (key.endsWith('defaultmonospacedfontname')) {
+      this.assignLegacyMonospacedFont(key, value, location, valueLocation, qualified);
+      return true;
+    }
     if (key === 'defaultfontname') {
       // Legacy DefaultFontName is global, including when its spelling
       // carries an unused stereotype qualifier. See PlantUML Skinparam.
       const font = this.readFontName(value, location);
-      if (font !== undefined) {
-        this.recordAnnotationText('root', { font }, location, valueLocation);
-        this.recordGraphText(graphSkinFontRules(key, font), location, valueLocation);
-      }
+      if (font !== undefined) this.recordGlobalFont({ font }, location, valueLocation);
     } else if (key === 'margin') {
       this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
     } else if (key === 'guillemet') {
@@ -1066,6 +1074,41 @@ export class TextPageStyles {
       return this.border.readGlobalProperty(key, value, valueLocation, qualified);
     }
     return true;
+  }
+
+  /** PlantUML Skinparam “Nested” and “Font color, name and size”,
+   * and Creole “Emphasized text”. The 1.2026.8 global preference lowers
+   * to typography parts in source order. Expanding it here keeps the
+   * ordinary font, explicit font spans and fenced code independent.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/creole */
+  private assignLegacyMonospacedFont(key: string, value: string, location: SourceLocation,
+    at: SourceLocation, qualified: boolean): void {
+    if (key !== 'defaultmonospacedfontname') {
+      this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      return;
+    }
+    if (qualified) {
+      this.warning('Qualified defaultMonospacedFontName has no native effect.', at,
+        'Use the unqualified global setting; canonical TextStyle.monospacedFont can select individual text parts.');
+      return;
+    }
+    const empty = value.trim() === '""';
+    const font = empty ? 'diagram' : this.readFontName(value, at);
+    if (font === undefined) return;
+    if (empty) this.diagnostics.push(withSourceContext({
+      severity: 'warning', code: 'font-fallback', path: '$', location: at,
+      message: 'The empty monospaced font name uses the bundled diagram font.',
+      hint: 'Choose diagram, monospace or a registered snapshot family.',
+    }, this.lines));
+    this.recordGlobalFont({ monospacedFont: font }, location, at);
+  }
+
+  private recordGlobalFont(text: Pick<TextStyle, 'font' | 'monospacedFont'>, location: SourceLocation,
+    at: SourceLocation): void {
+    this.recordGraphText(globalFontTextParts.map(target => ({
+      selector: { target, cascade: 'source-order' }, style: { text },
+    } as StyleRule)), location, at);
   }
 
   /** PlantUML “Newline” describes the source tab control. The legacy
@@ -1502,7 +1545,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (key.endsWith('tabsize')) {
+      if (!role && key.endsWith('defaultmonospacedfontname')) {
+        this.assignLegacyMonospacedFont(key, value, origin, at, Boolean(group.stereotype || property[2]));
+      } else if (key.endsWith('tabsize')) {
         this.assignCaptionTabSize(value, origin, at, Boolean(role || group.stereotype || property[2] || key !== 'tabsize'));
       } else if (!role && legacyVisibilityKey.test(key)) {
         this.assignLegacyVisibility(key, value, at, group.stereotype ?? property[2]);
@@ -2443,6 +2488,11 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (field === 'defaultmonospacedfontname') {
+      this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`,
+        { ...location, column: declarationColumn });
+      return;
+    }
     if (field === 'tabsize') {
       this.warning('CSS TabSize has no native effect. Use global skinparam tabSize or canonical text.tabSize.', location);
       return;

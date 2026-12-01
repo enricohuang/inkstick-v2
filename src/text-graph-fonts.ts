@@ -47,8 +47,7 @@ export function graphSkinFontRules(key: string, font: string, stereotype?: strin
     const families = arrowFamilies ?? (key === 'statearrowfontname' ? ['state'] as const : [undefined]);
     return families.flatMap(diagram => textRules({ font }, ['edge'], { ...scope, ...(diagram && { diagram }) }));
   }
-  return key === 'defaultfontname' ? textRules({ font }, defaultTargets, scope)
-    : textRules({ font }, classFontTargets.get(key) ?? [], scope, classKinds);
+  return textRules({ font }, classFontTargets.get(key) ?? [], scope, classKinds);
 }
 
 interface CssFontScope {
