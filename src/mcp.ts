@@ -337,6 +337,23 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       pageBorders: textCapabilities.pageBorders,
       responsiveColors: textCapabilities.responsiveColors,
       colorModes: textCapabilities.colorModes,
+      sequenceExecutions: textCapabilities.sequenceExecutions,
+      sequenceFragmentViews: textCapabilities.sequenceFragmentViews,
+      sequenceLifetimeViews: textCapabilities.sequenceLifetimeViews,
+      selfLoops: textCapabilities.selfLoops,
+      sequence: {
+        paints: textCapabilities.sequenceLifelinePaints,
+        framePlacement: textCapabilities.sequenceFramePlacement,
+        pagination: textCapabilities.sequencePages,
+        pageBreakFields: textCapabilities.sequencePages.fields,
+        frameFields: ['label', 'secondaryLabel', 'secondaryLabelNotation', 'notation', 'parallel', 'style', 'headerStyle', 'labelTextStyle', 'events'],
+        mainframeFields: ['label', 'style', 'headerStyle', 'labelTextStyle'],
+        ...(selected.profile.capabilities.combinedFragments && {
+          fragmentFields: ['operator', 'notation', 'label', 'parallel', 'style', 'headerStyle', 'labelTextStyle', 'operands'],
+          referenceFields: ['over', 'label', 'link', 'style', 'headerStyle', 'labelTextStyle'],
+          operandFields: ['guard', 'style', 'events'],
+        }),
+      },
       graph: {
         layoutGroups: textCapabilities.layoutGroups,
         layoutOptions: {

@@ -340,3 +340,32 @@ test('structural link discovery describes port ownership, relation views and can
   assert.ok(clauses.edges.some(edge => edge.kind === 'realization' && edge.realizationType === 'interface'));
   assert.ok(notes.nodes.some(node => node.kind === 'note' && node.attachment.edge));
 });
+
+test('Sequence view discovery matches the public policies and profile-gated frame fields', async () => {
+  const top = ['sequenceExecutions', 'sequenceFragmentViews', 'sequenceLifetimeViews', 'selfLoops'];
+  const topics = [...top, 'sequenceNoteClearance', 'sequenceCreationEnclosures', 'sequenceFramePlacement',
+    'sequenceFrameAlignment', 'sequenceFramePaints', 'sequenceLifelinePaints', 'sequenceBoxes', 'sequencePages',
+    'frameForegrounds', 'groupLabels', 'participantBoxSpacing', 'participantUnderlines'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.sequence.paints, textCapabilities.sequenceLifelinePaints);
+    assert.deepEqual(structuredContent.sequence.framePlacement, textCapabilities.sequenceFramePlacement);
+    assert.deepEqual(structuredContent.sequence.pagination, textCapabilities.sequencePages);
+    assert.equal('fragmentFields' in structuredContent.sequence, umlVersion === '2.5.1');
+    if (umlVersion === '2.5.1') {
+      assert.deepEqual(structuredContent.sequence.referenceFields, ['over', 'label', 'link', 'style', 'headerStyle', 'labelTextStyle']);
+      assert.deepEqual(structuredContent.sequence.operandFields, ['guard', 'style', 'events']);
+    }
+  }
+  const execution = await readExample('sequence-execution-source');
+  const frames = await readExample('sequence-parallel-frame-source');
+  const boxes = await readExample('sequence-box-source');
+  const pages = await readExample('sequence-page-templates');
+  assert.equal(execution.events.filter(event => event.type === 'activate').length, 2);
+  assert.ok(frames.events.some(event => event.type === 'group' && event.parallel));
+  assert.deepEqual(boxes.boxes.map(box => box.participants), [['Desk', 'Locker'], ['Locker']]);
+  assert.equal(pages.events.filter(event => event.type === textCapabilities.sequencePages.event).length, 2);
+});

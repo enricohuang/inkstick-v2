@@ -35,6 +35,9 @@ caption. [Names and ownership in compact source](source-names.md)
 Use shared stencils and explicit family selection for visual groups and
 typed elements. [Description diagrams in compact source](description-source.md)
 
+Use lifecycle, frame, note and page controls in an interaction.
+[Author Sequence views](sequence-source-views.md)
+
 The reader follows documented PlantUML syntax and uses original test
 examples. Diagram semantics and rendering are implemented by Inkstick.
 Recognized unsupported syntax is reported with its source location.
