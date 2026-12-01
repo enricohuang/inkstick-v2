@@ -35,10 +35,21 @@ freshness check. A failed source produces a diagnostic and the next
 input is still processed. Use `--json` to recover the failing input and
 its diagnostics from the error stream.
 
+Use `--jobs N` or `--threads N` to process independent inputs
+concurrently. The default is one input at a time. Use a number from 1
+to 64 or `auto` to use up to eight available processors. Reports and
+artifact writes follow selected input order. If two inputs use the
+same artifact filename, the later selected input writes last.
+
+```sh
+node dist/cli.js validate 'examples/association-tether-*.json' --jobs 3 --json
+```
+
 Use `--check-before-run` to validate every selected source before
 creating output files. If any source fails validation, fix the
 reported inputs and rerun the command. Use `--stop-on-error` when a
-render or validation run should end after its first failed input.
+render or validation run should end after its first failed input. This
+option processes inputs sequentially.
 Successful outputs written earlier in that run remain available.
 
 Use `--report single` for one diagnostic per line, or

@@ -17,6 +17,7 @@ import { DiagramThemeSchema, diagramThemeNames, diagramTypes } from './model.js'
 import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
 import { selectCliInputs } from './cli-input-selection.js';
+import { cliJobLimit, orderedCliJobs } from './cli-jobs.js';
 import { readCliPipeSource } from './cli-pipe-source.js';
 import { cliDiagnostic, selectCliReport } from './cli-reports.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -135,6 +136,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
     --check-before-run validates every selected source before rendering.
     --stop-on-error ends the run after the first failed input.
+    --jobs N|auto bounds concurrent inputs. --threads is an alias.
     --report default|single|verbose selects a diagnostic report.
     For render -, @@@format can select PNG, SVG, ATXT or UTXT.
     --pipe-delimiter TEXT separates complete stdout artifacts. --pipe-no-stderr keeps errors quiet.
@@ -386,6 +388,7 @@ async function main(): Promise<void> {
     ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
     ['--version', 'version'], ['--author', 'about'],
     ['-pipedelimitor', '--pipe-delimiter'], ['-pipeNoStderr', '--pipe-no-stderr'],
+    ['--threads', '--jobs'],
     ['-failfast', '--stop-on-error'], ['-failfast2', '--check-before-run'],
   ]);
   const args = argv.flatMap((token, index) => {
@@ -395,6 +398,7 @@ async function main(): Promise<void> {
     // PlantUML Command line, “Output format (choose one)” and “Available
     // formats”. Both spellings select the canonical JSON conversion here.
     // https://plantuml.com/command-line
+    if (token.startsWith('--threads=')) return ['--jobs=' + token.slice('--threads='.length)];
     if (token === '--obfuscate') return ['--format', 'obfuscate'];
     if (token === '-stdrpt' || token === '-stdrpt:2') return ['--report', 'single'];
     if (token === '-stdrpt:1') return ['--report', 'verbose'];
@@ -409,6 +413,7 @@ async function main(): Promise<void> {
       exclude: { type: 'string', short: 'x', multiple: true },
       recursive: { type: 'boolean' },
       report: { type: 'string' },
+      jobs: { type: 'string' },
       'stop-on-error': { type: 'boolean' },
       'check-before-run': { type: 'boolean' },
       'pipe-delimiter': { type: 'string' },
@@ -552,6 +557,8 @@ async function main(): Promise<void> {
     return;
   }
   const batchCommand = command === 'render' || command === 'validate';
+  if (values.jobs !== undefined && !batchCommand) throw new Error('--jobs/--threads applies to render or validate.');
+  const jobs = cliJobLimit(values.jobs);
   const report = selectCliReport(values.report);
   if (values.json && values.report !== undefined) throw new DiagramError([
     { severity: 'error', code: 'cli', path: '$', message: 'Choose --json or --report for diagnostics.' },
@@ -1079,12 +1086,10 @@ async function main(): Promise<void> {
   const extension = values.output ? extname(values.output).slice(1) : 'svg';
   const defaultFormat = values.format ?? (values.braille ? 'png' : extension === 'tex' ? 'latex' : extension);
   let stdoutFrames = 0;
-  const writeFrame = async (data: string | Uint8Array, file?: string) => {
+  const emitFrame = async (data: string | Uint8Array, file?: string) => {
     if (file === undefined && delimiter !== undefined && stdoutFrames++ > 0) process.stdout.write(delimiter);
     await writeOutput(data, file, values.overwrite);
   };
-  const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
-    writeRenderArtifact(artifact, target, writeFrame);
   const writeTrace = async (trace: LayoutTrace | undefined, output?: string) => {
     if (!trace) return;
     const directory = resolve(output === undefined ? 'inkstick.trace' : output + '.trace');
@@ -1108,7 +1113,19 @@ async function main(): Promise<void> {
       }
       : undefined;
   type Validation = { kind: string; ok: boolean; diagnostics: Diagnostic[] };
-  const runInput = async (input: string, outputDirectory = values['output-dir'], validationOnly = false): Promise<Validation | undefined> => {
+  const runInput = async (
+    input: string, outputDirectory = values['output-dir'], validationOnly = false, beforeWrite?: () => Promise<void>,
+  ): Promise<Validation | undefined> => {
+    const write: typeof writeOutput = async (...args) => {
+      await beforeWrite?.();
+      await writeOutput(...args);
+    };
+    const writeFrame: typeof emitFrame = async (...args) => {
+      await beforeWrite?.();
+      await emitFrame(...args);
+    };
+    const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
+      writeRenderArtifact(artifact, target, writeFrame);
     const supplied = await readSource(input, sourceDecoder);
     const fromPipe = command === 'render' && input === '-';
     const transport = fromPipe && typeof supplied === 'string' ? readCliPipeSource(supplied) : undefined;
@@ -1151,7 +1168,7 @@ async function main(): Promise<void> {
     if (command === 'obfuscate') {
       if (automatic && !automatic.ok) throw new DiagramError(automatic.diagnostics);
       const model = automatic ? automatic.collection ? automatic.documentSet : automatic.diagram : source;
-      await writeOutput(JSON.stringify(obfuscate(model), null, 2) + '\n', values.output, values.overwrite);
+      await write(JSON.stringify(obfuscate(model), null, 2) + '\n', values.output, values.overwrite);
       return;
     }
     writeSourceLogs(automatic?.logs, values.verbose ?? false);
@@ -1197,7 +1214,7 @@ async function main(): Promise<void> {
         return { text: file.text, path };
       }));
       // Generate and check all selected catalogs before opening an output.
-      for (const { text, path } of destinations) await writeOutput(text, path, values.overwrite);
+      for (const { text, path } of destinations) await write(text, path, values.overwrite);
       const emitted = new Map([...checked.diagnostics, ...results.flatMap(result => result.diagnostics)].map(row => [JSON.stringify(row), row]));
       for (const diagnostic of emitted.values()) stderr(formatDiagnostic(diagnostic) + '\n');
       for (const catalog of results) stderr(
@@ -1219,6 +1236,8 @@ async function main(): Promise<void> {
       // executes its measurement pass even when the SVG cache could hit.
       if (!checked.documentSet.documents.some(entry => entry.diagram.exportOptions?.layoutTrace)) {
         const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
+        // Freshness checks read attachments written by preceding inputs.
+        await beforeWrite?.();
         await renderFreshFiles(checked.documentSet, {
           ...exportSelection(), format, renderer, smetana, graphviz, path, pngPresentation,
           scale: values.scale === undefined ? 1 : Number(values.scale),
@@ -1234,7 +1253,7 @@ async function main(): Promise<void> {
       if (command === 'validate') return { kind: 'document set', ok: checked.ok, diagnostics: checked.diagnostics };
       if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics);
       if (command === 'compile') {
-        await writeOutput(JSON.stringify(checked.documentSet, null, 2) + '\n', values.output, values.overwrite);
+        await write(JSON.stringify(checked.documentSet, null, 2) + '\n', values.output, values.overwrite);
         return;
       }
       if (values.output && outputDirectory) throw new Error('Choose -o PATH or --output-dir PATH.');
@@ -1326,7 +1345,7 @@ async function main(): Promise<void> {
         throw error;
       }
       const output = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
-      await writeOutput(result.xml, output, values.overwrite);
+      await write(result.xml, output, values.overwrite);
       if (result.diagnostics.length || automatic?.diagnostics.length) {
         const diagnostics = [...(automatic?.diagnostics ?? []), ...result.diagnostics].map(atSource);
         stderr((values.json ? JSON.stringify({ diagnostics })
@@ -1340,14 +1359,14 @@ async function main(): Promise<void> {
     for (const diagnostic of located) stderr(formatDiagnostic(diagnostic) + '\n');
 
     if (command === 'compile') {
-      await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
+      await write(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
       return;
     }
     const defaultOutput = input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + `.${exportExtension(format)}`;
     const output = values.output ?? defaultOutput;
     if (isTextExportFormat(format)) {
       const result = await renderText(model, { format,smetana,graphviz });
-      await writeOutput(result.text, output, values.overwrite);
+      await write(result.text, output, values.overwrite);
       for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
         stderr(formatDiagnostic(row) + '\n');
       if (output) stderr(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
@@ -1388,10 +1407,10 @@ async function main(): Promise<void> {
     // Check every input before opening any output path, including when
     // stop-on-error also applies to the subsequent render pass.
     // https://plantuml.com/command-line
-    for (const file of selection.files) {
-      let result: Validation;
-      try { result = (await runInput(file, outputFor(file), true))!; }
-      catch (error) { result = { kind: 'diagram', ok: false, diagnostics: inputDiagnostics(error) }; }
+    const attempts = orderedCliJobs(selection.files, jobs, file => runInput(file, outputFor(file), true));
+    for await (const { input: file, result: checked } of attempts) {
+      const result: Validation = checked.status === 'fulfilled' ? checked.value!
+        : { kind: 'diagram', ok: false, diagnostics: inputDiagnostics(checked.reason) };
       if (result.ok) continue;
       valid = false;
       stderr((values.json ? JSON.stringify({ ok: false, file, diagnostics: result.diagnostics }) :
@@ -1403,10 +1422,13 @@ async function main(): Promise<void> {
     }
   }
   const results: { file: string; ok: boolean; diagnostics: Diagnostic[] }[] = [];
-  for (const file of selection.files) {
+  const attempts = orderedCliJobs(selection.files, values['stop-on-error'] ? 1 : jobs,
+    (file, beforeWrite) => runInput(file, outputFor(file), false, beforeWrite));
+  for await (const { input: file, result: attempt } of attempts) {
     let result: Validation | undefined;
-    try { result = await runInput(file, outputFor(file)); }
-    catch (error) {
+    if (attempt.status === 'fulfilled') result = attempt.value;
+    else {
+      const error = attempt.reason;
       if (!selection.batch && (values.json || report === 'default')) throw error;
       const diagnostics = inputDiagnostics(error);
       if (command === 'render') {
