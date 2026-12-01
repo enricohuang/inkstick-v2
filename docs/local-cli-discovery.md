@@ -21,3 +21,6 @@ layout. `versions` reports the supported UML editions and profiles.
 
 For supported compact syntax, query `inkstick language --json` and
 `inkstick keywords --json`. [Source language queries](source-language.md)
+
+Use `inkstick sprite` to turn a local image into a compact declaration.
+[Sprite walkthrough](local-sprite.md)

@@ -49,6 +49,7 @@ import { graphvizHostOptions } from './graphviz-host-options.js';
 import { smetanaHostOptions } from './smetana-host-options.js';
 import { cliSourceDefaults } from './cli-source-defaults.js';
 import { sourceKeywords, sourceLanguage } from './source-language.js';
+import { imageToSprite, spriteSource } from './sprite-encoding.js';
 
 import { extractDiagramMetadata, maxImageBytes, metadataSource } from './image-metadata.js';
 
@@ -98,6 +99,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick version [--json]
   inkstick about [--json]
   inkstick types [--json]
+  inkstick sprite <image> [--levels 4|8|16] [--name NAME] [--compressed] [-o sprite.ink] [--json]
   inkstick keywords [--json]
   inkstick language [--json]
   inkstick stdlib [--stdlib-path DIR] [--extract-stdlib DIR] [--charset NAME] [--json]
@@ -383,6 +385,9 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       output: { type: 'string', short: 'o' },
       encoding: { type: 'string' },
+      levels: { type: 'string' },
+      name: { type: 'string' },
+      compressed: { type: 'boolean' },
       charset: { type: 'string' },
       'include-path': { type: 'string', multiple: true },
       'theme-path': { type: 'string', multiple: true },
@@ -517,6 +522,22 @@ async function main(): Promise<void> {
     return;
   }
   if (values.braille && command !== 'render') throw new Error('--braille applies to render.');
+  if (command === 'sprite') {
+    if (!input || input === '-' || positionals.length !== 2) throw new Error('sprite requires one local image file.');
+    // PlantUML Sprites, “Encoding Sprite”, uses three gray depths and
+    // a z suffix for compressed declarations. Reuse the SDK encoder.
+    // https://plantuml.com/sprite
+    const levels = Number(values.levels ?? 16);
+    if (levels !== 4 && levels !== 8 && levels !== 16) throw new Error('--levels must be 4, 8 or 16.');
+    const name = values.name ?? basename(input, extname(input)).replace(/[^\p{L}\p{N}_-]/gu, '_');
+    const sprite = imageToSprite(await readFile(input), levels);
+    const source = spriteSource(sprite, { name, compressed: values.compressed });
+    if (values.output) await writeOutput(source, values.output, values.overwrite);
+    else process.stdout.write(values.json ? JSON.stringify({ source, sprite }) + '\n' : source);
+    return;
+  }
+  if (values.levels !== undefined || values.name !== undefined || values.compressed)
+    throw new Error('--levels, --name and --compressed apply to sprite.');
   if (command === 'version' || command === 'about') {
     if (positionals.length !== 1) throw new Error(`${command} takes no input files.`);
     const { name, version, license } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
