@@ -65,7 +65,7 @@ import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
 import { hasDocumentAnnotations } from '../document-annotations.js';
 import { drawMemberVisibility, measureCompartments, memberCompartmentHeight, type MeasuredMember, type MemberCompartmentView } from './members.js';
-import { classifierHeaderPadding, classifierTextStyles, partitionCaptionRules, styleGraphElement, styleRelationship } from './graph-text-rules.js';
+import { classifierHeaderFill, classifierHeaderPadding, classifierTextStyles, partitionCaptionRules, styleGraphElement, styleRelationship } from './graph-text-rules.js';
 import { drawStyledCaption, measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { drawPorts, placedPorts, portLayoutInput, type PlacedPort, type PortView } from './ports.js';
 import { drawAssembly, drawAssemblyStems, drawAssemblySymbol, placeAssemblyGlyphs } from './assembly.js';
@@ -326,6 +326,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     else qualifiersByOwner.set(qualifier.owner, [qualifier]);
   }
   const stateParents = diagram.type === 'state' ? new Set(diagram.nodes.map(node => node.parent)) : undefined;
+  const hasHeadingFillRules = diagramRules.some(rule => rule.selector.target === 'node-header-fill');
+  const authoredBoxPaint = hasHeadingFillRules ? new Map(authored.nodes.map(node => [node.id, node.style])) : undefined;
   const measureIntrinsic = (node: DiagramNode): Omit<PlacedNode, 'x' | 'y' | 'depth' | 'hasChildren' | 'ports'> => {
     // UML 2.5.1 §12.2.4 permits the Package membership to be shown
     // separately from its tabbed frame. The empty footprint gives a
@@ -364,6 +366,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const nameStyle = { underline: node.kind === 'object' && !node.objectNotation, italic: node.abstract };
     const heading = (text: string) => ({ text, ...nameStyle });
     const classifier = classifierBlockKinds.has(node.kind);
+    const fill = classifier ? classifierHeaderFill(node, hasHeadingFillRules ? diagramRules : [], authoredBoxPaint?.get(node.id)) : undefined;
+    if (fill) node = { ...node, headerFillStyle: fill };
     const useCase = node.kind === 'actor' || node.kind === 'usecase';
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
     const arrangedLane = diagram.swimlanes?.includes(node.id);
@@ -1220,6 +1224,12 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
     if (shadow) canvas.symbolShadow(shadow);
     // UML 2.5.1 §§14.2.4.4 and 14.2.4.5 use rounded State outlines.
     const database = node.node.kind === 'database';
+    const fill = node.node.headerFillStyle;
+    const box = node.node.style;
+    const samePaint = fill?.fill === undefined && JSON.stringify(fill?.background) === JSON.stringify(box?.background) &&
+      (fill?.roughness === undefined || fill.roughness === box?.roughness);
+    const separate = fill && !samePaint && fill.fill !== 'none' && (fill.background !== undefined || fill.fill !== undefined);
+    const headerBackground = separate ? fill.background ?? node.node.style?.background ?? colors?.[1] : node.node.style?.background;
     if (node.node.kind === 'state') {
       const style = node.node.style;
       const paint = style && (style.background !== undefined || style.color !== undefined || style.strokeGradient !== undefined ||
@@ -1237,9 +1247,27 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
       // SVG 2 §§13.4–13.5 separate the node's background from the
       // outline and the dividers drawn at the measured table positions.
       // https://www.w3.org/TR/SVG2/painting.html
-      canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id, false,
-        colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined ? paint : undefined,
-        colors, corners);
+      const boxPaint = colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined
+        ? paint ?? {} : undefined;
+      if (separate) {
+        // UML 2.5.1 §9.2.4.1 supplies the first compartment's limits.
+        // Paint its interior through the same clipped box as the body,
+        // then draw the existing outline once. The measured divider,
+        // template signature and attachment geometry stay shared.
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        const bounds = { x: node.x, ...body };
+        const height = Math.min(body.height, node.y + node.headerHeight - body.y);
+        const paintFills = () => {
+          canvas.frameFill(node.x, body.y, body.width, body.height, node.node.id + ':body-fill',
+            boxPaint ?? { background: defaultNodeBackground, fill: 'solid' }, colors);
+          canvas.group(`data-header-fill="${escapeXml(node.node.id)}"`, () =>
+            canvas.frameFill(node.x, body.y, body.width, height, node.node.id + ':header-fill',
+              { ...paint, ...fill, fill: fill.fill ?? 'solid' }, colors));
+        };
+        if (corners) canvas.clipBox(bounds, corners, paintFills);
+        else paintFills();
+        canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id, false, { ...paint, fill: 'none' }, colors, corners);
+      } else canvas.rectangle(node.x, body.y, body.width, body.height, node.node.id, false, boxPaint, colors, corners);
     }
     const bodyWidth = classifierBody(node).width;
     const inset = node.cornerInset ?? 0;
@@ -1257,19 +1285,23 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
       canvas.group(`data-classifier-spot="${escapeXml(node.node.id)}" data-spot-label="${escapeXml(spot.label)}"`, () =>
         drawSpot(canvas, spot, node.node.spotStyle, metrics, x, y, node.node.id + ':spot'));
     }
-    for (const [index, row] of node.header.entries()) {
-      // Keep any stereotype rows at their measured position when the
-      // author pads only the name. Apply the name insets to the draw
-      // bounds and the header divider used by the member compartments.
-      const namePadding = headerSpacing && index >= headerSpacing.stereotypeRows ? headerSpacing.padding : undefined;
-      if (namePadding && index === headerSpacing?.stereotypeRows) headerTop += namePadding.top;
-      const { text, underline, italic, structured } = row;
-      if (row.appearance || namePadding) drawStyledCaption(canvas, row,
-        headingLeft + (namePadding?.left ?? 20) + inset, node.x + bodyWidth - (namePadding?.right ?? 20) - inset,
-        headerTop, 'center', node.node.style?.background);
-      else canvas.text(text, (headingLeft + node.x + bodyWidth) / 2, headerTop, undefined, 'center', { italic, underline, structured });
-      headerTop += row.height ?? LINE_HEIGHT;
-    }
+    const drawHeader = () => {
+      for (const [index, row] of node.header.entries()) {
+        // Keep any stereotype rows at their measured position when the
+        // author pads only the name. Apply the name insets to the draw
+        // bounds and the header divider used by the member compartments.
+        const namePadding = headerSpacing && index >= headerSpacing.stereotypeRows ? headerSpacing.padding : undefined;
+        if (namePadding && index === headerSpacing?.stereotypeRows) headerTop += namePadding.top;
+        const { text, underline, italic, structured } = row;
+        if (row.appearance || namePadding) drawStyledCaption(canvas, row,
+          headingLeft + (namePadding?.left ?? 20) + inset, node.x + bodyWidth - (namePadding?.right ?? 20) - inset,
+          headerTop, 'center', headerBackground);
+        else canvas.text(text, (headingLeft + node.x + bodyWidth) / 2, headerTop, undefined, 'center', { italic, underline, structured });
+        headerTop += row.height ?? LINE_HEIGHT;
+      }
+    };
+    if (separate) canvas.withLinkSurface(headerBackground, drawHeader);
+    else drawHeader();
     if (node.jsonTable) drawJsonData(canvas, node, node.jsonTable);
     if (node.mapTable) drawMapTable(canvas, node, node.mapTable);
     // UML 2.5.1 §9.2.4.1. Keep the horizontal dividers and the painted

@@ -1,0 +1,30 @@
+{
+  "type": "class",
+  "title": "Parcel custody classes",
+  "nodes": [
+    {
+      "id": "Register",
+      "kind": "class",
+      "label": "Custody register",
+      "stereotype": "Audited",
+      "style": { "background": "#f4e8d4", "color": "#34505b", "cornerRadius": 19 },
+      "headerFillStyle": { "background": "#153b54", "fill": "solid" },
+      "headerTextStyle": { "color": { "kind": "conditional-color", "light": "#24313b", "dark": "#ffffff" } },
+      "attributes": [{ "name": "transfer", "type": "Receipt" }]
+    },
+    {
+      "id": "Receipt",
+      "kind": "class",
+      "label": "Signed receipt",
+      "style": { "color": "#506843", "cornerCut": 12 },
+      "operations": [{ "name": "confirm", "parameters": [] }]
+    }
+  ],
+  "styleRules": [
+    {
+      "selector": { "target": "node-header-fill", "id": "Receipt" },
+      "style": { "background": { "kind": "linear-gradient", "from": "#b8d8cd", "to": "#d5e8b9", "direction": "horizontal" } }
+    }
+  ],
+  "edges": [{ "from": "Register", "to": "Receipt", "kind": "association" }]
+}

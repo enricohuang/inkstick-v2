@@ -596,6 +596,9 @@
               "headerPadding": {
                 "$ref": "#/$defs/BoxSpacing"
               },
+              "headerFillStyle": {
+                "$ref": "#/$defs/FillStyle"
+              },
               "memberTextStyle": {
                 "$ref": "#/$defs/TextStyle"
               },
@@ -9470,6 +9473,163 @@
               "properties": {
                 "target": {
                   "type": "string",
+                  "const": "node-header-fill"
+                },
+                "cascade": {
+                  "type": "string",
+                  "enum": [
+                    "specificity",
+                    "source-order"
+                  ]
+                },
+                "diagram": {
+                  "type": "string",
+                  "enum": [
+                    "class",
+                    "object",
+                    "component",
+                    "composite-structure",
+                    "package",
+                    "deployment",
+                    "use-case",
+                    "profile",
+                    "activity",
+                    "state",
+                    "communication",
+                    "interaction-overview",
+                    "flowchart",
+                    "sequence",
+                    "timing"
+                  ]
+                },
+                "kind": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 80
+                },
+                "descriptionShape": {
+                  "type": "string",
+                  "enum": [
+                    "action",
+                    "actor",
+                    "actor-business",
+                    "agent",
+                    "artifact",
+                    "boundary",
+                    "card",
+                    "circle",
+                    "cloud",
+                    "collections",
+                    "component",
+                    "control",
+                    "database",
+                    "entity",
+                    "file",
+                    "folder",
+                    "frame",
+                    "hexagon",
+                    "interface",
+                    "label",
+                    "node",
+                    "package",
+                    "person",
+                    "process",
+                    "queue",
+                    "rectangle",
+                    "stack",
+                    "storage",
+                    "usecase",
+                    "usecase-business"
+                  ]
+                },
+                "noteShape": {
+                  "type": "string",
+                  "enum": [
+                    "folded",
+                    "rectangle",
+                    "hexagon",
+                    "callout"
+                  ]
+                },
+                "excludeKinds": {
+                  "minItems": 1,
+                  "maxItems": 64,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                },
+                "excludeIds": {
+                  "minItems": 1,
+                  "maxItems": 8000,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  }
+                },
+                "stereotype": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "styleClass": {
+                  "type": "string",
+                  "maxLength": 8000
+                },
+                "stereotypeCase": {
+                  "type": "string",
+                  "const": "insensitive"
+                },
+                "stereotypePriority": {
+                  "type": "string",
+                  "const": "first"
+                },
+                "notation": {
+                  "type": "string",
+                  "enum": [
+                    "classifier-box",
+                    "object-map",
+                    "interaction-frame",
+                    "partition"
+                  ]
+                }
+              },
+              "required": [
+                "target"
+              ],
+              "additionalProperties": false
+            },
+            "style": {
+              "$ref": "#/$defs/FillStyle"
+            }
+          },
+          "required": [
+            "selector",
+            "style"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "colorScheme": {
+              "type": "string",
+              "enum": [
+                "light",
+                "dark"
+              ]
+            },
+            "selector": {
+              "type": "object",
+              "properties": {
+                "target": {
+                  "type": "string",
                   "const": "spot"
                 },
                 "cascade": {
@@ -13261,6 +13421,33 @@
         }
       ]
     },
+    "FillStyle": {
+      "type": "object",
+      "properties": {
+        "background": {
+          "$ref": "#/$defs/BackgroundPaint"
+        },
+        "fill": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "hachure",
+            "cross-hatch",
+            "dots",
+            "zigzag",
+            "dashed",
+            "zigzag-line",
+            "none"
+          ]
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3
+        }
+      },
+      "additionalProperties": false
+    },
     "SpotStyle": {
       "type": "object",
       "properties": {
@@ -13480,33 +13667,6 @@
         },
         "text": {
           "$ref": "#/$defs/TextStyle"
-        }
-      },
-      "additionalProperties": false
-    },
-    "FillStyle": {
-      "type": "object",
-      "properties": {
-        "background": {
-          "$ref": "#/$defs/BackgroundPaint"
-        },
-        "fill": {
-          "type": "string",
-          "enum": [
-            "solid",
-            "hachure",
-            "cross-hatch",
-            "dots",
-            "zigzag",
-            "dashed",
-            "zigzag-line",
-            "none"
-          ]
-        },
-        "roughness": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 3
         }
       },
       "additionalProperties": false

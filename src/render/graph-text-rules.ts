@@ -1,4 +1,4 @@
-import type { BoxSpacing, DiagramEdge, DiagramNode, StyleRule, StyleSelector, TextStyle } from '../model.js';
+import type { BoxSpacing, DiagramEdge, DiagramNode, FillStyle, StyleRule, StyleSelector, TextStyle } from '../model.js';
 import { descriptionShapeOf } from '../description-shapes.js';
 import { boxedClassifierKinds } from '../registry.js';
 import { withTextAppearance } from '../text-appearance.js';
@@ -64,6 +64,32 @@ export function classifierHeaderPadding(node: DiagramNode, rules: readonly Style
     else if (rule.selector.target === 'node' || rule.selector.target === 'element') box = rule.style.padding;
   }
   return name ?? box;
+}
+
+/** Header paint has an independent drawing aperture. A qualified rule
+ * can inherit the main box paint, and an inline fill overrides that rule.
+ * PlantUML Class, “Change class color and style (inline style)”.
+ * https://plantuml.com/class-diagram */
+export function classifierHeaderFill(node: DiagramNode, rules: readonly StyleRule[], inlineBox?: DiagramNode['style']): FillStyle | undefined {
+  if (!boxedKinds.has(node.kind) || node.interfaceNotation === 'circle' || node.classifierSymbol) return;
+  if (!rules.length) return node.headerFillStyle;
+  const matching = matchingGraphTextRules(rules, node, node);
+  const selected = matching.filter(rule => rule.selector.target === 'node-header-fill');
+  if (!selected.length && node.headerFillStyle === undefined) return;
+  const inherited = matching.filter(rule => rule.selector.target === 'node' || rule.selector.target === 'element');
+  const fields: FillStyle = {};
+  for (const { style } of [...inherited, ...selected]) {
+    if ('background' in style && style.background !== undefined) fields.background = style.background;
+    if ('fill' in style && style.fill !== undefined) fields.fill = style.fill;
+    if ('roughness' in style && style.roughness !== undefined) fields.roughness = style.roughness;
+  }
+  return {
+    ...fields,
+    ...(inlineBox?.background !== undefined && { background: inlineBox.background }),
+    ...(inlineBox?.fill !== undefined && { fill: inlineBox.fill }),
+    ...(inlineBox?.roughness !== undefined && { roughness: inlineBox.roughness }),
+    ...node.headerFillStyle,
+  };
 }
 
 /** Keep arranged lane title wrapping out of local partition captions. */

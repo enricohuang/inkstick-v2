@@ -230,8 +230,12 @@ export class Canvas {
     this.frameAt(x, y, width, height, `document:${role}`, style, role === 'legend');
   }
 
-  frameFill(x: number, y: number, width: number, height: number, key: string, style: FrameStyle): void {
-    this.frameAt(x, y, width, height, key, { color: this.backend.ink, ...style }, false, false);
+  frameFill(x: number, y: number, width: number, height: number, key: string, style: FrameStyle, colors?: FrameSwatch): void {
+    const appearance = this.backend.appearance;
+    const ink: FrameStyle = appearance && colors
+      ? { fill: appearance.patterned ? 'hachure' : 'solid', ...style }
+      : { color: this.backend.ink, ...style };
+    this.frameAt(x, y, width, height, key, ink, false, false, colors);
   }
 
   private frameAt(

@@ -75,3 +75,16 @@ rows keep their usual spacing. Individual padding wins over
 Run `npm run examples -- classifier-heading-padding` for a Class
 with asymmetric name padding and a Class with uniform padding.
 [Parcel intake cards](../examples/classifier-heading-padding.json) · [PlantUML style properties](https://plantuml.com/style-evolution)
+
+## Header fill
+
+Use `headerFillStyle` on an individual classifier, or apply a
+`node-header-fill` style rule. The section accepts a color or gradient,
+a fill pattern, and roughness. Its paint stops at the compartment
+divider and follows the outer corners of the Classifier box. Use the
+main node style for the outline and member compartment fill. Inline
+node paint overrides style rule defaults. Use an explicit
+`headerFillStyle` when the header should override an inline body color.
+
+Run `npm run examples -- classifier-heading-fill` for solid and gradient
+heading fills. [Parcel custody cards](../examples/classifier-heading-fill.json) · [PlantUML Class styles](https://plantuml.com/class-diagram)

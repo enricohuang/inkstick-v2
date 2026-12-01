@@ -304,6 +304,10 @@ export function validateModel(input: unknown): ValidationResult {
           'This presentation refers to a missing body row.', 'Use a zero-based index of an existing body row.');
       }
     }
+    if (node.headerFillStyle && (!boxedClassifierKinds.some(kind => kind === node.kind) || node.interfaceNotation === 'circle')) {
+      add('header-fill-owner', `nodes.${index}.headerFillStyle`, 'Header section fills require a classifier or object box.',
+        'Use a classifier or object box with a rectangular header section.');
+    }
     if (node.interfaceNotation && (node.kind !== 'interface' || (diagram.type !== 'class' && !diagram.mixedView))) {
       add('interface-circle-owner', `nodes.${index}.interfaceNotation`, 'Circle classifier notation requires an interface in a class or mixed object view.',
         'Use an interface node in a class diagram; component views have provided/required interface nodes.');

@@ -217,6 +217,7 @@ export const NodeSchema = z.strictObject({
   styleClasses: styleClasses.optional(),
   headerTextStyle: z.lazy(() => TextStyleSchema).optional(),
   headerPadding: z.lazy(() => BoxSpacingSchema).optional(),
+  headerFillStyle: z.lazy(() => FillStyleSchema).optional(),
   memberTextStyle: z.lazy(() => TextStyleSchema).optional(),
   stereotypeTextStyle: z.lazy(() => TextStyleSchema).optional(),
   qualifiedName: QualifiedNameSchema.optional(),
@@ -595,7 +596,7 @@ const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;
 const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
   ...sequenceFrameTextTargets, ...sequenceFramePaintTargets, ...sequenceFrameBodyTargets,
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', 'association-attachment', ...sequenceStyleTargets, 'track', 'signal', 'timeline'] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'node-header-fill', 'note', 'spot', 'visibility-icon', 'edge', 'association-attachment', ...sequenceStyleTargets, 'track', 'signal', 'timeline'] as const;
 const styleSelectorFields = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -652,6 +653,7 @@ export const StyleRuleSchema = z.union([
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('node-header-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('spot'), spotLabel }), style: SpotStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('visibility-icon'), visibility: VisibilitySchema.optional() }),
     style: FrameStyleSchema }),
