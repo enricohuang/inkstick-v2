@@ -1,0 +1,14 @@
+{
+  "type": "timing",
+  "title": "Dispatch window review",
+  "duration": 30,
+  "unit": "s",
+  "tracks": [
+    { "id": "Counter", "label": "Lending counter", "states": ["Ready", "Closed"], "initial": "Ready", "changes": [{ "at": 19, "state": "Closed" }] }
+  ],
+  "highlights": [
+    { "from": 5, "to": 18, "label": "Accept the return\nCheck the receipt", "style": { "background": "wheat", "color": "navy", "text": { "font": "mono", "size": 22, "color": "purple", "bold": true, "wrapWidth": 260 } } },
+    { "from": 8, "to": 8, "label": "Record first inspection", "style": { "line": "dotted", "color": "teal", "text": { "size": 18, "color": "teal" } } },
+    { "from": 22, "to": 26, "label": "Reserved review", "style": { "hidden": true, "text": { "size": 19, "color": "coral" } } }
+  ]
+}

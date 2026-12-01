@@ -90,7 +90,7 @@ interface TimingTickLayout {
 interface TimingHighlightLayout {
   from: number;
   to: number;
-  label: { lines: string[]; x: number; y: number; width: number };
+  label: { lines: string[]; rows: StyledCaptionRow[]; x: number; y: number; width: number; height: number };
 }
 
 export interface TimingLayout {
@@ -172,14 +172,18 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     sameTrackMessages.set(event.from.track, list);
   }
   const messageLoops = new Map<number, number>();
+  // PlantUML Timing “Highlighted period” places an authored caption
+  // over a range. Measure it with its own face before packing captions
+  // into bands, including when the associated range has hidden paint.
+  // https://plantuml.com/timing-diagram
   const highlights: TimingHighlightLayout[] = diagram.highlights.map(highlight => {
     const from = xAt(highlight.from), to = xAt(highlight.to);
-    const lines = highlight.label ? wrapMeasured(highlight.label, 200, text, 15) : [];
-    const width = Math.max(0, ...lines.map(line => text.measure(line, 15) + 12));
-    return { from, to, label: { lines, width, x: Math.max(12, (from + to - width) / 2), y: 24 } };
+    const { lines, rows, height, width: captionWidth } = measureTimingCaption(highlight.label, 200, text, highlight.style?.text);
+    const width = rows.length ? captionWidth + 12 : 0;
+    return { from, to, label: { lines, rows, width, height, x: Math.max(12, (from + to - width) / 2), y: 24 } };
   });
   const highlightCaptions = highlights.filter(item => item.label.lines.length).map(item => item.label);
-  const highlightBands = timingLabelBands(highlightCaptions.map(label => ({ ...label, height: label.lines.length * LINE_HEIGHT })), 6);
+  const highlightBands = timingLabelBands(highlightCaptions, 6);
   highlightCaptions.forEach((label, index) => { label.y += highlightBands.offsets[index]!; });
   const notes: TimingNoteLayout[] = [];
   const notesFor = (track: string, position: TimingNote['position']) => {
@@ -504,7 +508,7 @@ export function paintTiming(
               canvas.line([{ x, y: 12 }, { x, y: plotBottom }], key + ':' + x, true, stroke);
           }
         }
-        label.lines.forEach((line, row) => canvas.text(line, label.x + label.width / 2, label.y + row * LINE_HEIGHT, 15));
+        paintTimingCaption(canvas, label.rows, label.x + label.width / 2, label.y, Math.max(0, label.width - 12));
       });
     }
     for (const [trackIndex, track] of layout.tracks.entries()) {

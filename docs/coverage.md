@@ -635,6 +635,8 @@ stroke and caption styles to same-track durations and cross-track paths.
 
 Timing highlights can label and paint a period across all tracks. An
 instant highlight marks a single boundary.
+[Highlight caption styles](timing-highlight-captions.md) measure distinct
+font and color choices before packing overlapping captions.
 [Pump acceptance windows](../examples/timing-windows.ink)
 
 Explicit Timing scale ties plot width and automatic ruler intervals to

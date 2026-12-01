@@ -16526,8 +16526,63 @@
                 "none"
               ]
             },
+            "actorStyle": {
+              "type": "string",
+              "enum": [
+                "stickman",
+                "awesome",
+                "hollow"
+              ]
+            },
+            "packageStyle": {
+              "type": "string",
+              "enum": [
+                "package",
+                "node",
+                "rectangle",
+                "folder",
+                "frame",
+                "cloud",
+                "database",
+                "card"
+              ]
+            },
+            "packageFrame": {
+              "type": "boolean"
+            },
+            "text": {
+              "$ref": "#/$defs/TextStyle"
+            },
+            "componentStyle": {
+              "type": "string",
+              "enum": [
+                "uml1",
+                "uml2",
+                "rectangle"
+              ]
+            },
+            "messageLabelAlignment": {
+              "type": "string",
+              "enum": [
+                "left",
+                "center",
+                "right",
+                "source",
+                "target"
+              ]
+            },
             "hidden": {
               "type": "boolean"
+            },
+            "headGradient": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/LinearGradient"
+                },
+                {
+                  "type": "null"
+                }
+              ]
             }
           },
           "additionalProperties": false

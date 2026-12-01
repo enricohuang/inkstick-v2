@@ -1162,7 +1162,7 @@ export const TimingTimeFormatSchema = z.strictObject({
 export type TimingTimeFormat = z.infer<typeof TimingTimeFormatSchema>;
 export const TimingHighlightSchema = z.strictObject({
   from: z.number(), to: z.number(), label: text.default(''),
-  style: FrameStyleSchema.extend({ hidden: z.boolean().optional() }).optional(),
+  style: EdgeStyleSchema.optional(),
 }).meta({ id: 'TimingHighlight' });
 export type TimingHighlight = z.infer<typeof TimingHighlightSchema>;
 export const TimingSchema = z.strictObject({

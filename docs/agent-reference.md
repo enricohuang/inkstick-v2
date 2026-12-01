@@ -2462,6 +2462,10 @@ Use `messages[].style` for Timing shaft and caption paint. Use
 `messages[].link` to open a destination from the rendered message.
 [Timing message paint and links](timing-message-style.md)
 
+Set `highlights[].style.text` to give a Timing range caption its own font,
+ink, and wrapping. A coincident start and end marks one instant.
+[Timing Highlight captions](timing-highlight-captions.md)
+
 ### Native Timing views
 
 For a native Timing view, define exact time strings and qualified samples
