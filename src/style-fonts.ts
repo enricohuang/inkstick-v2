@@ -54,6 +54,9 @@ function* textStyleSlots(diagram: FontStyles): Generator<TextSlot> {
     for (const [row, style] of Object.entries(node.bodyTextStyles ?? {})) {
       yield { style, path: `nodes.${index}.bodyTextStyles.${row}` };
     }
+    for (const [row, presentation] of Object.entries(node.bodyPresentations ?? {})) {
+      if (presentation.textStyle) yield { style: presentation.textStyle, path: `nodes.${index}.bodyPresentations.${row}.textStyle` };
+    }
     for (const kind of ['attributes', 'operations'] as const) {
       for (const [row, member] of (node[kind] ?? []).entries()) {
         if (typeof member === 'object' && member.textStyle)
@@ -64,6 +67,8 @@ function* textStyleSlots(diagram: FontStyles): Generator<TextSlot> {
       for (const [indexInGroup, row] of (compartment.rows ?? []).entries()) {
         const path = `nodes.${index}.memberCompartments.${group}.rows.${indexInGroup}`;
         if (row.kind === 'literal' && row.textStyle) yield { style: row.textStyle, path: path + '.textStyle' };
+        if (row.kind === 'literal' && row.presentation?.textStyle)
+          yield { style: row.presentation.textStyle, path: path + '.presentation.textStyle' };
         if (row.kind !== 'literal' && typeof row.member === 'object' && row.member.textStyle)
           yield { style: row.member.textStyle, path: path + '.member.textStyle' };
       }

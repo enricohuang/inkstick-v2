@@ -1,0 +1,27 @@
+{
+  "type": "class",
+  "title": "Inspection registers",
+  "nodes": [
+    {
+      "id": "Register",
+      "kind": "class",
+      "label": "Arrival register",
+      "body": ["Batch number"],
+      "bodyPresentations": { "0": { "textStyle": { "font": "mono", "size": 21, "color": "#26556d" } } }
+    },
+    {
+      "id": "Review",
+      "kind": "class",
+      "label": "Review record",
+      "memberCompartments": [
+        {
+          "title": "Recorded values",
+          "rows": [
+            { "kind": "literal", "member": "Seal code", "presentation": { "textStyle": { "size": 24, "color": "#6c2a50" } } }
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": []
+}

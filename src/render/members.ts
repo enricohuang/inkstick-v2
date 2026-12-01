@@ -63,6 +63,8 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     // UML 2.5.1 §9.2.4.1 places member notation within its classifier
     // compartment. The authored row key keeps local typography attached
     // to the same member through wrapping and visibility filtering.
+    // An explicit body or literal row style takes precedence over the
+    // shared presentation so existing local overrides still apply.
     // https://www.omg.org/spec/UML/2.5.1/PDF
     const appearance = localStyle ?? authored?.textStyle;
     const style = appearance && !text.terminal ? withTextAppearance(typography, appearance) : typography;

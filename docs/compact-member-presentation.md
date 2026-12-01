@@ -54,6 +54,20 @@ npm run examples -- member-literal-visibility
 Inkstick displays the decoded captions. PlantUML 1.2026.8 also displays
 the backslashes before `#ledger` and `+submit()` in this example.
 
+## Typography for literal rows
+
+`textStyle` is part of the shared member presentation. Set it in
+`bodyPresentations` or inside a literal compartment row's
+`presentation`. Both renderers measure and draw the selected face.
+An existing `bodyTextStyles` entry or direct literal-row `textStyle`
+takes precedence for the same row.
+
+```sh
+npm run examples -- literal-member-typography
+```
+
+[Inspection registers example](../examples/literal-member-typography.json)
+
 [PlantUML Class, Defining fields and methods](https://plantuml.com/class-diagram) ·
 [PlantUML Object, Adding fields](https://plantuml.com/object-diagram) ·
 [OMG UML 2.5.1 §§9.2.4.1 and 9.9.20](https://www.omg.org/spec/UML/2.5.1/PDF)

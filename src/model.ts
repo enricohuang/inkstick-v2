@@ -77,6 +77,7 @@ export const MemberPresentationSchema = z.strictObject({
   visibilityIconStyle: visibilityIconPaint,
   static: z.boolean().optional(),
   abstract: z.boolean().optional(),
+  textStyle: z.lazy(() => TextStyleSchema).optional(),
 });
 export type MemberPresentation = z.infer<typeof MemberPresentationSchema>;
 export const MemberSchema = z.union([text, z.strictObject({
@@ -87,7 +88,6 @@ export const MemberSchema = z.union([text, z.strictObject({
   parameters: z.array(text).optional(),
   multiplicity: text.optional(),
   link: HyperlinkSchema.optional(),
-  textStyle: z.lazy(() => TextStyleSchema).optional(),
 })]);
 export type Member = z.infer<typeof MemberSchema>;
 

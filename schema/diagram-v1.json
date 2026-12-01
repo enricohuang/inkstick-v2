@@ -1157,6 +1157,9 @@
                         "abstract": {
                           "type": "boolean"
                         },
+                        "textStyle": {
+                          "$ref": "#/$defs/TextStyle"
+                        },
                         "name": {
                           "type": "string",
                           "minLength": 1,
@@ -1183,9 +1186,6 @@
                         },
                         "link": {
                           "$ref": "#/$defs/Hyperlink"
-                        },
-                        "textStyle": {
-                          "$ref": "#/$defs/TextStyle"
                         }
                       },
                       "required": [
@@ -1249,6 +1249,9 @@
                         "abstract": {
                           "type": "boolean"
                         },
+                        "textStyle": {
+                          "$ref": "#/$defs/TextStyle"
+                        },
                         "name": {
                           "type": "string",
                           "minLength": 1,
@@ -1275,9 +1278,6 @@
                         },
                         "link": {
                           "$ref": "#/$defs/Hyperlink"
-                        },
-                        "textStyle": {
-                          "$ref": "#/$defs/TextStyle"
                         }
                       },
                       "required": [
@@ -1352,6 +1352,9 @@
                     },
                     "abstract": {
                       "type": "boolean"
+                    },
+                    "textStyle": {
+                      "$ref": "#/$defs/TextStyle"
                     }
                   },
                   "additionalProperties": false
@@ -16091,6 +16094,9 @@
                           "abstract": {
                             "type": "boolean"
                           },
+                          "textStyle": {
+                            "$ref": "#/$defs/TextStyle"
+                          },
                           "name": {
                             "type": "string",
                             "minLength": 1,
@@ -16117,9 +16123,6 @@
                           },
                           "link": {
                             "$ref": "#/$defs/Hyperlink"
-                          },
-                          "textStyle": {
-                            "$ref": "#/$defs/TextStyle"
                           }
                         },
                         "required": [
@@ -16193,6 +16196,9 @@
                           "abstract": {
                             "type": "boolean"
                           },
+                          "textStyle": {
+                            "$ref": "#/$defs/TextStyle"
+                          },
                           "name": {
                             "type": "string",
                             "minLength": 1,
@@ -16219,9 +16225,6 @@
                           },
                           "link": {
                             "$ref": "#/$defs/Hyperlink"
-                          },
-                          "textStyle": {
-                            "$ref": "#/$defs/TextStyle"
                           }
                         },
                         "required": [
@@ -16295,6 +16298,9 @@
                       },
                       "abstract": {
                         "type": "boolean"
+                      },
+                      "textStyle": {
+                        "$ref": "#/$defs/TextStyle"
                       }
                     },
                     "additionalProperties": false
