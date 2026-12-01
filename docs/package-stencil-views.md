@@ -56,3 +56,20 @@ npm run examples -- source-package-shape-labels
 ```
 
 [Tool library stencil and label choices](../examples/source-package-shape-labels.ink) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)
+
+## Hide compact Package frames
+
+The legacy `artifact`, `storage` and `agent` values of `skinparam
+packageStyle` hide the default Package frame. A single shape label can
+choose a visible stencil for one Package. `<<Artifact>>`, `<<Storage>>`
+and `<<Agent>>` select the ordinary visible Package tab.
+
+The source reader reports a native rendering warning for an empty or
+directly referenced hidden Package. The rendered example retains the
+loan receipt, virtual owner bounds and dependency to the visible record.
+
+```sh
+npm run examples -- source-package-frame-suppression
+```
+
+[Hidden lending counter and visible inventory](../examples/source-package-frame-suppression.ink) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)

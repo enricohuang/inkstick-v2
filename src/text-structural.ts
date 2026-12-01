@@ -3602,13 +3602,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   for (const [index, node] of orderedNodes.entries()) {
     const shape = packageShapes.get(node);
     if (node.kind !== 'package' || !shape) continue;
-    node.style = { ...node.style, packageStyle: shape.value };
+    const { packageFrame, ...style } = node.style ?? {};
+    node.style = { ...style, packageStyle: shape.value };
+    delete sourceMap[`nodes.${index}.style.packageFrame`];
     sourceMap[`nodes.${index}.style.packageStyle`] = shape.at;
     if (shape.hideCaption) {
       sourceMap[`viewRules.${graphViews.rules.length}`] = shape.at;
       graphViews.rules.push({ action: 'hide', area: 'stereotype', selector: { kind: 'id', value: node.id } });
     }
   }
+  diagnostics.push(...pageStyles.packageFrameWarnings(orderedNodes, edges));
   for (const [id, at] of stateLabelHides) {
     sourceMap[`viewRules.${graphViews.rules.length}`] = at;
     graphViews.rules.push({ action: 'hide', area: 'stereotype', selector: { kind: 'id', value: id } });

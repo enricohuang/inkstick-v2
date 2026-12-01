@@ -1,6 +1,11 @@
 import { packageStyles, type PackageStyle } from './model.js';
 import type { ClassifierLabels } from './text-classifier-labels.js';
 
+const suppressedStencils = ['artifact', 'storage', 'agent'] as const;
+export type SuppressedPackageStencil = typeof suppressedStencils[number];
+export const suppressedPackageStencil = (token: string): SuppressedPackageStencil | undefined =>
+  suppressedStencils.find(style => style === token);
+
 /** PlantUML Class, “Packages style”, uses a single plain stereotype
  * to choose the visible Package stencil. Multiple groups and decorated
  * labels retain their caption role. The selected stencil says nothing
@@ -12,6 +17,6 @@ export function packageShapeLabel(labels: ClassifierLabels): { value: PackageSty
   const group = labels.groups[0];
   if (!group || typeof group.label !== 'string') return;
   const token = group.label.trim().toLowerCase();
-  const value = packageStyles.find(style => style === token);
+  const value = packageStyles.find(style => style === token) ?? (suppressedPackageStencil(token) && 'package');
   if (value) return { value, offset: group.contentOffset };
 }

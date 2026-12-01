@@ -19,6 +19,7 @@ import { TextGraphHeadPaint, type GraphHeadPaintScope } from './text-graph-head-
 import { graphTypes } from './diagram-families.js';
 import { boxedClassifierKinds } from './registry.js';
 import { descriptionShapeOf, descriptionShapes } from './description-shapes.js';
+import { suppressedPackageStencil, type SuppressedPackageStencil } from './text-package-shape-label.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { annotationFramePaint, annotationRole, annotationRoles, numericStrokePattern, type AnnotationRole } from './text-annotation-paint.js';
 import { annotationFontColor } from './text-foreground-paint.js';
@@ -81,7 +82,7 @@ const legacyFramePaintParts: Readonly<Record<string, 'body' | 'tab' | 'outline'>
   sequencereferencebackgroundcolor: 'body', sequencereferenceheaderbackgroundcolor: 'tab',
   sequencereferencebordercolor: 'outline',
 };
-const packageStyleSkin = /^skinparam(?:locked)?\s+([a-z]*packagestyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const packageStyleSkin = /^skinparam(?:locked)?\s+([a-z]*packagestyle|packagetitlealignment)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const actorStyleSkin = /^skinparam(?:locked)?\s+([a-z]*actorstyle)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const responseCaptionSkin = /^skinparam(?:locked)?\s+((?:sequence)?responsemessagebelowarrow)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/i;
 const responseCaptionKey = /^(?:sequence)?responsemessagebelowarrow$/;
@@ -121,6 +122,7 @@ const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:s
 const graphSkinSubgroup = new RegExp(String.raw`^(class(?:attribute|stereotype)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
 const legacyNestedSkinScope = new RegExp(`^(?:class(?:attribute|stereotype)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|activity|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
+type SourcePackageStyle = { value: PackageStyle | SuppressedPackageStencil; at: SourceLocation };
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
 type ArrowWidthDeclaration = { width: number; origin: SourceLocation; families: readonly DiagramType[]; stereotypes?: string[] };
 type SequenceRoleScope = FrameScope & Pick<StyleSelector, 'stereotypePriority'>;
@@ -246,7 +248,8 @@ export class TextPageStyles {
   private messageLabelSpan?: 'participants' | 'diagram';
   private readonly terminalPaint: PendingTerminalPaint[] = [];
   private readonly invalidShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
-  private readonly packageStyleSettings: { value: PackageStyle; at: SourceLocation }[] = [];
+  private readonly packageStyleSettings: SourcePackageStyle[] = [];
+  private hiddenPackageStyle?: SourcePackageStyle;
   private packageStyleScopeLine = Infinity;
   private readonly invalidFrameShadows: { rules: readonly StyleRule[]; at: SourceLocation }[] = [];
   private readonly classicActivityShapes: ClassicShapeSetting[] = [];
@@ -555,11 +558,14 @@ export class TextPageStyles {
     const packageStyle = packageStyleSkin.exec(statement);
     if (packageStyle) {
       const key = packageStyle[1]!.toLowerCase(), value = packageStyle[3];
-      if (!value) this.error = this.syntax('PackageStyle needs a value.', location,
+      if (!value) this.error = this.syntax('A Package view property needs a value.', location,
         'Write skinparam packageStyle folder or another Package stencil.');
-      else if (key !== 'packagestyle') this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
-      else this.assignPackageStyle(value,
-        { ...location, column: location.column + packageStyle.indices![3]![0] }, packageStyle[2]);
+      else {
+        const at = { ...location, column: location.column + packageStyle.indices![3]![0] };
+        if (key === 'packagestyle') this.assignPackageStyle(value, at, packageStyle[2]);
+        else if (key === 'packagetitlealignment') this.warnPackageTitleAlignment(at);
+        else this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      }
       return true;
     }
     const actorStyle = actorStyleSkin.exec(statement);
@@ -1070,7 +1076,7 @@ export class TextPageStyles {
       return;
     }
     const normalized = raw.toLowerCase();
-    const value = packageStyles.find(style => style === normalized);
+    const value = packageStyles.find(style => style === normalized) ?? suppressedPackageStencil(normalized);
     if (!value) this.warning(`PackageStyle ${raw.slice(0, 80)} uses the native Package fallback.`, at,
       'Use package, node, rectangle, folder, frame, cloud, database or card.');
     this.packageStyleSettings.push({ value: value ?? 'package', at });
@@ -1088,7 +1094,7 @@ export class TextPageStyles {
   private finishPackageStyles(nodes: readonly DiagramNode[]): void {
     if (!this.packageStyleSettings.length) return;
     const any = nodes.some(node => node.kind === 'package');
-    let selected: { value: PackageStyle; at: SourceLocation } | undefined;
+    let selected: SourcePackageStyle | undefined;
     for (const rule of this.packageStyleSettings) {
       if (any && rule.at.line < this.packageStyleScopeLine) selected = rule;
       else this.warning(any ? 'PackageStyle after the first multiline structural scope has no native effect.'
@@ -1096,11 +1102,41 @@ export class TextPageStyles {
       'Place skinparam packageStyle before the first multiline structural scope.');
     }
     if (!selected) return;
+    const { value, at } = selected;
+    const visible = packageStyles.find(style => style === value);
+    if (!visible) this.hiddenPackageStyle = selected;
     for (const [index, node] of nodes.entries()) {
       if (node.kind !== 'package') continue;
-      node.style = { ...node.style, packageStyle: selected.value };
-      this.map[`nodes.${index}.style.packageStyle`] = selected.at;
+      node.style = visible ? { ...node.style, packageStyle: visible } : { ...node.style, packageFrame: false };
+      const field = visible ? 'packageStyle' : 'packageFrame';
+      this.map[`nodes.${index}.style.${field}`] = at;
     }
+  }
+
+  private warnPackageTitleAlignment(at: SourceLocation): void {
+    this.warning('PackageTitleAlignment has no native Package caption effect.', at,
+      'Use canonical headerTextStyle.alignment for measured headings.');
+  }
+
+  /** PlantUML v1.2026.8 omits the frame for three skin values. The
+   * native renderer can fail on an empty or directly referenced owner.
+   * Keep those semantic owners and flag the native drawing boundary.
+   * https://plantuml.com/class-diagram
+   * https://github.com/plantuml/plantuml/releases/tag/v1.2026.8 */
+  packageFrameWarnings(nodes: readonly DiagramNode[], edges: readonly DiagramEdge[]): Diagnostic[] {
+    const setting = this.hiddenPackageStyle;
+    if (!setting) return [];
+    const parents = new Set(nodes.map(node => node.parent));
+    const references = new Set(edges.flatMap(edge => [edge.from, edge.to]));
+    for (const node of nodes) if (node.attachment && 'of' in node.attachment) references.add(node.attachment.of);
+    return nodes.flatMap((node, index) => {
+      if (node.kind !== 'package' || node.style?.packageFrame !== false ||
+        ((parents.has(node.id) || node.ports?.length) && !references.has(node.id))) return [];
+      return [withSourceContext({ severity: 'warning', code: 'text-native-render-failure',
+        path: `nodes.${index}.style.packageFrame`, location: setting.at,
+        message: `Native PackageStyle ${setting.value} fails to render this empty or referenced Package.`,
+        hint: 'Use a visible Package stencil or keep the hidden owner and its virtual reception.' }, this.lines)];
+    });
   }
 
   /** PlantUML Sequence and Use Case, “Change Actor style”. The
@@ -1432,6 +1468,8 @@ export class TextPageStyles {
         this.conditionViewSettings.push({ key, value, location: at, qualified: (group.stereotype ?? property[2]) !== undefined });
       } else if (!role && key.startsWith('statefont') && this.assignStateNodeTypography(
         key.slice('state'.length), value, origin, at, group.stereotype ?? property[2])) {
+      } else if (!role && key === 'packagetitlealignment') {
+        this.warnPackageTitleAlignment(at);
       } else if (!role && key === 'packagestyle') {
         this.assignPackageStyle(value, at, group.stereotype ?? property[2]);
       } else if (!role && key === 'actorstyle') {
@@ -2237,6 +2275,10 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (field === 'packagetitlealignment') {
+      this.warnPackageTitleAlignment({ ...location, column: declarationColumn });
+      return;
+    }
     if (field === 'packagestyle') {
       this.warning('CSS PackageStyle has no native effect. Use unqualified skinparam packageStyle.',
         { ...location, column: declarationColumn });

@@ -314,6 +314,7 @@ const exampleEntries = [
   ['hidden-package-frame', 'hidden-package-frame.json'],
   ['source-package-style-capture', 'source-package-style-capture.ink'],
   ['source-package-shape-labels', 'source-package-shape-labels.ink'],
+  ['source-package-frame-suppression', 'source-package-frame-suppression.ink'],
   ['compact-namespace-views', 'compact-namespace-views.json'],
   ['source-namespace-scopes', 'source-namespace-scopes.ink'],
   ['source-qualified-namespace-scopes', 'source-qualified-namespace-scopes.ink'],

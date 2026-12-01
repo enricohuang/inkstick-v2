@@ -390,6 +390,8 @@ retains child placement and virtual bounds for dependencies.
 chooses the default before the first multiline structural scope.
 [Compact Package shape labels](../examples/source-package-shape-labels.ink)
 choose an individual stencil and preserve earlier ordinary captions.
+[Compact hidden Package frames](../examples/source-package-frame-suppression.ink)
+retain virtual dependency bounds and locate the native rendering warning.
 
 Package text accepts named and aliased package scopes, nested declarations and
 dependencies between declared IDs. A nested class retains a logical
