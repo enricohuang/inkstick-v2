@@ -2,7 +2,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import type { DiagramEdge, DiagramNode } from './model.js';
 import { stateBoundaryOwner, stateSymbolDefinitions, stateSymbols, type StateSymbol } from './state-symbols.js';
 import type { ClassifierLabels } from './text-classifier-labels.js';
-import { clearStatePaint } from './text-state-paint.js';
+import { clearInlineNodePaint } from './text-state-paint.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 
 const symbolKinds = new Map<string, DiagramNode['kind']>([
@@ -82,7 +82,7 @@ export function applyStateDisplayDeclarations(
     }, lines));
     if (symbol === 'sdl-receive' && (node.style || node.headerTextStyle)) {
       noop('Inline paint has no native effect on the receive stencil.', 'Use canonical JSON paint for a custom receive view.');
-      clearStatePaint(node, path, map);
+      clearInlineNodePaint(node, path, map);
     } else if (definition.boundary && node.style) {
       const borderFields = ['color', 'strokeGradient', 'line'] as const;
       if (borderFields.some(field => node.style![field] !== undefined)) noop(

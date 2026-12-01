@@ -41,7 +41,7 @@ import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } fro
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { anonymousStateVertex, applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, qualifiedStateHistory, stateDisplayMarker, stateTransition,
   stateTransitionAdornments, useNamedStateHistory, type QualifiedStateHistory, type StateDisplayDeclaration } from './text-state.js';
-import { applySourceStatePaint, statePaintTokens } from './text-state-paint.js';
+import { applySourceClassifierPaint, applySourceStatePaint, compactNodePaintTokens } from './text-state-paint.js';
 import { timingRectangleContext } from './text-timing.js';
 import { readJsonBody, readJsonHeader } from './text-json-data.js';
 import { readMapBody, readMapHeader } from './text-object-maps.js';
@@ -388,8 +388,10 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
     offset: clauses.targets[0]!.clauseAt, message: 'This declaration cannot author an extends or implements clause.',
     hint: 'Use a classifier declaration or connect the intended elements with their explicit relationship.',
   } };
-  const statePaint = kind === 'state' ? statePaintTokens(metadata.text, clauses.end) : undefined;
-  const suffixOffset = statePaint?.end ?? clauses.end;
+  const statePaint = kind === 'state' ? compactNodePaintTokens(metadata.text, clauses.end) : undefined;
+  const classifierPaint = classifier || kind === 'object' || kind === 'package'
+    ? compactNodePaintTokens(metadata.text, clauses.end) : undefined;
+  const suffixOffset = statePaint?.end ?? classifierPaint?.end ?? clauses.end;
   let suffix = metadata.text.slice(suffixOffset);
   let stateRow: { text: string; offset: number; colon: number } | undefined;
   if (kind === 'state' && suffix.startsWith(':')) {
@@ -406,6 +408,8 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   if (suffix && suffix[0] !== '{') {
     if (statePaint) return { issue: { offset: suffixOffset, message: `Unexpected text "${suffix}".`,
       hint: 'Keep one background and optional compact border before the State body.' } };
+    if (classifierPaint) return { issue: { offset: suffixOffset, message: `Unexpected text "${suffix}".`,
+      hint: 'Keep one inline paint and optional compact border before the classifier body.' } };
     if (labels?.groups.length || labels?.spot) return { issue: { offset: value.length - suffix.length, message: 'Unexpected text after the stereotype group.' } };
     return;
   }
@@ -420,7 +424,7 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   return {
     kind, id: quoted ? label! : match[nameSlot]!, nameColumn: match.indices![nameSlot]![0], quotedIdentity: Boolean(quoted),
     abstract: match[1] !== undefined || word === 'abstract', tail: suffix ? suffix.slice(1).trimStart() : undefined,
-    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint, statePaint, stateRow,
+    label, rawLabel, labelColumn, labels, tags: metadata.tags, template, clauses: clauses.targets, ignoredDiamondPaint, statePaint, stateRow, classifierPaint,
   };
 }
 
@@ -2492,6 +2496,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (nativeStateName && !keepClass) {
         const paintDiagnostics = applySourceStatePaint(nodes[index]!, index, statePaint, tail !== undefined, location, sourceMap, lines);
+        diagnostics.push(...paintDiagnostics);
+        if (paintDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
+      }
+      if (classRows && (boxedClassifierKinds.some(choice => choice === kind) || kind === 'package')) {
+        const paintDiagnostics = applySourceClassifierPaint(nodes[index]!, index, declaration.classifierPaint, location, sourceMap, lines);
         diagnostics.push(...paintDiagnostics);
         if (paintDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
       }

@@ -98,3 +98,13 @@ members. Later source rules can replace earlier fill defaults.
 
 Run `npm run examples -- classifier-header-source` to render the
 separate caption and member regions. [Compact transfer receipt](../examples/classifier-header-source.ink) · [PlantUML scoped styles](https://plantuml.com/style-evolution)
+Write `#COLOR` after a Classifier name for simple background paint,
+or use semicolon-separated `back:`, `header:`, `line:` and `text:`
+properties. For example, `#back:Wheat;header:LightBlue;line:SteelBlue`
+sets three independent fills and strokes. `##[dashed]SteelBlue`
+sets the compact border. Reopening the classifier replaces its inline
+paint and keeps existing member rows and connections.
+
+Run `npm run examples -- classifier-inline-paint` to render the
+[warehouse receipt](../examples/classifier-inline-paint.ink) in both
+drawing styles. [PlantUML inline Class styles](https://plantuml.com/class-diagram)
