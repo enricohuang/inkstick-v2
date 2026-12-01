@@ -137,7 +137,7 @@ const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
 const graphSkinSubgroup = new RegExp(String.raw`^(default(?:monospaced)?|class(?:attribute|stereotype)?|object(?:attribute)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|diamond|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:default(?:monospaced)?|class(?:attribute|stereotype)?|object(?:attribute)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|partition|activity(?:diamond)?|sequence(?:divider|delay|lifeline)?)$`);
+const legacyNestedSkinScope = new RegExp(`^(?:default(?:monospaced)?|class(?:attribute|stereotype)?|object(?:attribute)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|partition|activity(?:diamond)?|sequence(?:divider|delay|lifeline|stereotype)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type SourcePackageStyle = { value: PackageStyle | SuppressedPackageStencil; at: SourceLocation };
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
@@ -3216,7 +3216,12 @@ export class TextPageStyles {
       this.warning('Unregistered skinparam ' + key + ' is accepted without an implemented effect.', location);
       return true;
     }
-    const parsed = this.readTypography(field, value, location, true);
+    // Flat and nested stereotype fields share the Sequence caption's
+    // legacy coercion. Participant names keep their own default font rules.
+    const sequenceStereotype = role === 'sequencestereotype' || role === 'stereotype' && sequenceScope;
+    const parsed = sequenceStereotype
+      ? this.readLegacyConsumerTypography(field, value, location)
+      : this.readTypography(field, value, location, true);
     if (!parsed) return true;
     const common = {
       cascade: 'source-order' as const,

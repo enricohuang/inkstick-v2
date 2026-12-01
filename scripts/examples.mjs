@@ -505,6 +505,7 @@ const exampleEntries = [
   ['participant-stereotype-typography', 'participant-stereotype-typography.json'],
   ['participant-style-rules', 'participant-style-rules.json'],
   ['source-participant-fonts', 'source-participant-fonts.ink'],
+  ['source-sequence-stereotype-fonts', 'source-sequence-stereotype-fonts.ink'],
   ['source-participant-shape-fonts', 'source-participant-shape-fonts.ink'],
   ['source-participant-css-fonts', 'source-participant-css-fonts.ink'],
   ['source-shape-css-fonts', 'source-shape-css-fonts.ink'],

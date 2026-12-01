@@ -2325,6 +2325,16 @@ type settings and can override them through `ParticipantStereotypeFont…`.
 Run `npm run examples -- source-participant-fonts`.
 [Inventory release](../examples/source-participant-fonts.ink) · [PlantUML Skinparam](https://plantuml.com/skinparam)
 
+Use `SequenceStereotypeFont` with a `Name`, `Size`, `Style`, or `Color`
+suffix to style participant stereotype captions, including repeated
+footboxes. A `stereotype` sub-block inside `skinparam sequence` accepts
+the same font fields. Participant names and message captions use their
+own rules.
+
+Run `npm run examples -- source-sequence-stereotype-fonts`.
+[Receiving station stereotype captions](../examples/source-sequence-stereotype-fonts.ink)
+· [PlantUML Sequence stereotypes](https://plantuml.com/sequence-diagram)
+
 Use the silhouette name to scope a legacy font setting. For example,
 `ActorFontColor` selects actors, and `QueueFontSize` selects queues.
 `EntityStereotypeFontColor` targets the entity stereotype text.
