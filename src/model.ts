@@ -85,6 +85,7 @@ export const MemberSchema = z.union([text, z.strictObject({
   parameters: z.array(text).optional(),
   multiplicity: text.optional(),
   link: HyperlinkSchema.optional(),
+  textStyle: z.lazy(() => TextStyleSchema).optional(),
 })]);
 export type Member = z.infer<typeof MemberSchema>;
 
@@ -256,6 +257,7 @@ export const NodeSchema = z.strictObject({
   body: z.array(text).default([]),
   memberCompartments: z.array(MemberCompartmentSchema).min(1).optional(),
   bodyPresentations: z.record(z.string().regex(/^(0|[1-9]\d*)$/), MemberPresentationSchema).optional(),
+  bodyTextStyles: z.record(z.string().regex(/^(0|[1-9]\d*)$/), z.lazy(() => TextStyleSchema)).optional(),
   constraints: z.array(text).default([]),
   ports: z.array(PortSchema).default([]),
 });

@@ -6,6 +6,17 @@ its rows. The `attribute` and `operation` rows accept the shared member
 form with optional visibility, type, and link. A `literal` row supplies
 display prose. Constraints remain in the classifier's `constraints` array.
 
+Use `memberTextStyle` for a classifier's member defaults. A typed
+attribute or operation can override individual values with its own
+`textStyle`. Use `bodyTextStyles` with zero-based body indices for
+opaque rows, or `textStyle` on a literal row in an ordered
+compartment. The selected face is measured with the caption and
+the row keeps its model and link identity.
+
+Run `npm run examples -- classifier-row-typography` for a tracking
+field, confirmation operation and receipt reminder with separate
+typography. [Runnable row example](../examples/classifier-row-typography.json)
+
 The separator can be `none`, `solid`, `dotted`, `double`, or `thin`.
 The title fits into an opening in the separator. Its placement and the body
 rows use the renderer's measured text widths and heights.

@@ -1171,6 +1171,9 @@
                         },
                         "link": {
                           "$ref": "#/$defs/Hyperlink"
+                        },
+                        "textStyle": {
+                          "$ref": "#/$defs/TextStyle"
                         }
                       },
                       "required": [
@@ -1257,6 +1260,9 @@
                         },
                         "link": {
                           "$ref": "#/$defs/Hyperlink"
+                        },
+                        "textStyle": {
+                          "$ref": "#/$defs/TextStyle"
                         }
                       },
                       "required": [
@@ -1331,6 +1337,16 @@
                     }
                   },
                   "additionalProperties": false
+                }
+              },
+              "bodyTextStyles": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                },
+                "additionalProperties": {
+                  "$ref": "#/$defs/TextStyle"
                 }
               },
               "constraints": {
@@ -14005,6 +14021,9 @@
                           },
                           "link": {
                             "$ref": "#/$defs/Hyperlink"
+                          },
+                          "textStyle": {
+                            "$ref": "#/$defs/TextStyle"
                           }
                         },
                         "required": [
@@ -14101,6 +14120,9 @@
                           },
                           "link": {
                             "$ref": "#/$defs/Hyperlink"
+                          },
+                          "textStyle": {
+                            "$ref": "#/$defs/TextStyle"
                           }
                         },
                         "required": [

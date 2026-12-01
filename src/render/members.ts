@@ -60,7 +60,12 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     if (diagram.textFormat === 'creole' && (literalPrefix || visibility) && /^[#~]/.test(label))
       label = escapeRichLiteral(label[0]!) + label.slice(1);
     const emphasis = { italic: line.italic, underline: line.underline };
-    const style = localStyle && !text.terminal ? withTextAppearance(typography, localStyle) : typography;
+    // UML 2.5.1 §9.2.4.1 places member notation within its classifier
+    // compartment. The authored row key keeps local typography attached
+    // to the same member through wrapping and visibility filtering.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const appearance = localStyle ?? authored?.textStyle;
+    const style = appearance && !text.terminal ? withTextAppearance(typography, appearance) : typography;
     const captions = style ? measureStyledCaption(label, 360, text, style, emphasis, allowBlocks)
       : measureCaptionRows(label, 360, text, undefined, emphasis, allowBlocks);
     const leadingWidth = glyph ? glyph.envelope + 6 : terminalIcon ? iconSize + 11 : 0;
@@ -73,9 +78,10 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
         ...(terminalIcon && index === 0 && { terminalIcon }), ...(authored?.link && { link: authored.link }) };
     });
   };
-  const visibleRows = (member: Member, key: string, operation: boolean) =>
-    visibleMember(member, operation, node, view) ? measure(member, key, operation) : [];
-  const body = () => node.body.flatMap((_, index) => visibleRows(displayedBodyMember(node, index), `body.${index}`, false));
+  const visibleRows = (member: Member, key: string, operation: boolean, style?: TextStyle) =>
+    visibleMember(member, operation, node, view) ? measure(member, key, operation, style) : [];
+  const body = () => node.body.flatMap((_, index) =>
+    visibleRows(displayedBodyMember(node, index), `body.${index}`, false, node.bodyTextStyles?.[index]));
   if (node.memberCompartments) {
     const rows: MeasuredMember[][] = [], views: MemberCompartmentView[] = [];
     const visible = !view || view.attributes.visible || view.operations.visible;

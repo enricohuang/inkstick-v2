@@ -38,6 +38,23 @@ export function* styleFontSlots(diagram: FontStyles): Generator<FontSlot> {
     for (const role of ['headerTextStyle', 'memberTextStyle', 'stereotypeTextStyle'] as const) {
       if (node[role]) yield { style: node[role], path: `nodes.${index}.${role}.font` };
     }
+    for (const [row, style] of Object.entries(node.bodyTextStyles ?? {})) {
+      yield { style, path: `nodes.${index}.bodyTextStyles.${row}.font` };
+    }
+    for (const kind of ['attributes', 'operations'] as const) {
+      for (const [row, member] of (node[kind] ?? []).entries()) {
+        if (typeof member === 'object' && member.textStyle)
+          yield { style: member.textStyle, path: `nodes.${index}.${kind}.${row}.textStyle.font` };
+      }
+    }
+    for (const [group, compartment] of (node.memberCompartments ?? []).entries()) {
+      for (const [indexInGroup, row] of (compartment.rows ?? []).entries()) {
+        const path = `nodes.${index}.memberCompartments.${group}.rows.${indexInGroup}`;
+        if (row.kind === 'literal' && row.textStyle) yield { style: row.textStyle, path: path + '.textStyle.font' };
+        if (row.kind !== 'literal' && typeof row.member === 'object' && row.member.textStyle)
+          yield { style: row.member.textStyle, path: path + '.member.textStyle.font' };
+      }
+    }
     for (const [portIndex, port] of (node.ports ?? []).entries()) {
       if (port.style?.text) yield { style: port.style.text, path: `nodes.${index}.ports.${portIndex}.style.text.font` };
     }

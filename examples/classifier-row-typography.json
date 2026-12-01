@@ -1,0 +1,22 @@
+{
+  "type": "class",
+  "title": "Parcel review fields",
+  "nodes": [
+    {
+      "id": "Review",
+      "kind": "class",
+      "label": "Parcel review",
+      "memberTextStyle": { "color": "#263449", "size": 15 },
+      "attributes": [
+        { "name": "trackingCode", "type": "String", "textStyle": { "font": "mono", "size": 20 } },
+        { "name": "ready", "type": "Boolean" }
+      ],
+      "operations": [
+        { "name": "confirm", "parameters": [], "static": true, "textStyle": { "color": "#335373", "size": 18 } }
+      ],
+      "body": ["Retention: 30 days", "Keep the original receipt"],
+      "bodyTextStyles": { "1": { "color": "#155c4f", "font": "mono", "size": 19 } }
+    }
+  ],
+  "edges": []
+}
