@@ -607,10 +607,14 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }
     if (anchorAt && !match) return rejectAnchor(anchorAt, 'A sequence anchor must prefix a message.',
       'Use {start} caller -> worker: request; anchors do not prefix declarations, notes, frames or return directives.');
-    if (parallelAt && !match && !returnDirective.test(line)) {
-      if (readSequenceAnnotationHeader(line) || openFrame.test(line))
-        return { ...failAt(parallelAt, 'This parallel annotation or frame is outside the supported view syntax.',
-          'Use & before a message or return, or put this annotation on its own row.', { code: 'text-unsupported' }), sourceMap };
+    // PlantUML Sequence, “Slanted or odd arrows”, illustrates & note
+    // beside other rows. The note parser owns all remaining fields.
+    // https://plantuml.com/sequence-diagram
+    const parallelNote = parallelAt && /^(?:\/\s*)?(?:note|rnote|hnote)\b/i.test(line);
+    if (parallelAt && !match && !parallelNote && !returnDirective.test(line)) {
+      if (openFrame.test(line))
+        return { ...failAt(parallelAt, 'This parallel frame is outside the supported view syntax.',
+          'Use & before a message, return or note, or put this frame on its own row.', { code: 'text-unsupported' }), sourceMap };
       return unsuitableParallel();
     }
     const marker = !match && sequenceTypeMarker.exec(line);
@@ -1182,10 +1186,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const event: SequenceEventInput = annotation.type === 'note'
           ? { type: 'note', ...fields, ...(annotation.position && { position: annotation.position }),
             ...(annotation.shape && { shape: annotation.shape }), ...(annotation.aligned && { aligned: true }),
+            ...(parallelNote && { parallel: true }),
             ...(annotation.styleClass && { styleClasses: [annotation.styleClass.value] }),
             ...(annotation.background && { style: { background: annotation.background.value, fill: 'solid' } }) }
           : { type: 'reference', ...fields };
-        const path = append(event, location);
+        const path = append(event, parallelAt ?? location);
+        if (parallelNote && parallelAt) sourceMap[path + '.parallel'] = parallelAt;
         if (event.type === 'note' && event.position === 'across') acrossNotes.push(event);
         if (link) pageStyles.bindHyperlink(path + '.link', link.value, { ...location, column: location.column + link.column });
         if (annotation.type === 'note') {
@@ -1733,7 +1739,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
           expected: ['participant ID', 'quoted name'],
         });
     }
-    if (graphNoteOpening(line)) return fail('Expected over, left, right or across after a note; ref uses over.',
+    if (parallelNote || graphNoteOpening(line)) return fail('Expected over, left, right or across after a note; ref uses over.',
       'Write note over A: text, note left of A: text, or ref over A, B: interaction.',
       { expected: ['over', 'left', 'right', 'across'] });
     if (/^(?:alt|opt|loop|note|title)\b/i.test(line)) {

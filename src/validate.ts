@@ -1022,16 +1022,16 @@ function validateSequence(diagram: SequenceDiagram, backend: UmlBackend): Valida
           add('sequence-annotation-participants', `${eventPath}.over`, 'An annotation cannot repeat participants.');
         if (event.type === 'note' && event.position === 'across' && distinct !== diagram.participants.length)
           add('sequence-annotation-participants', `${eventPath}.over`, 'An across note must cover every participant.');
-        if (event.type === 'note' && event.aligned && event.parallel) {
-          add('sequence-note-alignment', `${eventPath}.parallel`, 'Choose top-aligned notes or parallel row alignment.',
-            'Use aligned for matching note tops, or parallel for a shared message row.');
-        }
-        if (event.type === 'note' && event.aligned && !event.parallel) {
+        if (event.type === 'note' && event.aligned) {
           // Numbering controls change view state without occupying a row.
           let previous = index - 1;
           while (events[previous]?.type === 'numbering') previous--;
           if (events[previous]?.type !== 'note')
             add('sequence-note-alignment', eventPath, 'An aligned note must immediately follow another note.');
+        }
+        if (event.type === 'note' && event.aligned && event.parallel) {
+          add('sequence-note-alignment', `${eventPath}.parallel`, 'Choose top-aligned notes or parallel row alignment.',
+            'Use aligned for matching note tops, or parallel for a shared message row.');
         }
       }
       if (event.type === 'section' && !visualGroup)

@@ -91,8 +91,8 @@ export const textCapabilities = Object.freeze({
     reference: 'docs/sequence-parallel-messages.md',
   },
   sequenceNotes: {
-    source: ['note over ID <<style>> #COLOR : caption', 'hnote right of ID : caption', 'rnote across : caption'],
-    canonical: ['shape', 'styleClasses', 'style', 'link', 'position'],
+    source: ['note over ID <<style>> #COLOR : caption', 'hnote right of ID : caption', 'rnote across : caption', '& note over ID : caption'],
+    canonical: ['shape', 'styleClasses', 'style', 'link', 'position', 'parallel'],
     reference: 'docs/sequence-note-appearance.md',
   },
   activity: [

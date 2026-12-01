@@ -38,3 +38,11 @@ Use `aligned` for consecutive notes with matching top edges.
 Run `npm run examples -- sequence-parallel-notes` to see a note that
 fits beside an arrow and a relocated note with a leader.
 [Dispatch notes example](../examples/sequence-parallel-notes.json) · [PlantUML Sequence diagrams](https://plantuml.com/sequence-diagram)
+
+In compact source, add `&` before `note`, `rnote` or `hnote`. Inline
+and block captions both use the measured parallel row. The slash
+qualifier applies to top-aligned notes, so choose either `/` or `&`
+for a given note.
+
+Run `npm run examples -- sequence-parallel-note-source` for both forms.
+[Compact dispatch receipt](../examples/sequence-parallel-note-source.ink)
