@@ -18,4 +18,21 @@ paths appear once. A batch report includes `file`, `ok` and
 `diagnostics` for each selected input. A faulty source sets a nonzero
 exit status while later inputs still receive reports.
 
+Render the same selected inputs into a shared directory by passing an
+absolute output path. A relative output directory is resolved beside
+each source in a batch. A single explicit input resolves it from the
+current directory.
+
+```sh
+node dist/cli.js render 'examples/association-tether-*.json' \
+  --exclude '**/*rank*' --output-dir "$PWD/output/tether-review"
+node dist/cli.js render 'examples/association-tether-*.json' \
+  --output-dir "$PWD/output/tether-fresh" --skip-fresh
+```
+
+Each input has its own validation, source context, format options and
+freshness check. A failed source produces a diagnostic and the next
+input is still processed. Use `--json` to recover the failing input and
+its diagnostics from the error stream.
+
 [PlantUML Command line, Wildcards and Excluded files](https://plantuml.com/command-line)

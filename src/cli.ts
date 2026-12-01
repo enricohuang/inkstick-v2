@@ -130,6 +130,7 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
   inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
+  inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
     Use --json for structured source diagnostics from compile or render.
     Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
     Use --responsive-colors to let the SVG switch between measured light/dark appearances.
@@ -525,8 +526,9 @@ async function main(): Promise<void> {
     process.stdout.write(usage);
     return;
   }
-  if ((values.exclude || values.recursive) && command !== 'validate')
-    throw new Error('--exclude and --recursive apply to validate.');
+  const batchCommand = command === 'render' || command === 'validate';
+  if ((values.exclude || values.recursive) && !batchCommand)
+    throw new Error('--exclude and --recursive apply to render or validate.');
   if (values.braille && command !== 'render') throw new Error('--braille applies to render.');
   if (command === 'sprite') {
     if (!input || input === '-' || positionals.length !== 2) throw new Error('sprite requires one local image file.');
@@ -1025,7 +1027,7 @@ async function main(): Promise<void> {
     await writeOutput(JSON.stringify(schema, null, 2) + '\n', values.output, values.overwrite);
     return;
   }
-  if (!input || command !== 'validate' && positionals.length !== 2 ||
+  if (!input || !batchCommand && positionals.length !== 2 ||
       !['compile', 'render', 'validate', 'obfuscate'].includes(command)) {
     throw new Error('Use inkstick validate, compile or render with one input file. See --help.');
   }
@@ -1073,7 +1075,7 @@ async function main(): Promise<void> {
       }
       : undefined;
   type Validation = { kind: string; ok: boolean; diagnostics: Diagnostic[] };
-  const runInput = async (input: string): Promise<Validation | undefined> => {
+  const runInput = async (input: string, outputDirectory = values['output-dir']): Promise<Validation | undefined> => {
     const rawSource = await readSource(input, sourceDecoder);
     const appeared = overrideAppearance && typeof rawSource !== 'string' ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
     const source = selectGraphviz && typeof appeared !== 'string' ? applyDefaultGraphviz(appeared) : appeared;
@@ -1084,7 +1086,7 @@ async function main(): Promise<void> {
         : runtimeFlag ? '--' + runtimeFlag + ' requires text input.'
           : sourceTheme !== undefined ? '--source-theme requires text source.' : 'Include options require text input.');
     const requestedPacket = Boolean(values['document-set'] || values.document !== undefined ||
-      values['output-dir'] !== undefined || isDocumentSetInput(source));
+      outputDirectory !== undefined || isDocumentSetInput(source));
     const requestedCollection = requestedPacket || selected;
     // Plain compact input may refer to a local image without any
     // preprocessing directive. Use the same capture path as includes.
@@ -1120,9 +1122,9 @@ async function main(): Promise<void> {
     if (html) {
       const { pages, ...selection } = exportSelection();
       if (pages === 'all') throw new RangeError('HTML has one classifier catalog per document; visual grids do not split catalogs.');
-      if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
+      if (values.output && outputDirectory) throw new Error('Choose -o PATH or --output-dir PATH.');
       const requestedPath = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.html');
-      const directory = values['output-dir'] ?? (requestedPath && dirname(requestedPath));
+      const directory = outputDirectory ?? (requestedPath && dirname(requestedPath));
       if (directory === undefined) throw new Error('Linked HTML catalogs need -o PATH or --output-dir PATH for their pages and assets.');
       const checked = automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input });
       if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
@@ -1147,7 +1149,7 @@ async function main(): Promise<void> {
     }
 
     if (freshness && metadata !== false && (format === 'svg' || format === 'png')) {
-      if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
+      if (values.output && outputDirectory) throw new Error('Choose -o PATH or --output-dir PATH.');
       const packet = requestedPacket || automatic?.collection === true;
       if (automatic && !automatic.ok) throw new DiagramError(automatic.diagnostics, automatic.logs);
       const single = packet ? undefined : initial ?? validate(source);
@@ -1163,7 +1165,7 @@ async function main(): Promise<void> {
         await renderFreshFiles(checked.documentSet, {
           ...exportSelection(), format, renderer, smetana, graphviz, path, pngPresentation,
           scale: values.scale === undefined ? 1 : Number(values.scale),
-          outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
+          outputDirectory: outputDirectory, collection: packet, explicitOutput: values.output !== undefined,
         }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
         row => process.stderr.write(formatDiagnostic(row) + '\n'), message => process.stderr.write(message + '\n'));
         return;
@@ -1178,8 +1180,8 @@ async function main(): Promise<void> {
         await writeOutput(JSON.stringify(checked.documentSet, null, 2) + '\n', values.output, values.overwrite);
         return;
       }
-      if (values.output && values['output-dir']) throw new Error('Choose -o PATH or --output-dir PATH.');
-      const target = values['output-dir'] ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
+      if (values.output && outputDirectory) throw new Error('Choose -o PATH or --output-dir PATH.');
+      const target = outputDirectory ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
       const name = values.output ?? (input === '-' ? 'diagram' : input);
       const options: DocumentExportOptions = {
         format: z.enum(exportFormats).parse(format), renderer, metadata, smetana, graphviz, pngPresentation,
@@ -1307,26 +1309,38 @@ async function main(): Promise<void> {
     if (output) process.stderr.write(`Rendered ${width} × ${height}${units} → ${output}\n`);
   };
 
-  if (command !== 'validate') {
+  if (!batchCommand) {
     await runInput(input);
     return;
   }
   const selection = await selectCliInputs(positionals.slice(1), { exclude: values.exclude, recursive: values.recursive });
   if (selection.batch && values.output)
-    throw new Error('Multiple inputs need their own outputs. Omit -o when validating a batch.');
+    throw new Error('Multiple inputs need their own outputs. Use --output-dir for batch rendering.');
   const results: { file: string; ok: boolean; diagnostics: Diagnostic[] }[] = [];
   for (const file of selection.files) {
-    let result: Validation;
+    let result: Validation | undefined;
     try {
-      result = (await runInput(file))!;
+      // PlantUML Command line, “Output Directory”. A relative
+      // destination follows each input source in a batch.
+      // https://plantuml.com/command-line
+      const dir = selection.batch && values['output-dir'] !== undefined
+        ? resolve(dirname(file), values['output-dir']) : values['output-dir'];
+      result = await runInput(file, dir);
     } catch (error) {
       if (!selection.batch) throw error;
       const diagnostics: Diagnostic[] = error instanceof DiagramError ? error.diagnostics
         : error instanceof SourceDecodingError ? [error.diagnostic] : [
           { severity: 'error', code: 'cli-input', path: '$', message: error instanceof Error ? error.message : String(error) },
         ];
+      if (command === 'render') {
+        process.exitCode = 1;
+        process.stderr.write(values.json ? JSON.stringify({ ok: false, file, diagnostics }) + '\n' :
+          file + ': ' + diagnostics.map(formatDiagnostic).join('\n') + '\n');
+        continue;
+      }
       result = { kind: 'diagram', ok: false, diagnostics };
     }
+    if (!result) continue;
     const { ok, diagnostics, kind } = result;
     if (!ok) process.exitCode = 1;
     if (selection.batch) results.push({ file, ok, diagnostics });
@@ -1336,7 +1350,7 @@ async function main(): Promise<void> {
       if (!ok) for (const row of diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
     }
   }
-  if (values.json && selection.batch)
+  if (values.json && selection.batch && command === 'validate')
     process.stdout.write(JSON.stringify({ ok: results.every(row => row.ok), results }, null, 2) + '\n');
 }
 
