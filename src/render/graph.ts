@@ -769,23 +769,34 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     ({ edgeIndex, point: { ...positions.get(waypoint.junction)!.point } }));
   const relationshipNotes = new Set(diagram.nodes.flatMap(node =>
     node.attachment && 'edge' in node.attachment && !node.attachment.floating ? [node.attachment.edge] : []));
-  // UML 2.5.1 §§7.8.2.5 and 11.5.4. Preserve a Comment or
-  // AssociationClass tether at the unranked route itself. Its virtual
-  // contact does not enter the provider's ranked edge requests.
+  // UML 2.5.1 §§7.8.2.5 and 11.5.4. Fit a Comment or box attachment
+  // to the measured relationship. PlantUML's “norank” layout option
+  // lets the tether stay out of the provider's ranked edge requests.
   // https://www.omg.org/spec/UML/2.5.1/PDF
-  for (const edgeIndex of independent) {
-    const placed = edges[edgeIndex]!;
+  // https://plantuml.com/layout-engines
+  for (const [edgeIndex, placed] of edges.entries()) {
     const edge = placed.edge;
+    const independentAttachment = edge.associationAttachment?.rankConstraint === false;
+    if (!independentAttachment && !independent.has(edgeIndex)) continue;
     const box = associationBox(edge);
     const classifier = box && nodeIndex.get(box);
-    const hasNote = edge.id !== undefined && relationshipNotes.has(edge.id);
+    const hasNote = independent.has(edgeIndex) && edge.id !== undefined && relationshipNotes.has(edge.id);
     if (!classifier && !hasNote) continue;
     const point = relationshipRouteMiddle(placed.points);
     if (hasNote) noteAnchors.push({ edgeIndex, point: { ...point } });
     if (classifier) {
       const ancestry = new Set<string>();
-      for (let owner: PlacedNode | undefined = classifier; owner && !ancestry.has(owner.node.id);
-        owner = owner.node.parent ? nodeIndex.get(owner.node.parent) : undefined) ancestry.add(owner.node.id);
+      const origins: (PlacedNode | undefined)[] = [classifier];
+      // An unranked annotation can start inside either endpoint's
+      // enclosing package. Permit the route to leave those frames.
+      if (edge.associationAttachment) for (const endpoint of [edge.from, edge.to]) {
+        const parent = nodeIndex.get(endpoint.split('.', 1)[0]!)?.node.parent;
+        if (parent) origins.push(nodeIndex.get(parent));
+      }
+      for (const start of origins) {
+        for (let owner = start; owner && !ancestry.has(owner.node.id);
+          owner = owner.node.parent ? nodeIndex.get(owner.node.parent) : undefined) ancestry.add(owner.node.id);
+      }
       const obstacles = nodes.filter(node => !ancestry.has(node.node.id));
       const points = routeIndependentEdge({ ...point, width: 0, height: 0 }, classifier, obstacles);
       associationClassLinks.push({ edgeIndex, classifier: classifier.node.id, points });

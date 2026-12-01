@@ -2170,6 +2170,10 @@
                         ]
                       }
                     ]
+                  },
+                  "rankConstraint": {
+                    "type": "boolean",
+                    "const": false
                   }
                 },
                 "required": [

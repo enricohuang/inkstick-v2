@@ -39,6 +39,14 @@ relationship available. Drawing XMI retains the attachment as passive
 metadata, and the Class HTML catalog includes the attached box in the
 relationship's references.
 
+Set `associationAttachment.rankConstraint` to `false` when the box
+already has a position in the surrounding layout. The renderer ranks the
+primary relationship as usual and routes the tether after measuring its
+contact. Run `npm run examples -- association-tether-rank` to see a
+tether between two packages.
+
+[Independent rank example](../examples/association-tether-rank.json) · [PlantUML Layout Engines and Options, norank](https://plantuml.com/layout-engines)
+
 In compact Class or Object source, declare both endpoints, then write
 `(Sender, Receiver) .. Box` with a space before the tether. An optional
 colon caption labels the tether. Use dots for dashed ink or hyphens for

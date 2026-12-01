@@ -1,0 +1,14 @@
+{
+  "type": "class",
+  "title": "Parcel trace and archive",
+  "direction": "right",
+  "nodes": [
+    { "id": "Intake", "kind": "package", "label": "Intake" },
+    { "id": "Archive", "kind": "package", "label": "Archive" },
+    { "id": "Parcel", "kind": "class", "label": "Parcel", "parent": "Intake" },
+    { "id": "Scan", "kind": "class", "label": "Scan record", "parent": "Intake" },
+    { "id": "Receipt", "kind": "class", "label": "Archive receipt", "parent": "Archive" }
+  ],
+  "edges": [{ "id": "Check", "from": "Parcel", "to": "Scan", "kind": "association", "label": "recorded by",
+    "associationAttachment": { "node": "Receipt", "rankConstraint": false, "label": "archive link", "style": { "color": "teal" } } }]
+}

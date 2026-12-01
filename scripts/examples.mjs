@@ -275,6 +275,7 @@ const exampleEntries = [
   ['relationship-reading', 'relationship-reading.ink'],
   ['association-class', 'association-class.json'],
   ['association-tether-ends', 'association-tether-ends.json'],
+  ['association-tether-rank', 'association-tether-rank.json'],
   ['association-box', 'association-box.json'],
   ['association-tether-paint', 'association-tether-paint.json'],
   ['association-tether-interfaces', 'association-tether-interfaces.json'],
