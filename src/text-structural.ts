@@ -594,7 +594,6 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let interfaceBody = false;
   let body = false;
   let classArrow = false;
-  let anonymousInterface = false;
   let diamondDeclared = false;
   let sheetOrientation = false;
   let dottedLinks = false;
@@ -603,6 +602,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let wholeView = false;
   let layoutGrouping = false;
   const mixing = hasCompactMixing(lines);
+  const anonymousInterface = hasStructuralDirective(lines, value => {
+    const stem = readAnonymousInterface(value);
+    return stem !== undefined && !stem.viewSelector;
+  });
   let sequenceContext: boolean | undefined;
   for (const raw of lines) {
     const value = raw.trim();
@@ -628,10 +631,9 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       noteBody = note === 'block';
       continue;
     }
-    if (readAnonymousInterface(value)) {
-      anonymousInterface = true;
-      continue;
-    }
+    const stem = readAnonymousInterface(value);
+    if (stem?.viewSelector) wholeView = true;
+    if (stem) continue;
     if (structuralSheetDirection(value)) {
       sheetOrientation = true;
       continue;
@@ -687,7 +689,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // An implicit State declaration competes with structural visual
     // scopes. A preceding [*] or explicit State header already
     // selects its own grammar before this declaration is reached.
-    if (keyword === 'state') return mixing || usesDescriptionDeclaration(lines, structuralStencilNames) ? 'class' : 'state';
+    if (keyword === 'state') return mixing || anonymousInterface || usesDescriptionDeclaration(lines, structuralStencilNames) ? 'class' : 'state';
     if (boxKeyword) {
       const stencil = structuralDeclaration(declarationPrefix, true);
       if (stencil && !stencil.issue) {
@@ -817,8 +819,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
         /^[\w-]+\s+(?:[-.]{1,2}\|>|<\|[-.]{1,2})\s+/.test(value)) classArrow = true;
   }
   if (mixing) return 'class';
-  if (anonymousInterface && !precedingParticipant && !deployment && !useCase && !component && !actor && !boxStencilsUsed)
-    return 'class';
+  // PlantUML Class “Lollipop interface”. A written stem selects the
+  // Class reader for an inferred view, including an existing Object or
+  // Map. The explicit diagram-family directive above remains decisive.
+  // https://plantuml.com/class-diagram
+  if (anonymousInterface && !precedingParticipant) return 'class';
   if (!deployment && !useCase && !component && !object && hasJson) {
     const joinsImplicitClassifier = lines.some(raw => {
       const link = structuralRelationship(raw.trim())?.groups;
@@ -1642,6 +1647,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const anonymous = readAnonymousInterface(value);
     if (anonymous) {
+      if (anonymous.viewSelector) {
+        diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$', location,
+          message: 'This anonymous-looking remove/restore selector matches no element.' }, lines));
+        continue;
+      }
       const at = (offset: number) => ({ ...location, column: location.column + offset });
       const stemAt = at(anonymous.stem.offset);
       if (type !== 'class') return fail('Anonymous lollipop declarations require a class view.',
@@ -3787,7 +3797,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const instance = from.kind === 'object' || to.kind === 'object';
-    const inferredRealization = kind === 'realization' && edge.realizationType === undefined;
+    // UML 2.5.1 §7.7.3.4 gives Realization two NamedElements. A source
+    // lollipop can preserve an existing InstanceSpecification as its
+    // client. Ordinary instance arrows still lower to typed link views.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const lollipop = to.kind === 'interface' && to.interfaceNotation === 'circle' && !to.classifierSymbol;
+    const inferredRealization = kind === 'realization' && edge.realizationType === undefined && !lollipop;
     if (instance && (kind === 'composition' || kind === 'aggregation' || kind === 'generalization' || inferredRealization)) {
       // UML 2.5.1 §§9.2 and 9.8 distinguish a Classifier from an
       // InstanceSpecification. Only carry the source symbol on an instance link.

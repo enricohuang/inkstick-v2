@@ -22,6 +22,7 @@ export function readAnonymousInterface(value: string): {
   leftRole?: Token;
   rightRole?: Token;
   stereotypes: Token[];
+  viewSelector: boolean;
 } | undefined {
   const match = statement.exec(value);
   if (!match) return;
@@ -30,10 +31,13 @@ export function readAnonymousInterface(value: string): {
   const optional = (key: string): Token | undefined => groups[key] === undefined ? undefined : token(key);
   const shaft = token('stem');
   const onLeft = shaft.value.startsWith('()');
+  const viewSelector = onLeft && /^(?:remove|restore)$/i.test(groups.left!)
+    && !groups.leftRole && !groups.leftStereotype;
   return {
     name: token(onLeft ? 'left' : 'right'), owner: token(onLeft ? 'right' : 'left'),
     stem: shaft, length: shaft.value.length - 2, onLeft,
     caption: optional('caption'), leftRole: optional('leftRole'), rightRole: optional('rightRole'),
     stereotypes: ['leftStereotype', 'rightStereotype'].filter(key => groups[key] !== undefined).map(token),
+    viewSelector,
   };
 }

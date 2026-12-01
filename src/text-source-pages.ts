@@ -10,6 +10,7 @@ import { opensClassifierMembers, sourceLines } from './text-source.js';
 import { timingFamily, timingHeader } from './text-timing.js';
 import { workflowFamily } from './text-workflow.js';
 import { extractSubdiagrams } from './text-subdiagrams.js';
+import { readAnonymousInterface } from './text-anonymous-interface.js';
 
 interface SourcePage {
   source: string;
@@ -21,7 +22,7 @@ const wrapper = /^@(?:start|end)uml$/i;
 const edition = /^uml\s+\d+\.\d+(?:\.\d+)?$/i;
 const pageMarker = (value: string) => {
   const match = /^newpage(?:\s+(.*))?$/i.exec(value);
-  return match !== null && !/^[-.:<>]/.test(match[1]?.trimStart() ?? '');
+  return match !== null && !/^[-.:<>]/.test(match[1]?.trimStart() ?? '') && !readAnonymousInterface(value);
 };
 
 const location = (rows: readonly string[], index: number): SourceLocation =>

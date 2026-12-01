@@ -185,6 +185,7 @@ const exampleEntries = [
   ['compact-interface-source', 'compact-interface-source.ink'],
   ['anonymous-class-interfaces', 'anonymous-class-interfaces.ink'],
   ['anonymous-interface-captions', 'anonymous-interface-captions.ink'],
+  ['anonymous-object-interface', 'anonymous-object-interface.ink'],
   ['compact-interface-fills', 'compact-interface-fills.json'],
   ['graph-logical-length', 'graph-logical-length.json'],
   ['class-compound-endpoints', 'class-compound-endpoints.ink'],

@@ -18,12 +18,21 @@ visibility glyph, while the final `>` stays in the caption text. One
 endpoint stereotype is accepted with a located warning and has no
 effect on the interface's model or styles.
 
+An existing Object or Map can own the stem in an inferred Class view.
+It keeps its instance kind and supplies the client of a generic
+Realization. A visual container admitted through `allowmixing` uses a
+presentation connection. Caption words such as `port` and `newpage`
+retain their literal spelling. Bare `remove` and `restore` in the
+left caption position select a view command and report no match.
+
 ```sh
 npm run examples -- anonymous-class-interfaces
 npm run examples -- anonymous-interface-captions
+npm run examples -- anonymous-object-interface
 ```
 
 [Parcel gate example](../examples/anonymous-class-interfaces.ink)
 · [Visibility and end captions](../examples/anonymous-interface-captions.ink)
+· [Object with an anonymous interface](../examples/anonymous-object-interface.ink)
 · [PlantUML Class, Lollipop interface and Changing arrows orientation](https://plantuml.com/class-diagram)
 · [OMG UML 2.5.1 §10.4.4, Interface notation](https://www.omg.org/spec/UML/2.5.1/PDF)

@@ -41,7 +41,7 @@ test('earlier whole references may own a stem and later declarations stay locate
   const forward = compileText('Reader ()- Gate\nclass Gate');
   assert.ok(!forward.ok);
   assert.deepEqual(forward.diagnostics[0].location, { line: 1, column: 12 });
-  const pure = compileText('component Gate\nReader ()- Gate');
+  const pure = compileText('diagram component\ncomponent Gate\nReader ()- Gate');
   assert.ok(!pure.ok);
   assert.equal(pure.diagnostics[0].code, 'text-unsupported');
 });
