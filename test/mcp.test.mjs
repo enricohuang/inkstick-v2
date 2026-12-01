@@ -45,6 +45,20 @@ test('live source notation discovery exposes resources and respects the selected
   assert.deepEqual(current.cliBatch.patterns, ['*', '?', '**']);
 });
 
+test('canonical model fields, native formats and output options are discoverable over stdio', async () => {
+  const discovery = (await call('notations', { umlVersion: '2.5.1' })).structuredContent;
+  assert.ok(discovery.graph.nodeFields.includes('qualifiedName'));
+  assert.ok(discovery.graph.edgeFields.includes('implementationBinding'));
+  assert.ok(discovery.graph.edgeStyleFields.includes('headGradient'));
+  assert.deepEqual(discovery.graph.implementationBindings.kinds, ['deployment', 'implementation', 'residence']);
+  assert.deepEqual(discovery.graph.namespaceLayout.values, ['nested', 'compact']);
+  assert.ok(discovery.sequence.messageFields.includes('receiveAt'));
+  assert.ok(discovery.sequence.participantFields.includes('headerUnderline'));
+  assert.deepEqual(discovery.documentSets.entryFields, ['id', 'sourceId', 'outputName', 'sourcePage', 'diagram']);
+  assert.ok(discovery.nativeSemantics.formats.includes('inkstick.uml-source-query'));
+  assert.equal(discovery.exports.imageMap.units, 'PNG pixels');
+});
+
 test('MCP validation and render refusals retain physical source diagnostics', async () => {
   const bad = '  participant ';
   const { ok, diagnostics } = validate(bad);

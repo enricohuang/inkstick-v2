@@ -1,4 +1,5 @@
 import { mcpLayoutTraces } from './mcp-layout-traces.js';
+import { graphModelDiscovery, sequenceModelDiscovery } from './mcp-model-discovery.js';
 import { richTextDiscovery, timingDiscovery } from './mcp-source-discovery.js';
 import { graphvizProcessOptions, type GraphvizProcessOptions } from './render/graphviz-process.js';
 import type { SmetanaOptions } from './render/smetana-runtime.js';
@@ -295,6 +296,16 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         staticValidation: getNativeStaticValidationCapabilities(),
         classViewTool: 'inkstick_semantic_render',
         inspectTool: 'inkstick_semantic_inspect',
+        inspectionTool: 'inkstick_semantic_inspect',
+        formats: ['inkstick.uml-model', 'inkstick.uml-workspace', 'inkstick.uml-diagrams', 'inkstick.uml-source-query'],
+        sourceCatalogs: [{
+          profile: uml22SourceCatalogProfile, nativeVersion: '2.2', scope: 'unmerged-source-metadata',
+          semanticPackageMergeImplemented: false, reference: 'docs/metamodel.md',
+        }],
+        fullModelValidation: false,
+        nativeConformance: 'unverified',
+        umlDiagramInterchange: false,
+        execution: false,
         sourceInspection: {
           profile: uml22SourceCatalogProfile, inputFormat: 'inkstick.uml-source-query',
           metadataOnly: true, assemblyLevels: ['L0', 'L1', 'L2', 'L3', 'LM'], runtimeAssembledModelAdmission: false,
@@ -342,6 +353,9 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         'Full UML conformance requires more than matching the available diagram vocabulary.',
       ],
       documentSets: {
+        ...textCapabilities.documentSets,
+        gaps: ['Additional source envelope and document export formats'],
+        includeSources: preprocessingCapabilities.moduleSelectors,
         format: 'document-set', version: 1, schemaTool: 'inkstick_schema',
         input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],
         maximumExports: 64, maximumRasterPixels: 64000000,
@@ -382,6 +396,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       statementReaders: textCapabilities.statementReaders,
       declarationOperands: textCapabilities.declarationOperands,
       sequence: {
+        ...sequenceModelDiscovery,
         paints: textCapabilities.sequenceLifelinePaints,
         framePlacement: textCapabilities.sequenceFramePlacement,
         pagination: textCapabilities.sequencePages,
@@ -402,6 +417,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         }),
       },
       graph: {
+        ...graphModelDiscovery,
         inlineJson: textCapabilities.inlineJson,
         packageStyles: textCapabilities.packageStyles,
         packagePromotions: textCapabilities.packagePromotions,
@@ -477,6 +493,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       },
       text: {
         ...textCapabilities,
+        version: 1, maxCharacters: maxTextLength,
         types: textCapabilities.types.filter(type => selected.profile.diagramTypes.includes(type)),
         examples: Object.fromEntries(textCapabilities.types.filter(type => selected.profile.diagramTypes.includes(type))
           .map(type => [type, textCapabilities.examples[type]])),
@@ -503,7 +520,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         field: 'diagnosticView', kind: 'graphviz', source: 'Standalone testdot',
         canonical: { type: 'class', emptyView: true, nodes: [], edges: [], diagnosticView: { kind: 'graphviz' } },
         runtime: 'Bundled Graphviz or trusted server startup options',
-        result: 'diagnosticReport with runtime identity and located diagnostics', reference: 'docs/diagnostic-views.md',
+        result: 'diagnosticReport with runtime identity and located diagnostics',
+        freshness: textCapabilities.diagnosticViews.freshness, reference: 'docs/diagnostic-views.md',
       },
       renderers: {
         default: 'inkstick', supported: rendererNames,
@@ -521,6 +539,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       sourceFreshness: {
         formats: ['svg', 'png'], tool: 'inkstick_check_freshness', cli: 'render --skip-fresh',
         maxImageBytes: maxMcpImageBytes, reference: 'docs/source-freshness.md',
+        semantics: 'Compare passive source, model, renderer build, raster scale and page receipts.',
       },
       sourceCodecs: {
         encodings: plantUmlSourceEncodings, decodeForms: ['deflate', '~0', '~1', 'unprefixed-zlib', '~h'],
@@ -530,6 +549,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       exports: {
         png: { presentations: pngPresentations, option: 'braille: true with format: png', reference: 'docs/braille-png.md' },
         formats: exportFormats,
+        imageMap: { format: 'map', units: 'PNG pixels', reference: 'docs/image-maps.md',
+          semantics: 'Shared measured hyperlink regions follow the image geometry.' },
         pdf: { reference: 'docs/pdf-export.md', vector: true, units: 'PDF points (1/72 inch)',
           metadata: 'Passive JSON attachments', text: 'Selectable authored captions' },
         latex: { reference: 'docs/latex-export.md', formats: ['latex', 'latex:nopreamble'],
