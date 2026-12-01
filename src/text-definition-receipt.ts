@@ -37,8 +37,8 @@ export function definitionReceipt(
   header: string, start: SourceLocation, expanded: PreprocessedSource,
 ): { reader: string; compilation: Extract<TextCompilation, { ok: true }>; expanded: PreprocessedSource } {
   const svgOptions = expanded.svgOptionDirectives ?? [];
-  const handwritten = expanded.lines.filter(handwrittenOption);
-  const lines = handwritten.length ? expanded.lines.filter(row => !handwrittenOption(row)) : expanded.lines;
+  const handwritten = expanded.handwrittenOptionDirectives ?? expanded.lines.filter(handwrittenOption);
+  const lines = expanded.handwrittenOptionDirectives ? expanded.lines : expanded.lines.filter(row => !handwrittenOption(row));
   const diagnostics = [...expanded.diagnostics];
   for (const row of [...svgOptions, ...handwritten]) {
     const leading = row.raw.length - row.raw.trimStart().length;

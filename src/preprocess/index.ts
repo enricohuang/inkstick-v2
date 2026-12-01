@@ -1,6 +1,7 @@
 import { sliceSourceSpans, sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from '../diagnostics.js';
 import { sourceLines } from '../text-source.js';
 import { svgCaptionCommand } from '../text-svg-options.js';
+import { handwrittenOptionCommand } from '../text-handwritten.js';
 import { physicalLines, SourceReadError, type PhysicalLine, type ReaderLine } from './source.js';
 import { scanCallArguments } from './call-arguments.js';
 import { configurationDiagnostic, configurationLimits, configuredRows, snapshotConfigurations } from './configurations.js';
@@ -159,6 +160,7 @@ function* expand(
   sources[options.sourceName ?? '<input>'] = source;
   const lines: PreprocessedSource['lines'] = [];
   const svgOptionDirectives: ExpandedLine[] = [];
+  const handwrittenOptionDirectives: ExpandedLine[] = [];
   const diagnostics: Diagnostic[] = [];
   const logs: PreprocessedSource['logs'] = [];
   let variables: VariableScope;
@@ -177,6 +179,7 @@ function* expand(
   const snapshot = (): PreprocessedSource => ({
     source: lines.map(line => line.raw).join('\n'), lines, sources, logs, diagnostics: diagnostics.map(locate),
     ...(svgOptionDirectives.length && { svgOptionDirectives }),
+    ...(handwrittenOptionDirectives.length && { handwrittenOptionDirectives }),
   });
 
   function warn(code: string, message: string, hint: string, location: SourceLocation, trace: SourceLocation[]): void {
@@ -790,6 +793,15 @@ function* expand(
               : 'Preprocessing assertion failed.';
             failure(message, token, trace, 'text-syntax', 'Correct the input or assertion condition.');
           }
+          continue;
+        }
+        if (handwrittenOptionCommand.test(trimmed)) {
+          if (!trimmed.startsWith('!option')) failure('The !option command must use lowercase spelling.', token, trace,
+            'text-syntax', 'Write !option handwritten true or false; option names and Boolean words retain their own case rules.');
+          // PlantUML's drawing option runs during expansion, including
+          // when an active include or callable emits it inside a body.
+          // https://plantuml.com/handwritten
+          emitRows(yield* interpolate(row, 0, trace), handwrittenOptionDirectives);
           continue;
         }
         if (svgCaptionCommand.test(trimmed)) {

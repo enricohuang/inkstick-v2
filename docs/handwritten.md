@@ -15,3 +15,16 @@ npm run examples -- handwritten-class
 ```
 
 [Handwritten cargo record](../examples/handwritten-class.json) · [PlantUML handwritten diagram style](https://plantuml.com/handwritten)
+
+Use `!option handwritten true` or `!option handwritten false` in
+compact source. Active directives are applied in preprocessing order.
+The last directive in an envelope controls its drawing. Directives
+inside a body, include or callable leave no caption row and keep
+their written source locations.
+
+```sh
+npm run examples -- source-handwritten-class
+inkstick compile examples/source-handwritten-class.ink
+```
+
+[Compact seal record](../examples/source-handwritten-class.ink)

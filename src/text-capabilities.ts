@@ -137,6 +137,12 @@ export const textCapabilities = Object.freeze({
     semantics: 'Display captions support shared rich runs and blocks. Source identities and relationship operands remain distinct from display text.',
     reference: 'docs/rich-text.md',
   },
+  handwritten: {
+    canonical: 'exportOptions.handwritten',
+    source: '!option handwritten true|false',
+    semantics: 'The last active option selects the default outline pen for its diagram. Physical origins survive includes and callable expansion.',
+    reference: 'docs/handwritten.md',
+  },
   styles: {
     canonical: ['style', 'styleRules'],
     properties: sourceLanguage.cssProperties,

@@ -1,5 +1,6 @@
 import { captureDefinition, definitionReceipt } from './text-definition-receipt.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
+import { applySourceHandwrittenOptions } from './text-handwritten.js';
 import { definitionKey, type SourceDefinition } from './preprocess/definitions.js';
 import type { PhysicalLine } from './preprocess/source.js';
 import type { IncludeSource } from './preprocess/types.js';
@@ -157,6 +158,8 @@ function* compilePacket(
         continue;
       }
       if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
+      if (expanded && !definition) for (const row of applySourceHandwrittenOptions(compiled.input, located.sourceMap, expanded))
+        diagnostics.push({ ...row, path: path(row.path) });
       const captured = captureSourceImages({ ...compiled, sourceMap: located.sourceMap, diagnostics: [], preprocessed: expanded },
         source, { ...options, configurations }, libraries, asynchronousImages);
       for (const row of captured.diagnostics) diagnostics.push({ ...row, path: path(row.path) });

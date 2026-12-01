@@ -2,6 +2,7 @@ import { compileLegacyWorkflow, legacyWorkflowFamily } from './text-legacy-workf
 import { outsideGraphNoteBodies } from './text-graph-notes.js';
 import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
+import { applySourceHandwrittenOptions } from './text-handwritten.js';
 import { applySourceSvgOptions, readSourceSvgOptions } from './text-svg-options.js';
 import { captureLayoutSource, captureSequencePlacementSources, rememberAuthoring } from './authoring-context.js';
 import { locateDisplayDiagnostic, selectsCreole } from './display-text.js';
@@ -106,7 +107,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
       ...(compiled.sourceMap && { sourceMap: located.sourceMap }),
     };
     const liveReport = 'nodes' in compiled.input && compiled.input.diagnosticView;
-    if (liveReport) for (const row of [...expanded.svgOptionDirectives ?? [], ...expanded.handwrittenOptionDirectives ?? []]) {
+    if (liveReport) for (const row of expanded.svgOptionDirectives ?? []) {
       const location = sourceSpanLocation(row.origins, 0) ?? row.location;
       diagnostics.push({ severity: 'warning', code: 'text-diagnostic-noop', path: 'diagnosticView', location,
         message: 'Standalone testdot ignores this presentation option.', hint: 'Use canonical JSON to style the report.' });
@@ -115,6 +116,7 @@ function lowerText(source: string, ready: ReadyText, outcome?: PreprocessResult,
     if (svg && 'diagnostic' in svg) return { ok: false, diagnostics: [...diagnostics, svg.diagnostic],
       ...(expanded.logs.length && { logs: expanded.logs }) };
     if (svg) applySourceSvgOptions(compiled.input, located.sourceMap, svg);
+    diagnostics.push(...applySourceHandwrittenOptions(compiled.input, located.sourceMap, expanded));
     rememberAuthoring(compiled.input, source, reader, 0, sourceLines(reader).length, undefined, document.scope, undefined,
       captureLayoutSource(located.sourceMap, lines, file => expanded.sources[file]),
       compiled.input.type === 'sequence' ? captureSequencePlacementSources(located.sourceMap, lines, file => expanded.sources[file]) : undefined);
