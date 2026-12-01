@@ -24,4 +24,16 @@ relationship available. Drawing XMI retains the attachment as passive
 metadata, and the Class HTML catalog includes the attached box in the
 relationship's references.
 
+In compact Class or Object source, declare both endpoints, then write
+`(Sender, Receiver) .. Box` with a space before the tether. An optional
+colon caption labels the tether. Use dots for dashed ink or hyphens for
+solid ink. The tuple selects the latest preceding relationship between
+its endpoints and preserves its written direction. If there is no
+preceding relationship, it creates one. A compatible attached Class in
+the same scope becomes a formal AssociationClass. An attached Object
+keeps its instance identity.
+
+Run `npm run examples -- association-tuple-source` for the compact Class
+example. [Association tuple source](../examples/association-tuple-source.ink)
+
 [Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)

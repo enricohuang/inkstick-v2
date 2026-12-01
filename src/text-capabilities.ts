@@ -71,6 +71,11 @@ export const textCapabilities = Object.freeze({
     'port declarations and owned connector ends', 'stereotype labels and spots',
     'Class and description links', 'stereotype-qualified and named appearance rules',
   ],
+  associationAttachments: {
+    source: '(Sender, Receiver) .. Box : optional caption',
+    canonical: 'associationAttachment refers to the displayed box. A formal association-class may also bind to the path.',
+    reference: 'docs/association-boxes.md',
+  },
   state: [
     'scoped initial/final/history symbols', 'composite states', 'trigger/guard/effect transitions',
     'nested concurrent regions', 'qualified orthogonal History views', 'measured routing at choice and junction symbols',

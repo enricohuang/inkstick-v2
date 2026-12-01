@@ -30,6 +30,7 @@ import {
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
+import { readAssociationTuple } from './text-association-tuples.js';
 import { readRelationshipPaint } from './text-relationship-paint.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
 import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
@@ -275,6 +276,10 @@ function structuralRelationship(
     if (token?.[2] && /^\s+(?:\[\[|<<)/.test(value.slice(right[0] + token[0].length))) return null;
   }
   if (plain) return plain;
+  if (extendedNames && value.includes('"')) {
+    const quoted = rowCaptionedRelationship.exec(value);
+    if (quoted?.groups && [quoted.groups.left, quoted.groups.right].some(name => name?.startsWith('"'))) return quoted;
+  }
   const qualified = value.includes('[') ? qualifiedRelationship.exec(value) : null;
   if (hasQualifiers(qualified?.groups)) return qualified;
   const captioned = value.includes('"') ? captionedRelationship.exec(value) : null;
@@ -914,6 +919,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const extendedEndpoints = portReader || type === 'use-case' || type === 'state' || classifierNotationReader;
   const nodes: DiagramNode[] = [];
   const edges: DiagramEdge[] = [];
+  const associationTuples: { left: string; right: string; box: number; inferred: boolean; edgeCount: number;
+    source: NonNullable<ReturnType<typeof readAssociationTuple>>; location: SourceLocation }[] = [];
   const relationshipNotes: { note: DiagramNode; index: number; relationship: number;
     position: NonNullable<DiagramNode['attachment']>['position']; at: SourceLocation }[] = [];
   type DeferredClause = {
@@ -1347,6 +1354,25 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
 
+    const association = !body && classRows && readAssociationTuple(value, location);
+    if (association) {
+      const known = ({ name }: typeof association.left) => namesAtScope(name) ?? (namespaceSeparator
+        ? ids.get(findRelativePath(name.split(namespaceSeparator), currentOwner()) ?? '') : undefined);
+      const left = known(association.left), right = known(association.right);
+      if (left === undefined || right === undefined) return fail('An association tuple requires earlier endpoint identities.',
+        'Declare or reference both endpoints before the tuple.', { location: (left === undefined ? association.left : association.right).at });
+      if (association.shaft.length > 8000) return fail('This association tether exceeds the supported logical shaft span.',
+        'Use at most 8000 dots or dashes.', { location: association.shaftAt, code: 'text-unsupported' });
+      const target = association.box;
+      const prior = known(target);
+      const id = prior === undefined ? scopedReferenceId(target.name, target.written, target.at) ?? sourceNameId(target.name) : nodes[prior]!.id;
+      const box = prior ?? addNode(id, target.at, target.written.startsWith('"') || id !== target.name ? target.name : undefined, 'class');
+      if (prior === undefined) nodes[box]!.kind = 'class';
+      associationTuples.push({ left: nodes[left]!.id, right: nodes[right]!.id, box, inferred: prior === undefined, edgeCount: edges.length,
+        source: association, location });
+      continue;
+    }
+
     const graphNote = !body && readGraphNote(lines, index, value, location);
     if (graphNote) {
       if ('issue' in graphNote) {
@@ -1572,7 +1598,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Use an unambiguous namespace prefix for this declaration.', { location: origin });
     }
 
-    const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') || namedPackageScope && (qualifiedNamespaceInStatement.test(value) || syntax.inStatement.test(value)) || classRows && value.includes('::');
+    const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') ||
+      namedPackageScope && (qualifiedNamespaceInStatement.test(value) || syntax.inStatement.test(value)) || classRows && /::|"/.test(value);
     let connection = readStructuralConnection(value, extendedNames, configuredNamespace, type === 'state');
     // PlantUML Class “Changing arrows orientation” allows a direction
     // prefix to touch the target. Try its full span before accepting a
@@ -2314,6 +2341,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (earlier) {
         const at = { ...location, column: location.column + nameColumn - (declaration.quotedIdentity ? 1 : 0) };
+        if (declaration.kind === 'object' && associationTuples.some(tuple => tuple.inferred && tuple.box === prior))
+          return redeclaration(id, 'classifier', at);
         if (earlier.objectNotation === 'json') return redeclaration(id, 'json', at);
         if (diamondDeclaration !== (earlier.classifierSymbol === 'diamond'))
           return redeclaration(id, earlier.kind, at);
@@ -3283,6 +3312,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
   }
   const calloutRelations = new Set<number>();
+  const attachmentOutputClass = type === 'object' && associationTuples.some(tuple => nodes[tuple.box]!.kind === 'class');
   for (const [index, edge] of edges.entries()) {
     edge.from = portEndpoint(edge.from);
     edge.to = portEndpoint(edge.to);
@@ -3434,7 +3464,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.linkNotation = kind;
       edge.kind = 'link';
       sourceMap[`edges.${index}.linkNotation`] = sourceMap[`edges.${index}.layout`]!;
-    } else if ((type === 'object' || instance && edge.interfaces) && edge.kind === 'association') {
+    } else if ((type === 'object' && !attachmentOutputClass || instance && edge.interfaces) && edge.kind === 'association') {
       edge.kind = 'link';
     }
   }
@@ -3511,6 +3541,53 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.endNotation?.source === 'generalization' || edge.endNotation?.target === 'generalization' ||
       (type === 'package' && (endpointOwner(edge.from)?.kind === 'package' || endpointOwner(edge.to)?.kind === 'package'));
     for (const { end, caption } of captions) assignStructuralEndCaption(edge, end, caption, displayOnly, `edges.${index}`, sourceMap);
+  }
+  const typedAssociations = ['association', 'directed-association', 'composition', 'aggregation'];
+  const tetheredRelations = [...typedAssociations, 'link', 'dependency', 'realization', 'generalization'];
+  for (const { left, right, box: boxIndex, inferred, edgeCount, source, location } of associationTuples) {
+    const box = nodes[boxIndex]!;
+    if (inferred && box.kind === 'object') {
+      const point = sourceMap[`nodes.${boxIndex}.id`] ?? sourceMap[`nodes.${boxIndex}.kind`] ?? source.box.at;
+      return { ok: false, diagnostics: [withSourceContext({ severity: 'error', code: 'text-syntax', path: '$', location: point,
+        message: 'This declaration cannot replace the earlier classifier identity of "' + box.id + '".',
+        hint: 'Declare the object before its relationship box attachment.' }, lines)] };
+    }
+    const leftNode = nodes[ids.get(left)!]!, rightNode = nodes[ids.get(right)!]!;
+    let slot = edgeCount - 1;
+    for (; slot >= 0; slot--) {
+      const candidate = edges[slot]!;
+      if (tetheredRelations.includes(candidate.kind) &&
+        (candidate.from === left && candidate.to === right || candidate.from === right && candidate.to === left)) break;
+    }
+    let edge = edges[slot];
+    if (!edge || edge.associationClass || edge.associationAttachment) {
+      edge = edge ? { ...edge } : { from: left, to: right, kind: leftNode.kind === 'object' || rightNode.kind === 'object' ? 'link' : 'association' };
+      delete edge.id;
+      delete edge.associationClass;
+      delete edge.associationAttachment;
+      slot = edges.length;
+      edges.push(edge);
+      sourceMap[`edges.${slot}`] = location;
+      sourceMap[`edges.${slot}.from`] = source.left.at;
+      sourceMap[`edges.${slot}.to`] = source.right.at;
+    }
+    const path = `edges.${slot}`;
+    const formal = box.kind === 'class' && box.id !== left && box.id !== right && typedAssociations.includes(edge.kind) &&
+      leftNode.kind !== 'object' && rightNode.kind !== 'object' && box.parent === leftNode.parent && box.parent === rightNode.parent;
+    if (formal) {
+      box.kind = 'association-class';
+      edge.associationClass = box.id;
+      sourceMap[`${path}.associationClass`] = source.box.at;
+    }
+    const solid = source.shaft.startsWith('-');
+    if (!formal || source.label || solid) {
+      edge.associationAttachment = { node: box.id, ...(source.label && { label: source.label.text }),
+        ...(solid && { style: { line: 'solid' } }) };
+      const prefix = `${path}.associationAttachment`;
+      sourceMap[`${prefix}.node`] = source.box.at;
+      if (source.label) sourceMap[`${prefix}.label`] = source.label.location;
+      if (solid) sourceMap[`${prefix}.style.line`] = source.shaftAt;
+    }
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));
   pageStyles.finishSourceLinks();
@@ -3675,8 +3752,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sheetDirection === 'right') for (const edge of edges) {
     if (edge.layout) edge.layout.direction = lateralHint[edge.layout.direction];
   }
+  const outputType = attachmentOutputClass ? 'class' : type;
   const placement = lowerLegacyImplementationPlacement({
-    version: 1 as const, type, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
+    version: 1 as const, type: outputType, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(mixed && { mixedView: true as const }),
     ...(umlVersion !== undefined && { umlVersion }),
     ...(sheetDirection && { direction: sheetDirection }),
@@ -3692,5 +3770,5 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const location = sourceMap[`nodes.${node}`];
     if (location) sourceMap[`edges.${edge}`] = location;
   }
-  return { ok: true, input: placement.input, sourceMap, diagnostics, sourceStyleFamily: type };
+  return { ok: true, input: placement.input, sourceMap, diagnostics, sourceStyleFamily: outputType };
 }
