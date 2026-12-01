@@ -1380,7 +1380,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const association = !body && classRows && readAssociationTuple(value, location);
     if (association) {
-      if (association.issue) {
+      if ('issue' in association) {
         const { at, message, hint, code, endLocation, expected } = association.issue;
         return fail(message, hint, { location: at, ...(code && { code }), endLocation, expected });
       }

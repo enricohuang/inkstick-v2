@@ -6,11 +6,14 @@ import { readLinkStyleClasses } from './text-link-style-classes.js';
 import { compactDirection, compactDirectionPrefix } from './text-qualified-association.js';
 import { readRelationshipPaint } from './text-relationship-paint.js';
 import { sourceIdentity } from './text-source.js';
+import { readStructuralEndCaption } from './text-structural-ends.js';
 
 const quoted = String.raw`"(?:\\.|[^"\\])*"`;
 const name = String.raw`(?:${quoted}|(?:::)?[^\s,():]+(?:::[^\s,():]+)*)`;
 const boxSegment = String.raw`(?:(?!<<|\[\[)[^\s,():#])+`;
 const boxName = String.raw`(?:${quoted}|(?:::)?${boxSegment}(?:::${boxSegment})*)`;
+const boxOperand = new RegExp('^' + boxName, 'u');
+const pairedRole = new RegExp(String.raw`^(?:${quoted}|[^\s"]+)`, 'u');
 const prefixes = compactDirectionPrefix.replace(/[a-z]/g, letter => `[${letter}${letter.toUpperCase()}]`);
 const optionBlock = String.raw`\[[^\[\]]*\]`;
 const headed = String.raw`(?<start>${classArrowStart})(?:(?:(?<direction>[A-Za-z]+)(?<after>${optionBlock})?|(?<before>${optionBlock})(?<optionDirection>[A-Za-z]+))(?<end>${attachmentArrowEnd})\s*|(?<glued>${prefixes})(?=[\p{L}\p{N}_]|::))`;
@@ -25,6 +28,46 @@ interface AttachmentIssue {
   hint: string;
 }
 type AttachmentTail = { label?: ReturnType<typeof readInlineDisplay>; warnings: Diagnostic[] } | { issue: AttachmentIssue };
+type AttachmentBox = { box: { name: string; written: string; at: SourceLocation }; end: number; ignored?: SourceLocation };
+const afterSpaces = (source: string, offset: number) => source.length - source.slice(offset).trimStart().length;
+
+/** PlantUML Class, “Role label to associations”. A leading caption can
+ * precede an attachment operand. Quoting the sole operand preserves its
+ * whole spelling. A slash caption retains a final bare glyph as a target
+ * when no separate box follows. The visible tether caption follows `:`.
+ * https://plantuml.com/class-diagram#e7c09eecc1d616b2 */
+function readAttachmentBox(source: string, start: number, written: string,
+  at: (offset: number) => SourceLocation): AttachmentBox | { issue: AttachmentIssue } {
+  const operand = (token: string, offset: number, ignored?: SourceLocation): AttachmentBox => ({
+    box: { name: sourceIdentity(token), written: token, at: at(offset) }, end: offset + token.length, ignored,
+  });
+  const initialEnd = start + written.length;
+  if (written.startsWith('"')) {
+    const paired = source[initialEnd] === '/';
+    const afterRole = paired ? initialEnd + 1 + (pairedRole.exec(source.slice(initialEnd + 1))?.[0].length ?? 0) : initialEnd;
+    const next = afterSpaces(source, afterRole);
+    const target = boxOperand.exec(source.slice(next))?.[0];
+    if (paired || target || written === '""') {
+      const caption = readStructuralEndCaption(source.slice(start, afterRole), at(start));
+      if ('error' in caption) return { issue: { ...caption.error, at: caption.error.location } };
+      if (target) return operand(target, next, at(start));
+      return { issue: { at: at(next), message: 'Expected an element source name or quoted name.',
+        hint: 'Give the attachment a box after its end caption.' } };
+    }
+  } else if (written.startsWith('/')) {
+    // Entire joined tokens participate in this source interpretation,
+    // including punctuation that otherwise introduces attachment suffixes.
+    const token = /^\S+/u.exec(source.slice(start))![0];
+    const tokenEnd = start + token.length;
+    const next = afterSpaces(source, tokenEnd);
+    const target = boxOperand.exec(source.slice(next))?.[0];
+    if (token.length > 1 && target) return operand(target, next, at(start + 1));
+    const final = Array.from(token).at(-1)!;
+    if (token.length > final.length + 1 && /^[\p{L}\p{N}_]$/u.test(final))
+      return operand(final, tokenEnd - final.length, at(start + 1));
+  }
+  return operand(written, start);
+}
 
 /** PlantUML Class, “Change relation (linking or arrow) color and style
  * (inline style)”, and CSS-like style, “Adding user defined style targets”.
@@ -33,7 +76,7 @@ type AttachmentTail = { label?: ReturnType<typeof readInlineDisplay>; warnings: 
  * https://plantuml.com/class-diagram
  * https://plantuml.com/style-evolution */
 function readAttachmentTail(source: string, start: number, at: (offset: number) => SourceLocation): AttachmentTail {
-  const skip = (offset: number) => source.length - source.slice(offset).trimStart().length;
+  const skip = (offset: number) => afterSpaces(source, offset);
   let cursor = skip(start);
   const warnings: Diagnostic[] = [];
   let paintAt: SourceLocation | undefined;
@@ -108,8 +151,17 @@ export function readAssociationTuple(source: string, location: SourceLocation) {
     message: `Unknown relationship direction ${JSON.stringify(direction)}.`,
     hint: 'Use left/right/up/down, their first letter, or le/ri/do.', expected: ['relationship direction'],
   } };
-  const tail = readAttachmentTail(source, match[0].length, at);
+  const { box: boxSpan } = match.indices!.groups!;
+  const parsedBox = readAttachmentBox(source, boxSpan![0], parts.box!, at);
+  if ('issue' in parsedBox) return parsedBox;
+  const tail = readAttachmentTail(source, parsedBox.end, at);
   if ('issue' in tail) return { issue: tail.issue };
+  const warnings = tail.warnings;
+  if (parsedBox.ignored) warnings.unshift({
+    severity: 'warning', code: 'text-attachment-caption-noop', path: '$', location: parsedBox.ignored,
+    message: 'This end caption is not displayed on the native association tether.',
+    hint: 'Quote the whole box name to preserve a leading slash; put displayed tether text after the colon.',
+  });
   // Deployment “Type of arrow head” and “Type of '0' arrow” supply the
   // glyph spellings. The tether always runs from the relationship to its
   // box, so a left-facing glyph keeps its written end.
@@ -118,6 +170,6 @@ export function readAssociationTuple(source: string, location: SourceLocation) {
   const { length, dotted, endNotation, navigation, interfaces } = graphicalRelationship(shaft, classRelationship(shaft));
   const presentation = { ...(endNotation && { endNotation }), ...(navigation && { navigation }), ...(interfaces && { interfaces }) };
   return { left: reference('left'), right: reference('right'), shaftAt,
-    length, dotted, presentation, box: reference('box'), label: tail.label, directionAt, gluedDirection: parts.glued !== undefined,
-    optionsAt: options ? inShaft(raw.indexOf('[')) : undefined, warnings: tail.warnings };
+    length, dotted, presentation, box: parsedBox.box, label: tail.label, directionAt, gluedDirection: parts.glued !== undefined,
+    optionsAt: options ? inShaft(raw.indexOf('[')) : undefined, warnings };
 }

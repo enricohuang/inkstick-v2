@@ -98,4 +98,12 @@ after the colon is displayed. Run `npm run examples -- association-tuple-trailer
 
 [Compact tether suffixes](../examples/association-tuple-trailers.ink) · [PlantUML Class, Inline relation styles](https://plantuml.com/class-diagram) · [PlantUML CSS-like style targets](https://plantuml.com/style-evolution)
 
+Quoted or slash captions before the box receive a located notice.
+Use `(Sender, Receiver) .. "first"/owner Record : Receipt` to retain
+that source spelling and show `Receipt` on the tether. Quote a name
+such as `"/Record"` to keep the leading slash in the box name.
+Run `npm run examples -- association-tuple-end-captions`.
+
+[Compact end captions](../examples/association-tuple-end-captions.ink) · [PlantUML Class, Role label to associations](https://plantuml.com/class-diagram#e7c09eecc1d616b2)
+
 [Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)

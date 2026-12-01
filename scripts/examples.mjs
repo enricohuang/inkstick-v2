@@ -287,6 +287,7 @@ const exampleEntries = [
   ['association-tuple-directions', 'association-tuple-directions.ink'],
   ['association-tuple-brackets', 'association-tuple-brackets.ink'],
   ['association-tuple-trailers', 'association-tuple-trailers.ink'],
+  ['association-tuple-end-captions', 'association-tuple-end-captions.ink'],
   ['class-json-data', 'class-json-data.json'],
   ['class-json-source', 'class-json-source.ink'],
   ['json-panel-paint', 'json-panel-paint.ink'],
