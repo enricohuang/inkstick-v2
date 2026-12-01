@@ -71,3 +71,14 @@ npm run examples -- source-activity-diamond-font
 [Compact inspection predicate](../examples/source-activity-diamond-font.ink)
 · [PlantUML Activity condition style](https://plantuml.com/activity-diagram-beta#d6bf58f32e2a3e02)
 · [PlantUML Skinparam](https://plantuml.com/skinparam)
+
+Use `skinparam DefaultFontSize N` for the default heading and flow
+caption size in Activity and Flowchart source. The `skinparam default`
+block accepts `FontSize` as well. A later `ActivityDiamondFontSize`
+can set a different size for predicates and merges.
+
+```sh
+npm run examples -- workflow-default-font-size
+```
+
+[Default flow size and a separate predicate size](../examples/workflow-default-font-size.ink)

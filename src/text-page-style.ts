@@ -123,19 +123,21 @@ const flatSwimlaneSizing = /^skinparam(?:locked)?\s+(swimlanewidth|swimlanewrapt
 const legacyCaptionFontName = '(?:partition|swimlane(?:title)?|activitydiamond|object(?:attribute)?)font(?:name|size|style|color)';
 const legacyCaptionFontKey = new RegExp(`^${legacyCaptionFontName}$`);
 const flatLegacyCaptionFont = new RegExp(String.raw`^skinparam(?:locked)?\s+(${legacyCaptionFontName})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
+const flatWorkflowDefaultSize = /^skinparam(?:locked)?\s+defaultfontsize(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const workflowDefaultSizeParts = ['node-header', 'node-member', 'node-stereotype', 'edge', 'note'] as const;
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
 const legacyArrowHead = /^skinparam(?:locked)?\s+arrowheadcolor(?:<<([^<>]*)>>)?(?:\s+(.*))?$/id;
 const svgAndLinkSkinScope = String.raw`svg(?:dimension(?:style)?|link(?:target)?)?|path(?:hover(?:color)?)?|hyperlink(?:color|underline)?`;
-const nonAnnotationSkinScope = String.raw`defaultmonospaced|class(?:attribute|stereotype)?|object(?:attribute)?|${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|partition|activity(?:diamond)?|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
+const nonAnnotationSkinScope = String.raw`default(?:monospaced)?|class(?:attribute|stereotype)?|object(?:attribute)?|${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|partition|activity(?:diamond)?|sequence(?:divider|lifeline|delay|${participantFontBlock})?|${svgAndLinkSkinScope}`;
 const blockSkinScope = `title|header|footer|caption|legend|${nonAnnotationSkinScope}`;
 const skinBlockHead = new RegExp(String.raw`^skinparam\s+(?:(?:${blockSkinScope})(?=\s|<|\{).*?)?\{`, 'i');
 const skinBlock = new RegExp(String.raw`^skinparam\s+(?:(${blockSkinScope})(?:<<([^<>]+)>>)?\s*)?\{$`, 'i');
 const lockedSkinBlock = new RegExp(String.raw`^skinparamlocked\s+(?:(?:${nonAnnotationSkinScope})(?:<<[^<>]+>>)?\s*)?\{`, 'i');
 const svgSubgroup = new RegExp(String.raw`^(${svgAndLinkSkinScope}|dimension(?:style)?|link(?:target)?|style|hover(?:color)?|color)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const graphSkinSubgroup = new RegExp(String.raw`^(defaultmonospaced|class(?:attribute|stereotype)?|object(?:attribute)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|diamond|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
-const legacyNestedSkinScope = new RegExp(`^(?:defaultmonospaced|class(?:attribute|stereotype)?|object(?:attribute)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|partition|activity(?:diamond)?|sequence(?:divider|delay|lifeline)?)$`);
+const graphSkinSubgroup = new RegExp(String.raw`^(default(?:monospaced)?|class(?:attribute|stereotype)?|object(?:attribute)?|${participantFontBlock}|attribute|stereotype|arrow|state(?:diagram)?|package|usecase|swimlane|activity|diamond|sequence|divider|lifeline|delay)(?:<<([^<>]+)>>)?\s*\{$`, 'i');
+const legacyNestedSkinScope = new RegExp(`^(?:default(?:monospaced)?|class(?:attribute|stereotype)?|object(?:attribute)?|(?:sequence)?${participantFontBlock}|arrow|state(?:diagram)?|package|usecase|swimlane|partition|activity(?:diamond)?|sequence(?:divider|delay|lifeline)?)$`);
 const legacyProperty = /^([a-z][a-z0-9-]*)(?:<<([^<>]+)>>)?\s+(.+)$/id;
 type SourcePackageStyle = { value: PackageStyle | SuppressedPackageStencil; at: SourceLocation };
 type FrameScope = Pick<StyleSelector, 'diagram' | 'stereotype'>;
@@ -246,7 +248,7 @@ export const isPageStyleDirective = (statement: string): boolean =>
   conditionalLayoutPragma.test(statement) || conditionViewSkin.test(statement) || isGraphAspectPragma(statement) || baseThemeDirective.test(statement) || declaration.test(statement) || svgSkin.test(statement) || linkSkin.test(statement) || svgInteractive.test(statement) || svgSizePragma.test(statement) ||
   flatGraphFont.test(statement) || flatParticipantFont.test(statement) || packageStyleSkin.test(statement) || actorStyleSkin.test(statement) || responseCaptionSkin.test(statement) || messageAlignmentSkin.test(statement) ||
   sequenceSpanPragma.test(statement) || arrowWidthSkin.test(statement) || stateNodeFont.test(statement) ||
-  classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatLegacyCaptionFont.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
+  classicShapeSkin.test(statement) || activityTerminalSkin.test(statement) || activityBarSkin.test(statement) || flatSwimlaneSizing.test(statement) || flatLegacyCaptionFont.test(statement) || flatWorkflowDefaultSize.test(statement) || flatSpacing.test(statement) || flatUniformWidth.test(statement) || flatMinimumWidth.test(statement) || legacyArrowColor.test(statement) || legacyArrowHead.test(statement) ||
   (skinPrefix.test(statement) && flatAnnotationProperty.test(statement)) || isPageBorderDirective(statement);
 
 /** PlantUML “Use styles with CSS” lists Margin as a style property.
@@ -306,6 +308,7 @@ export class TextPageStyles {
   private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
   private timingRulerVisible = false;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
+  private workflowDefaultSizeRule?: StyleRule;
   private readonly descriptionFontRules = new Set<StyleRule>();
   private graphNodes?: readonly DiagramNode[];
   private readonly swimlaneSizing: (SwimlaneSizingValue & { key: SwimlaneSizingKey })[] = [];
@@ -745,6 +748,14 @@ export class TextPageStyles {
       if (value === undefined) this.error = this.missingFont(location);
       else this.assignLegacyCaptionFont(spelling!.toLowerCase(), value, location,
         { ...location, column: location.column + captionFont.indices![3]![0] }, stereotype);
+      return true;
+    }
+    const defaultSize = (this.options.workflowMargin || this.options.classicActivity) && flatWorkflowDefaultSize.exec(statement);
+    if (defaultSize) {
+      const [, stereotype, value] = defaultSize;
+      if (value === undefined) this.error = this.missingFont(location);
+      else this.assignWorkflowDefaultSize(value, location,
+        { ...location, column: location.column + defaultSize.indices![2]![0] }, stereotype);
       return true;
     }
     const gap = flatSpacing.exec(statement);
@@ -1627,6 +1638,8 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && legacyCaptionFontKey.test(key)) {
         this.assignLegacyCaptionFont(key, value, origin, at, group.stereotype ?? property[2]);
+      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity)) {
+        this.assignWorkflowDefaultSize(value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && key.endsWith('handwritten')) {
         this.assignLegacyHandwritten(key, origin, Boolean(group.stereotype || property[2]));
       } else if (!role && legacyTextSpacingKey.test(key)) {
@@ -3679,6 +3692,22 @@ export class TextPageStyles {
     return this.readTypography(property, value, origin, true);
   }
 
+  /** PlantUML Skinparam “Font color, name and size”. A workflow-wide
+   * size participates in the ordinary source-order cascade. Apply the
+   * signed integer range to the active global setting, including sheets
+   * whose start and stop nodes carry no caption.
+   * https://plantuml.com/skinparam */
+  private assignWorkflowDefaultSize(value: string, origin: SourceLocation, valueLocation: SourceLocation,
+    stereotype?: string): void {
+    const parsed = this.readLegacyConsumerTypography('fontsize', value, origin)!;
+    const rules = workflowDefaultSizeParts.map(target => this.recordRoleStyle({
+      selector: { target, ...(stereotype !== undefined && { stereotype }), cascade: 'source-order' },
+      style: { text: parsed.text },
+    } as StyleRule, origin, valueLocation));
+    if (stereotype === undefined) this.workflowDefaultSizeRule = rules[0];
+    if (parsed.overflow) this.overflowingFontSizes.set(origin, rules);
+  }
+
   private assignAnnotationTypography(target: AnnotationRole | 'root', property: FontProperty,
     value: string, location: SourceLocation, valueLocation: SourceLocation,
     { family, skin = false, stereotype }: { family?: readonly DiagramType[]; skin?: boolean; stereotype?: string }): void {
@@ -3890,6 +3919,7 @@ export class TextPageStyles {
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
+    if (this.workflowDefaultSizeRule) selected.add(this.workflowDefaultSizeRule);
     if (this.stateTransitions?.length) {
       const candidates = this.fontSizeRules(type).filter(rule => rule.selector.target === 'edge');
       for (const edge of this.stateTransitions) {
@@ -3941,7 +3971,9 @@ export class TextPageStyles {
       }
       const graphCaption = rules.some(({ selector }) => 'workflowScope' in selector && selector.workflowScope !== undefined ||
         'kind' in selector && (selector.kind === 'decision' || selector.kind === 'merge' || selector.kind === 'object'));
-      const sink = participant || graphCaption ? 'text surface' :
+      const workflowDefault = rules.some(rule => rule.selector.target === 'node-header' &&
+        (!('kind' in rule.selector) || rule.selector.kind === undefined)) && (this.options.workflowMargin || this.options.classicActivity);
+      const sink = participant || graphCaption || workflowDefault ? 'text surface' :
         rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
       this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
     }
