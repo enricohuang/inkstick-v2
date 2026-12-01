@@ -31,6 +31,7 @@ import { drawMainframe, mainframePaintExtent, measureMainframeHeading, styleMain
 import { sequenceBoxDefaults, sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { styleSequenceFrames } from './sequence-frame-style.js';
+import { frameContentBounds, parallelFrameRuns, siblingFrameTop, type SequenceBlock } from './sequence-frame-bands.js';
 import { mergeStyles } from '../style-merge.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -593,7 +594,71 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
     return { message: event, shaft, left: start - 8, right: start + row.labelWidth + 8, topClearance, arrival, created,
       captionHeight: row.captionRows ? captionRowsHeight(row.captionRows) : row.lines.length * LINE_HEIGHT };
   };
-  const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame, path = 'events') => {
+  const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame, path = 'events', enclosing?: SequenceFrame) => {
+    const frameRuns = parallelFrameRuns(events);
+    const measuredRuns = new Map<SequenceBlock[], { top: number; frames: SequenceFrame[] }>();
+    const beginFrame = (event: SequenceBlock, partition: boolean, eventPath: string) => {
+      const run = frameRuns.get(event);
+      const constrained = run || enclosing;
+      const fallbackX = partition ? (frame ? 28 : 16) : 35 + sequenceBlockInset(width, depth);
+      const fallbackWidth = (partition ? outerWidth : width) - 2 * fallbackX;
+      let x = fallbackX, span = fallbackWidth;
+      if (!partition && constrained) {
+        const min = enclosing ? enclosing.x + 10 : fallbackX;
+        const max = enclosing ? enclosing.x + enclosing.width - 10 : fallbackX + fallbackWidth;
+        const area = frameContentBounds(event, item => {
+          if (item.type === 'note') {
+            const { bounds } = prepareNote(item).row;
+            return { left: bounds.x, right: bounds.x + bounds.width };
+          }
+          const ids = item.type === 'message' ? [item.from, item.to] : item.type === 'reference' ? item.over : [item.participant];
+          const leftEdges: number[] = [], rightEdges: number[] = [];
+          for (const id of ids) {
+            if (typeof id !== 'string') {
+              const outside = id.side === 'left' ? border : width - border;
+              leftEdges.push(outside - 16);
+              rightEdges.push(outside + 16);
+              continue;
+            }
+            const line = lifelines[indices.get(id)!];
+            if (!line) continue;
+            leftEdges.push(line.x - line.width / 2 - 12);
+            rightEdges.push(line.x + line.width / 2 + 12);
+          }
+          if (item.type === 'message' && item.from === item.to) {
+            const metric = measureBandItem(item) as MessageBandMetrics;
+            leftEdges.push(...metric.shaft.map(point => point.x - 16));
+            rightEdges.push(...metric.shaft.map(point => point.x + 16));
+          }
+          return leftEdges.length ? { left: Math.min(...leftEdges), right: Math.max(...rightEdges) } : undefined;
+        });
+        const room = Math.max(1, max - min);
+        span = Math.min(room, Math.max(146, area ? area.right - area.left : 0));
+        const center = area ? (area.left + area.right) / 2 : (min + max) / 2;
+        x = Math.max(min, Math.min(max - span, center - span / 2));
+      }
+      const previous = y;
+      let scope = run && measuredRuns.get(run);
+      if (run && !scope) {
+        scope = { top: y, frames: [] };
+        measuredRuns.set(run, scope);
+      }
+      if (scope) {
+        y = siblingFrameTop(scope.top, { x, width: span, style: event.style }, scope.frames);
+        if (y > scope.top) placementDiagnostics.push({
+          severity: 'warning', code: 'sequence-parallel-frame-overlap', path: eventPath + '.parallel',
+          message: 'Intersecting parallel frame spans use separate vertical bands to keep their contents readable.',
+          hint: 'Disjoint participant spans may align. The frame contents and event order retain their authored ownership.',
+        });
+      }
+      return {
+        x, span, constrained,
+        finish: (block: SequenceFrame) => {
+          scope?.frames.push(block);
+          y = Math.max(previous, y);
+        },
+      };
+    };
     const parallel = scopeParallelPlacements(events, measureBandItem, LINE_HEIGHT, index => {
       placementDiagnostics.push({ severity: 'warning', code: 'sequence-parallel-shaft-overlap', path: path + '.' + index + '.parallel',
         message: 'Intersecting parallel message shafts use separate measured bands to keep each message visible.',
@@ -747,7 +812,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           // partition uses the outer diagram span at every nesting level.
           // https://plantuml.com/sequence-diagram
           const partition = event.notation === 'partition';
-          const x = partition ? (frame ? 28 : 16) : 35 + sequenceBlockInset(width, depth);
+          const placement = beginFrame(event, partition, eventPath);
+          const { x, span } = placement;
           const label = numberedCaptions.get(event) ?? event.label;
           let secondary = secondaryLabels.get(event) ?? event.secondaryLabel;
           // PlantUML Sequence, “Secondary group label”. Preserve a link
@@ -757,7 +823,6 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             const opening = diagram.textFormat === 'creole' && secondary.startsWith('[[') ? '~[' : '[';
             secondary = opening + secondary + ']';
           }
-          const span = (partition ? outerWidth : width) - 2 * x;
           const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text, event);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
@@ -766,7 +831,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             ...(paged && { startPage: page, index: 0 }),
           });
           y += group.headerHeight + LINE_HEIGHT + 16;
-          place(event.events, depth + 1, group, eventPath + '.events');
+          place(event.events, depth + 1, group, eventPath + '.events', placement.constrained ? group : undefined);
           y += 12;
           group.height = y - group.y;
           const finalSection = group.guards.at(-1);
@@ -776,6 +841,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           }
           if (paged) group.endPage = page;
           y += LINE_HEIGHT + 16;
+          placement.finish(group);
           break;
         }
         case 'section': {
@@ -801,9 +867,9 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           break;
         }
         case 'fragment': {
-          const x = 35 + sequenceBlockInset(width, depth);
+          const geometry = beginFrame(event, false, eventPath);
           const label = numberedCaptions.get(event) ?? event.label;
-          const nested = measureSequenceBlockFrame(event.operator, event.operator, label, x, y, width - 2 * x, text, event);
+          const nested = measureSequenceBlockFrame(event.operator, event.operator, label, geometry.x, y, geometry.span, text, event);
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);
@@ -820,7 +886,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             const executionOffset = executions.length;
             const guard = numberedGuards.get(operand) ?? operand.guard;
             const typography = operand.style?.text ? withTextAppearance<TextStyle>(nested.labelTextStyle, operand.style.text) : nested.labelTextStyle;
-            const captions = measureSequenceGuard(guard, nested.width - 48, text, typography);
+            const captions = measureSequenceGuard(guard, Math.max(40, nested.width - 48), text, typography);
             const lines = captions.map(row => row.text);
             const start = operandIndex === 0 ? nested.y : y - 6;
             const band: SequenceFrame['guards'][number] = {
@@ -839,7 +905,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             // https://www.omg.org/spec/UML/2.5.1/PDF
             y += captionRowsHeight(captions) + LINE_HEIGHT + 16;
             lastOccurrenceY = y;
-            place(operand.events, depth + 1, undefined, eventPath + '.operands.' + operandIndex + '.events');
+            place(operand.events, depth + 1, undefined, eventPath + '.operands.' + operandIndex + '.events',
+              geometry.constrained ? nested : undefined);
             y += 12;
             band.end = y;
             if (paged) band.endPage = page;
@@ -853,6 +920,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           if (paged) nested.endPage = page;
           lastOccurrenceY = y;
           y += LINE_HEIGHT + 16;
+          geometry.finish(nested);
           break;
         }
       }

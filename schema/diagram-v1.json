@@ -16422,6 +16422,9 @@
             "labelTextStyle": {
               "$ref": "#/$defs/TextStyle"
             },
+            "parallel": {
+              "type": "boolean"
+            },
             "notation": {
               "type": "string",
               "const": "partition"
@@ -16486,6 +16489,9 @@
             "label": {
               "type": "string",
               "maxLength": 8000
+            },
+            "parallel": {
+              "type": "boolean"
             },
             "viewOnly": {
               "type": "boolean",

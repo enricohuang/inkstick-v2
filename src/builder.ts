@@ -469,7 +469,7 @@ export class SequenceBuilder {
   fragment(
     operator: Extract<SequenceEvent, { type: 'fragment' }>['operator'],
     operands: (Omit<SequenceOperand, 'events'> & { build: (builder: SequenceBuilder) => void })[],
-    options?: string | (SequenceFrameOptions & { label?: string; viewOnly?: true }),
+    options?: string | (SequenceFrameOptions & { label?: string; viewOnly?: true; parallel?: boolean }),
   ): this {
     this.data.events.push({
       type: 'fragment', operator, ...(typeof options === 'string' ? { label: options } : options),

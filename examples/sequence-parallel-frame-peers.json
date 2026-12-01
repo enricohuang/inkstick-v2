@@ -1,0 +1,23 @@
+{
+  "type": "sequence",
+  "title": "Prepare the handoff and archive",
+  "participants": [
+    { "id": "Desk", "label": "Intake desk" },
+    { "id": "Dock", "label": "Collection dock" },
+    { "id": "Office", "label": "Dispatch office" },
+    { "id": "Ledger", "label": "Archive ledger" }
+  ],
+  "events": [
+    { "type": "group", "label": "Reserve the dock", "events": [
+      { "type": "message", "from": "Desk", "to": "Dock", "label": "Request the bay" },
+      { "type": "message", "from": "Dock", "to": "Desk", "kind": "reply", "label": "Confirm the slot" }
+    ] },
+    { "type": "fragment", "operator": "opt", "label": "Prepare the receipt", "parallel": true,
+      "style": { "background": "#e6edf5" },
+      "operands": [{ "guard": "Manifest complete", "events": [
+        { "type": "message", "from": "Office", "to": "Ledger", "label": "File the manifest" }
+      ] }]
+    },
+    { "type": "message", "from": "Dock", "to": "Office", "label": "Consolidate the handoff" }
+  ]
+}

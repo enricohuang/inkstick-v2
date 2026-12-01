@@ -1045,6 +1045,7 @@ export interface SequenceOperand<Event = SequenceEvent> {
 }
 interface SequenceFragment<Event> extends SequenceFrameOptions {
   type: 'fragment';
+  parallel?: boolean;
   operator: (typeof fragmentOperators)[number];
   label?: string;
   viewOnly?: true;
@@ -1052,6 +1053,7 @@ interface SequenceFragment<Event> extends SequenceFrameOptions {
 }
 
 const sequenceGroupOptions = SequenceFrameOptionsSchema.extend({
+  parallel: z.boolean().optional(),
   notation: z.literal('partition').optional(),
   secondaryLabel: text.optional(),
   secondaryLabelNotation: z.enum(['plain', 'bracketed']).optional(),
@@ -1082,7 +1084,7 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceDivider,
   sequenceGroupOptions.extend({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
   z.strictObject({
-    type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(),
+    type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(), parallel: z.boolean().optional(),
     viewOnly: z.literal(true).optional(), ...SequenceFrameOptionsSchema.shape, operands: z.array(z.strictObject({
       guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceBandStyle.optional(),
     })).min(1),
