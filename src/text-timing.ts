@@ -348,9 +348,16 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
     }
     const note = readTimingNote(lines, index, value, at, coordinates.cursor ?? 0, name => tracks.get(name)?.track.mode);
     if (note) {
-      if ('message' in note) return fail(note.message, note.hint, 'text-syntax', { ...at, column: note.column });
+      const classPath = `notes.${input.notes?.length ?? 0}.styleClasses.0`;
+      if (note.classAt) map[classPath] = note.classAt;
+      if ('message' in note) {
+        const rejected = fail(note.message, note.hint, 'text-syntax', { ...at, column: note.column });
+        if (note.classAt) rejected.sourceMap = map;
+        return rejected;
+      }
       const path = addTimingNote(input.notes ??= [], map, note.note, at, note.rows);
-      if (note.warning) warnings.push({ ...note.warning, path });
+      for (const warning of note.warnings)
+        warnings.push({ ...warning, path: warning.code === 'timing-class-ignored' ? path + '.styleClasses' : path });
       coordinates.observe(note.note.at, at);
       nextIndex = note.next;
       continue;

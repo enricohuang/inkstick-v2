@@ -1438,6 +1438,10 @@ pulse and offset configuration. A final `#color` paints the panel of a
 robust, concise or rectangle track. The panel and signal style remain
 separate canonical fields. [Timing signal paint](timing-signal-paint.md)
 
+For a styled point note, write `note top of Track <<review>> : caption`
+and select the class in a `timingDiagram` note rule.
+[Timing note styles](timing-note-styles.md)
+
 Compact source declares `clock "Sample clock" as sample with period 4 pulse 1 offset 2`.
 A cursor such as `@sample*3` means 12 time units from zero. The offset places
 the clock waveform. The default source pulse is half the period, including

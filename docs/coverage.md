@@ -674,6 +674,8 @@ The first and last instants can have visible cells without adding time.
 
 [Compact signal declarations](../examples/timing-track-source-appearance.ink)
 use a hidden style class and separate optional panel background.
+[Compact Timing note classes](../examples/timing-note-source-classes.ink)
+select note paint while retaining the track and current time.
 
 Binary tracks use two levels. Source accepts the words `low` and `high`
 or the digits `0` and `1`. Canonical JSON also represents explicit missing

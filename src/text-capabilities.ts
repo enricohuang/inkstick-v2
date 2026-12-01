@@ -111,6 +111,11 @@ export const textCapabilities = Object.freeze({
     canonical: ['timeAxisStyle', 'timeGridStyle'],
     reference: 'docs/timing-ruler.md',
   },
+  timingNoteClasses: {
+    source: 'note top of Track <<style>> : caption',
+    canonical: 'notes[].styleClasses supplies selectors without changing the note time or track.',
+    reference: 'docs/timing-note-styles.md',
+  },
   extensions: ['UML version and theme/seed directives', 'diagram FAMILY declaration', 'flowchart lowering of activity syntax', 'timing duration/unit declarations'],
   text: {
     canonicalFormat: ['plain', 'creole'],

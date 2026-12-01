@@ -1,5 +1,18 @@
 # Timing note styles
 
+In compact Timing source, add `<<review>>` after the track name in
+`note top of Valve <<review>> : Confirm the gauge`. Select that
+class through `timingDiagram { note { .review { ... } } }`. A
+trimmed qualifier names one style even when it contains spaces or
+commas. For a multiline note, put the body on the next line and close
+it with `end note`. The note keeps the current Timing coordinate.
+
+Use a `note` style rule or canonical `style` to set paint. The
+compact Timing note header accepts a class and a caption.
+Run `npm run examples -- timing-note-source-classes`.
+
+[Compact example](../examples/timing-note-source-classes.ink) · [PlantUML Timing, Using notes](https://plantuml.com/timing-diagram#using-notes)
+
 A Timing note identifies its signal with `track` and attaches at `at`.
 Set `position` to `top` or `bottom` to place the callout around that signal.
 The default `folded` shape draws a paper outline. Use `plain` for a caption
