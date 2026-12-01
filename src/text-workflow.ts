@@ -1187,7 +1187,9 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (laneAliases.size || flowView.flowAnchors?.length || nodes.some(node => node.kind !== 'swimlane')) {
     for (const { text, at } of containerNotices) pageStyles.recordSourceNotice(text, at);
   }
-  const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions, laneAliases.size > 0, nodes);
+  const lanes = [...laneAliases.values()];
+  const laneIds = lanes.map(lane => lane.id);
+  const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions, laneIds, nodes);
   const conditionViews = pageStyles.workflowConditionViews;
   const chained = new Set(conditionalChains.flatMap(chain => chain.decisions));
   for (const [index, node] of nodes.entries()) {
@@ -1210,7 +1212,6 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     }
   }
   clearInlineGraphArrowGradients(edges, documentStyle.styleRules, sourceMap);
-  const lanes = [...laneAliases.values()];
   if (lanes.length === 1) {
     documentStyle.layoutOptions = { ...documentStyle.layoutOptions, swimlaneFrames: 'multiple' };
     sourceMap['layoutOptions.swimlaneFrames'] = lanes[0]!.location;
@@ -1219,7 +1220,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   if (diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
   if (pageStyles.error) return { ok: false, diagnostics: [...diagnostics, pageStyles.error] };
   return {
-    ok: true, input: { version: 1, type, nodes, edges, ...(lanes.length && { swimlanes: lanes.map(lane => lane.id) }),
+    ok: true, input: { version: 1, type, nodes, edges, ...(lanes.length && { swimlanes: laneIds }),
       ...(partitionGroups.length && { partitionGroups }), ...flowView, ...(conditionalChains.length && { conditionalChains }), ...(stereotypeViews.size && { viewRules: [...stereotypeViews.values()] }), ...annotations.fields, ...mainframe.fields, ...documentStyle, ...(umlVersion !== undefined && { umlVersion }), ...(direction && { direction }) },
     diagnostics, sourceMap, sourceStyleFamily: type, sourceActivityDialect: 'modern',
   };

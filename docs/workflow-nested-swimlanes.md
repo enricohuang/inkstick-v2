@@ -78,6 +78,24 @@ breaks only. For a canonical individual heading, set
 Run `npm run examples -- source-swimlane-heading-wrap` for the
 [compact heading wrap example](../examples/source-swimlane-heading-wrap.ink).
 
+## Lane and partition typography
+
+Use the `SwimlaneTitleFont` family for arranged lane captions and the
+`PartitionFont` family for local workflow boundaries. Both accept
+`Name`, `Size`, `Style`, and `Color` suffixes. The block forms use
+`TitleFontSize` in `skinparam swimlane` and `FontSize` in
+`skinparam partition`. Canonical styles use `target: "node-header"` and
+`workflowScope: "lane"` or `workflowScope: "partition"`. The resolved
+font determines both caption size and layout clearance.
+
+```sh
+npm run examples -- workflow-boundary-fonts
+```
+
+[Seal inspection with independent headings](../examples/workflow-boundary-fonts.ink)
+· [PlantUML Activity swimlanes and partitions](https://plantuml.com/activity-diagram-beta)
+· [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 ## Partition group identity
 
 Use `partitionGroups` to give lane-local slices a shared identity.
