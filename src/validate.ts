@@ -312,7 +312,7 @@ export function validateModel(input: unknown): ValidationResult {
       : node.kind === 'provided-interface' || node.kind === 'interface' && node.interfaceNotation === 'circle';
     if (node.classifierSymbol && (!ownsSymbol || node.classifierNotation)) {
       add('classifier-symbol-owner', `nodes.${index}.classifierSymbol`, 'Named circles require a compact interface; diamonds require an association node.',
-        'Use classifierSymbol(circle/diamond) in a class view; component circles use provided-interface nodes.');
+        'Use an association diamond in a Class or Object view. Named circles use a Class interface or a provided-interface node.');
     }
     if (node.kind === 'association' && (node.attributes.length || node.operations.length || node.body.length ||
       node.memberCompartments || node.constraints.length)) {

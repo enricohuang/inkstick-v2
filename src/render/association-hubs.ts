@@ -26,11 +26,12 @@ export function drawAssociationHub(canvas: DrawingSurface, placed: PlacedNode): 
   const { radius, centerY, labelY } = compactSymbol;
   const cx = x + width / 2;
   const cy = y + centerY;
+  const style = node.style && { ...node.style, width: node.style.width ?? (node.style.line === 'bold' ? 4 : undefined) };
   canvas.group(`data-node="${escapeXml(node.id)}" data-kind="association"`, () => {
     canvas.outline([
       { x: cx, y: cy - radius }, { x: cx + radius, y: cy },
       { x: cx, y: cy + radius }, { x: cx - radius, y: cy },
-    ], node.id + ':hub');
+    ], node.id + ':hub', false, style);
     if (labelY !== undefined) for (const [index, line] of header.entries())
       canvas.text(line.text, cx, y + labelY + index * LINE_HEIGHT);
   }, node.link, placed);

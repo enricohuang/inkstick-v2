@@ -25,7 +25,7 @@ export const notation: Record<GraphType, Notation> = {
     direction: 'down',
   },
   object: {
-    nodes: ['object', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization', 'view-connection'], direction: 'right',
+    nodes: ['object', 'association', 'package'], edges: ['link', 'association', 'directed-association', 'dependency', 'realization', 'view-connection'], direction: 'right',
   },
   component: { nodes: ['component', 'interface', 'provided-interface', 'required-interface', 'package', 'artifact'], edges: [...structural, 'assembly', 'connector', 'delegation'], direction: 'right' },
   'composite-structure': {

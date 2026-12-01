@@ -630,7 +630,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       configured = separator.separator && separator.separator !== '.' ? configuredNamespaceConnection(separator.separator) : undefined;
       continue;
     }
-    if (/^(?:diamond(?:\s|$)|<>)/i.test(value)) diamondDeclared = true;
+    if (/^(?:diamond(?:\s|$)|<>)/i.test(value)) {
+      diamondDeclared = true;
+      continue;
+    }
     if (namespacePrefix.test(value)) {
       namespaceScope = true;
       packages = true;
@@ -807,8 +810,13 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
     // PlantUML Object Diagram, “Display JSON Data” https://plantuml.com/object-diagram
     return joinsImplicitClassifier || interfaceOnly || classArrow || hasJsonArray ? 'class' : 'object';
   }
-  if (mapClauses || diamondDeclared) return 'class';
+  if (mapClauses) return 'class';
+  // UML 2.5.1 §11.5.4 gives the junction its own Association notation.
+  // In a compact view the diamond alone selects Class. When Objects
+  // are declared, their links select Object unless a Class was declared.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
   if (object && !mixing) return circleDeclared ? 'class' : 'object';
+  if (diamondDeclared) return 'class';
   if (namespaceScope && dottedLinks) return 'class';
   if (namespaceScope && (deployment || component || useCase || actor || participantStencil || entityParticipant)) return 'class';
   // PlantUML Deployment “Declaring element”. A flat Interface can
@@ -2065,7 +2073,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // n-ary Association diamond from a classifier member compartment.
     // https://plantuml.com/class-diagram
     // https://www.omg.org/spec/UML/2.5.1/PDF
-    if (/^<>(?:\s|$)/.test(value) && type === 'class') {
+    if (/^<>(?:\s|$)/.test(value) && (type === 'class' || type === 'object')) {
       const shorthand = /^<>\s+([A-Za-z_][\w-]*)$/d.exec(value);
       const offset = shorthand?.indices?.[1]?.[0] ?? value.match(/^<>\s*/)?.[0].length ?? 2;
       const at = { ...location, column: location.column + offset };
