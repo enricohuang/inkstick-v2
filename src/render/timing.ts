@@ -1,5 +1,5 @@
 import { resolvePageStyle } from './page-style.js';
-import type { FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import type { FrameStyle, TimingDiagram, TimingMessage, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
@@ -9,6 +9,7 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { timingLabelBands } from './timing-label-bands.js';
 import { measureTimingRibbon, paintTimingRibbon, planTimingRibbon, type TimingRibbonLayout } from './timing-ribbons.js';
+import { drawStyledCaption, measureStyledCaption, styledCaptionExtent, type StyledCaptionRow } from './styled-caption.js';
 
 interface StateRow { name: string; lines: string[]; y: number; }
 interface AnalogPlacement { range: ReturnType<typeof analogRange>; top: number; height: number; }
@@ -56,6 +57,17 @@ interface TimingCaption {
   route?: Point[];
 }
 
+interface TimingMessageCaption extends TimingCaption {
+  rows: StyledCaptionRow[];
+  captionWidth: number;
+}
+
+function measureMessageLabel(message: TimingMessage, text: TextMetrics) {
+  const rows = message.label ? measureStyledCaption(message.label, 160, text, { size: 14,
+    ...(text.terminal ? {} : message.style?.text) }, {}) : [];
+  return { rows, lines: rows.map(row => row.text), ...styledCaptionExtent(rows) };
+}
+
 interface TimingNoteLayout {
   note: TimingNote;
   index: number;
@@ -100,7 +112,7 @@ export interface TimingLayout {
   axisTitleY?: number;
   notes?: TimingNoteLayout[];
   constraints: TimingCaption[];
-  messages: TimingCaption[];
+  messages: TimingMessageCaption[];
   highlights?: TimingHighlightLayout[];
 }
 
@@ -154,13 +166,14 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     notesByTrack.set(note.track, list);
   }
   const sameTrackMessages = new Map<string, number[]>();
+  const messageLabels = diagram.messages.map(event => measureMessageLabel(event, text));
   for (const [index, event] of diagram.messages.entries()) {
     if (event.from.track !== event.to.track) continue;
     const list = sameTrackMessages.get(event.from.track) ?? [];
     list.push(index);
     sameTrackMessages.set(event.from.track, list);
   }
-  const messageLoops = new Map<number, { y: number; lines: string[] }>();
+  const messageLoops = new Map<number, number>();
   const highlights: TimingHighlightLayout[] = diagram.highlights.map(highlight => {
     const from = xAt(highlight.from), to = xAt(highlight.to);
     const lines = highlight.label ? wrapMeasured(highlight.label, 200, text, 15) : [];
@@ -183,7 +196,11 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     });
     return { boxes, bands: timingLabelBands(boxes, 8) };
   };
-  let y = 24 + highlightBands.height;
+  // A cross-track caption can reach above the first signal. A same-track
+  // caption already gets a dedicated band below its signal.
+  const messageTopSpace = diagram.messages.reduce((height, message, index) => message.from.track === message.to.track
+    ? height : Math.max(height, messageLabels[index]!.height - 40), 0);
+  let y = 24 + highlightBands.height + messageTopSpace;
   const tracks = diagram.tracks.map((track, index): TimingTrackLayout => {
     const top = y;
     const caption = captions[index]!;
@@ -264,10 +281,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
       notes.push(box);
     }
     for (const message of sameTrackMessages.get(track.id) ?? []) {
-      const label = diagram.messages[message]!.label;
-      const lines = label ? wrapMeasured(label, 160, text, 15) : [];
-      messageLoops.set(message, { y: y + 8, lines });
-      y += lines.length * LINE_HEIGHT + 26;
+      messageLoops.set(message, y + 8);
+      y += messageLabels[message]!.height + 26;
     }
     const bottom = y;
     y += 28;
@@ -297,24 +312,32 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     y = lineY + 14;
     return { ...band, y: lineY };
   });
-  const messages = diagram.messages.map((message, index): TimingCaption => {
-    const loop = messageLoops.get(index);
+  const messages = diagram.messages.map((message, index): TimingMessageCaption => {
+    const loopTop = messageLoops.get(index);
+    const { lines, rows, width: captionWidth, height: captionHeight } = messageLabels[index]!;
+    const caption = { lines, rows, captionWidth };
     const sender = point(message.from), receiver = point(message.to);
     const attachment = (track: string, point: Point, neighborY: number): Point => {
       const ribbon = trackById.get(track)!.layout.ribbon;
       return ribbon ? { ...point, y: point.y + (neighborY < point.y ? -1 : 1) * ribbon.height / 2 } : point;
     };
-    const from = attachment(message.from.track, sender, loop ? Infinity : receiver.y);
-    const to = attachment(message.to.track, receiver, loop ? Infinity : sender.y);
-    if (!loop) return measureCaption(message, 160, from, to);
-    const floor = loop.y + loop.lines.length * LINE_HEIGHT + 8;
+    const from = attachment(message.from.track, sender, loopTop === undefined ? receiver.y : Infinity);
+    const to = attachment(message.to.track, receiver, loopTop === undefined ? sender.y : Infinity);
+    const midpoint = (from.x + to.x) / 2;
+    const captionLeftBound = 12 + captionWidth / 2;
+    if (loopTop === undefined) {
+      const halfSpan = Math.min(0.5, (captionWidth / 2 + 8) / Math.max(1, Math.abs(from.x - to.x)));
+      const shaftTop = (from.y + to.y) / 2 - halfSpan * Math.abs(from.y - to.y);
+      return { from, to, ...caption, x: Math.max(captionLeftBound, midpoint), y: shaftTop - captionHeight - 6 };
+    }
+    const floor = loopTop + captionHeight + 8;
     const sameInstant = from.x === to.x;
     // A return to the same track needs room for its arrowhead even when
     // both events occupy the same instant on the UML Timing axis.
     const route = sameInstant
       ? [from, { x: from.x + 32, y: from.y }, { x: from.x + 32, y: floor }, { x: to.x, y: floor }, to]
       : [from, { x: from.x, y: floor }, { x: to.x, y: floor }, to];
-    return { from, to, route, lines: loop.lines, x: sameInstant ? from.x + 16 : (from.x + to.x) / 2, y: loop.y };
+    return { from, to, route, ...caption, x: Math.max(captionLeftBound, sameInstant ? from.x + 16 : midpoint), y: loopTop };
   });
   const fractions = diagram.duration === 0 ? [0] : [0, 0.25, 0.5, 0.75, 1];
   const formatter = new Intl.NumberFormat('en', { maximumSignificantDigits: 10, useGrouping: false, notation: 'compact' });
@@ -334,7 +357,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const endLabelWidth = Math.max(0, ...ticks.map(tick => text.measure(tick.label, 14))) / 2;
   const terminalWidth = Math.max(0, ...ribbons.map(plan => plan?.terminal ? plan.terminal.width + 24 : 0));
   const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12), terminalWidth),
-    ...highlightCaptions.map(label => label.x + label.width + 12)));
+    ...highlightCaptions.map(label => label.x + label.width + 12),
+    ...messages.map(message => message.x + message.captionWidth / 2 + 12)));
   if (diagram.timeAxis === 'manual' || ((plottedScale || diagram.timeFormat) && diagram.timeAxis !== 'hidden')) {
     // UML 2.5.1 §17.11.1.1 separates the time axis from the state
     // dimension. Each tick stays at its value while captions can stack.
@@ -548,12 +572,19 @@ export function paintTiming(
         });
       });
     }
-    // UML 2.5.1 §17.11.1.1 places a message's endpoints on the corresponding lifelines.
-    for (const [index, { from, to, lines, x, y, route }] of layout.messages.entries()) {
+    // UML 2.5.1 §17.11.1.1 places message endpoints on the two lifelines.
+    // Hiding shaft paint keeps those occurrences and the caption in the view.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    for (const [index, { from, to, rows, captionWidth, x, y, route }] of layout.messages.entries()) {
+      const { style, link } = diagram.messages[index]!;
       canvas.group(`data-timing-message="${index}"`, () => {
-        canvas.arrow(route ?? [from, to], 'triangle-filled', `timing:message:${index}`);
-        lines.forEach((line, lineIndex) => canvas.text(line, x, y + lineIndex * LINE_HEIGHT, 15));
-      });
+        if (!style?.hidden) canvas.arrow(route ?? [from, to], 'triangle-filled', `timing:message:${index}`, false, style);
+        let top = y;
+        for (const row of rows) {
+          drawStyledCaption(canvas, row, x - captionWidth / 2, x + captionWidth / 2, top, 'center');
+          top += row.height ?? LINE_HEIGHT;
+        }
+      }, link);
     }
     for (const [index, { from, to, lines, x, y }] of layout.constraints.entries()) {
       const key = `timing:constraint:${index}`;

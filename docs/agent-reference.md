@@ -2458,6 +2458,10 @@ shows a hover hint, and links inside the caption retain their own
 destinations. Run `npm run examples -- timing-note-links`.
 [Timing note links](../examples/timing-note-links.json) · [PlantUML Using notes](https://plantuml.com/timing-diagram#using-notes)
 
+Use `messages[].style` for Timing shaft and caption paint. Use
+`messages[].link` to open a destination from the rendered message.
+[Timing message paint and links](timing-message-style.md)
+
 ### Native Timing views
 
 For a native Timing view, define exact time strings and qualified samples

@@ -1,0 +1,23 @@
+{
+  "type": "timing",
+  "title": "Loan desk processing times",
+  "duration": 40,
+  "unit": "s",
+  "tracks": [
+    { "id": "Desk", "label": "Loan desk", "states": ["Open", "Busy"], "initial": "Open", "changes": [{ "at": 8, "state": "Busy" }] },
+    { "id": "Ledger", "label": "Receipt ledger", "states": ["Idle", "Filing"], "initial": "Idle", "changes": [{ "at": 19, "state": "Filing" }] }
+  ],
+  "messages": [
+    {
+      "from": { "track": "Desk", "at": 8 }, "to": { "track": "Ledger", "at": 19 },
+      "label": "File the loan receipt",
+      "style": { "color": "navy", "width": 3, "dash": [6, 3], "text": { "font": "mono", "size": 22, "color": "purple" } },
+      "link": { "href": "https://example.org/docs/receipts", "tooltip": "Read the receipt guide" }
+    },
+    {
+      "from": { "track": "Ledger", "at": 21 }, "to": { "track": "Ledger", "at": 30 },
+      "label": "Index the return",
+      "style": { "color": "teal", "headGradient": { "kind": "linear-gradient", "from": "teal", "to": "gold", "direction": "horizontal" } }
+    }
+  ]
+}

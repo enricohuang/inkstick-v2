@@ -1144,7 +1144,9 @@ export const TimingTrackSchema = z.strictObject({
   compact: z.boolean().optional(),
 });
 export type TimingTrack = z.infer<typeof TimingTrackSchema>;
-export const TimingMessageSchema = z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text.default('') });
+export const TimingMessageSchema = z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text.default(''),
+  style: EdgeStyleSchema.optional(), link: HyperlinkSchema.optional(),
+}).meta({ id: 'TimingMessage' });
 export type TimingMessage = z.infer<typeof TimingMessageSchema>;
 export const TimingNoteSchema = TimingPointSchema.extend({
   label: text, position: z.enum(['top', 'bottom']).default('top'), shape: z.enum(['folded', 'plain']).default('folded'),
