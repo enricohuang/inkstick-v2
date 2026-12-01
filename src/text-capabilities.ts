@@ -137,6 +137,12 @@ export const textCapabilities = Object.freeze({
     semantics: 'Display captions support shared rich runs and blocks. Source identities and relationship operands remain distinct from display text.',
     reference: 'docs/rich-text.md',
   },
+  tabs: {
+    canonical: 'TextStyle.tabSize sets the number of active-font spaces between horizontal tab stops.',
+    source: 'Global skinparam tabSize changes boxed Classifier rows and Timing track names. Source values 1 through 6 change the default.',
+    rendering: 'Both renderers measure tab advances from each caption row origin.',
+    reference: 'docs/text-tabs.md',
+  },
   handwritten: {
     canonical: 'exportOptions.handwritten',
     source: '!option handwritten true|false',

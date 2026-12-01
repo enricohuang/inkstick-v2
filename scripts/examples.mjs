@@ -142,6 +142,7 @@ const exampleEntries = [
   ['svg-text-widths', 'svg-text-widths.json'],
   ['canonical-tab-stops', 'canonical-tab-stops.json'],
   ['svg-text-widths-source', 'svg-text-widths.ink'],
+  ['source-tab-stops', 'source-tab-stops.ink'],
   ['cjk-class', 'cjk-class.ink'],
   ['cjk-sequence', 'cjk-sequence.ink'],
   ['registered-font-class', registeredClassExample],

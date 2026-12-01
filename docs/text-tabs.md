@@ -14,3 +14,16 @@ npm run examples -- canonical-tab-stops
 ```
 
 [Tabbed loading checklist](../examples/canonical-tab-stops.json) · [PlantUML display controls](https://plantuml.com/newline) · [CSS Text Level 3 §4.2](https://www.w3.org/TR/css-text-3/#tab-size-property)
+
+In compact source, `skinparam tabSize 4` sets stops on boxed
+Classifier headings and rows and on Timing track names. Write `\t`
+or `%tab()` inside a member row. The last global value applies.
+The native range `1` through `6` selects custom stops. Other admitted
+values use eight stops and report the fallback. CSS and qualified
+settings report their source location and keep the current stops.
+
+```sh
+npm run examples -- source-tab-stops
+```
+
+[Compact tabbed loading checklist](../examples/source-tab-stops.ink)

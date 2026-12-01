@@ -52,7 +52,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -295,6 +295,7 @@ export class TextPageStyles {
   private boxPadding?: { value: number; at: SourceLocation };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
   private visibilitySize?: { raw: string; at: SourceLocation };
+  private captionTabSize?: { overflow: boolean; at: SourceLocation };
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean } = {}) {
@@ -740,7 +741,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance')) this.error = this.syntax(message, location,
+      else if (key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance') || key.endsWith('tabsize')) this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -960,6 +961,10 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key.endsWith('tabsize')) {
+      this.assignCaptionTabSize(value, location, valueLocation, qualified || key !== 'tabsize');
+      return true;
+    }
     if (key.startsWith('box') && key !== 'boxpadding') {
       this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location,
         'Use a CSS box selector to set the participant box paint or caption.');
@@ -1061,6 +1066,32 @@ export class TextPageStyles {
       return this.border.readGlobalProperty(key, value, valueLocation, qualified);
     }
     return true;
+  }
+
+  /** PlantUML “Newline” describes the source tab control. The legacy
+   * tabSize setting in 1.2026.8 keeps one through six columns. Boxed
+   * classifier rows and Timing track names read it independently of
+   * the diagram's other captions. The last global integer owns overflow.
+   * https://plantuml.com/newline */
+  private assignCaptionTabSize(raw: string, origin: SourceLocation, at: SourceLocation, qualified: boolean): void {
+    if (qualified) {
+      this.warning('Qualified or role-specific tabSize has no native effect.', at,
+        'Use unqualified skinparam tabSize for classifier/timing text, or canonical text.tabSize for any part.');
+      return;
+    }
+    const numeric = /^\d+$/.test(raw) ? Number(raw) : undefined;
+    const overflow = numeric !== undefined && numeric > 2147483647;
+    const tabSize = numeric !== undefined && numeric >= 1 && numeric <= 6 ? numeric : 8;
+    this.captionTabSize = { overflow, at };
+    if (tabSize === 8 && !overflow) this.warning('This tabSize value uses the native eight-column fallback.', at,
+      'Use an unsigned integer from 1 through 6, or 8 for the default. Other values retain eight-column stops.');
+    for (const kind of ['class', 'association-class', 'interface', 'enumeration', 'datatype', 'stereotype', 'metaclass']) {
+      for (const target of ['node-header', 'node-member'] as const) this.recordRoleStyle({
+        selector: { target, kind, notation: 'classifier-box', cascade: 'source-order' }, style: { text: { tabSize } },
+      }, origin, at);
+    }
+    this.recordRoleStyle({ selector: { target: 'track', diagram: 'timing', cascade: 'source-order' },
+      style: { text: { tabSize } } }, origin, at);
   }
 
   private assignStateCaptionPlacement(value: string, at: SourceLocation, qualified: boolean): void {
@@ -1471,7 +1502,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (!role && legacyVisibilityKey.test(key)) {
+      if (key.endsWith('tabsize')) {
+        this.assignCaptionTabSize(value, origin, at, Boolean(role || group.stereotype || property[2] || key !== 'tabsize'));
+      } else if (!role && legacyVisibilityKey.test(key)) {
         this.assignLegacyVisibility(key, value, at, group.stereotype ?? property[2]);
       } else if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
         this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
@@ -1874,6 +1907,9 @@ export class TextPageStyles {
     this.error ??= spacing.error;
     this.error ??= aspect.error;
     this.error ??= grouping.error;
+    if (this.captionTabSize?.overflow && type !== 'sequence') this.error ??= this.syntax(
+      'tabSize exceeds the native signed 32-bit integer range.', this.captionTabSize.at,
+      'Use an unsigned integer at most 2147483647. Values outside 1..6 retain eight-column native stops; native graph rendering fails on integer overflow.');
     if (type !== 'state' && this.stateCaptionPlacement) this.diagnostics.push(withSourceContext({
       severity: 'warning', code: 'text-label-placement-noop', path: '$', location: this.stateCaptionPlacement.at,
       message: 'stateDiagramEdgeLabelStyle has no native effect outside State diagrams.',
@@ -2407,6 +2443,10 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    if (field === 'tabsize') {
+      this.warning('CSS TabSize has no native effect. Use global skinparam tabSize or canonical text.tabSize.', location);
+      return;
+    }
     if (names.includes('timeline')) {
       this.assignTimingRulerCss(cssPartScope(scopes, 'timeline'), field, key, value,
         { ...location, column: declarationColumn }, valueLocation);
