@@ -91,4 +91,11 @@ with `associationAttachment.style` in JSON. Run `npm run examples -- association
 
 [Bracketed tether example](../examples/association-tuple-brackets.ink) · [PlantUML Class, Bracketed relations style](https://plantuml.com/class-diagram)
 
+Source can also contain trailing paint and style groups such as
+`.. Checklist #teal <<audit>> : Review`. The compiler marks the paint
+and the style group, and the tether keeps its base pen. The caption
+after the colon is displayed. Run `npm run examples -- association-tuple-trailers`.
+
+[Compact tether suffixes](../examples/association-tuple-trailers.ink) · [PlantUML Class, Inline relation styles](https://plantuml.com/class-diagram) · [PlantUML CSS-like style targets](https://plantuml.com/style-evolution)
+
 [Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)

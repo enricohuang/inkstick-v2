@@ -58,15 +58,14 @@ export function readRelationshipPaint(value: string, start: SourceLocation): Pai
     if (!color) {
       warnings.push({ message: 'Unknown inline color ' + JSON.stringify(token) + ' has no paint effect.',
         hint: 'Use a CSS color name or RGB/RGBA hex value; native inline unknown colors are accepted no-ops.', location: at(colorAt) });
-      continue;
     }
-    if (role === 'line') {
+    if (role === 'line' && color) {
       style.color = color;
       origins.color = at(colorAt);
-    } else if (role === 'text') {
+    } else if (role === 'text' && color) {
       style.text = { color };
       origins['text.color'] = at(colorAt);
-    } else {
+    } else if (role === 'back' || role === 'header') {
       warnings.push({ message: 'Inline relationship ' + role + ' paint has no fill surface.',
         hint: 'Use node backgrounds or a note for a filled caption; native relationship back/header properties are accepted no-ops.',
         location: at(clauseAt) });

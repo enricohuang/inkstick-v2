@@ -1403,6 +1403,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         message: 'The compact Class/Object tether consumes a direction prefix from the target spelling.',
         hint: 'Separate the tether and complete target with whitespace, or quote the whole target to preserve its alias.',
       }, lines));
+      diagnostics.push(...association.warnings.map(warning => withSourceContext(warning, lines)));
       const target = association.box;
       const prior = known(target);
       const id = prior === undefined ? scopedReferenceId(target.name, target.written, target.at) ?? sourceNameId(target.name) : nodes[prior]!.id;
