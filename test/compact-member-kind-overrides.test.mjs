@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { compileText, parseText, render, rendererNames } from '@inkstick/core';
+import { compileText, diagram, parseText, render, rendererNames } from '@inkstick/core';
 
 test('lowercase kind modifiers preserve the written caption and choose its compartment', () => {
   for (const kind of ['class', 'interface']) {
@@ -54,4 +54,42 @@ test('inactive kind markers and empty modifier rows preserve physical diagnostic
     ['text-member-noop', 2, 2], ['text-member-noop', 3, 2], ['text-member-noop', 3, 2],
   ]);
   assert.ok(result.diagnostics.every(diagnostic => diagnostic.hint && diagnostic.sourceLine));
+});
+
+test('escaped signs and lone visibility marks stay literal through source and drawing', async () => {
+  const source = await readFile(new URL('../examples/member-literal-visibility.ink', import.meta.url), 'utf8');
+  const parsed = compileText(source);
+  assert.equal(parsed.ok, true);
+  const [owner] = parsed.input.nodes;
+  assert.deepEqual(owner.attributes, [
+    { name: '#ledger', display: '#ledger', literalPrefix: true },
+    { name: '~warehouse', display: '~warehouse', literalPrefix: true, static: true },
+  ]);
+  assert.ok(owner.operations.every(member => member.literalPrefix && member.visibility === undefined));
+  const located = parsed.sourceMap['nodes.0.attributes.1.literalPrefix'];
+  assert.deepEqual([located.line, located.column], [5, 12]);
+  for (const renderer of rendererNames) {
+    const { svg } = await render(parsed.input, { renderer });
+    for (const value of ['#ledger', '~warehouse', '+submit()', '+']) assert.ok(svg.includes(`>${value}</text>`));
+    assert.equal(svg.includes('data-visibility-icon'), false);
+  }
+});
+
+test('JSON and builders protect a literal name in Creole without requiring a display override', async () => {
+  const model = diagram('class', { textFormat: 'creole' }).class('Log', 'Log', {
+    attributes: [
+      { name: '#receipt', literalPrefix: true },
+      { name: '~route', literalPrefix: true },
+      { name: '#batch', literalPrefix: true, visibility: 'protected' },
+    ],
+  }).build();
+  for (const renderer of rendererNames) {
+    const { svg } = await render(model, { renderer });
+    for (const label of ['#receipt', '~route', '#batch']) assert.ok(svg.includes(`>${label}</text>`));
+    assert.ok(svg.includes('data-visibility-icon'));
+  }
+  const scoped = compileText('enum Transit {\n-- Captions --\n  {static} \\#arrived\n}');
+  assert.equal(scoped.ok, true);
+  const literal = scoped.sourceMap['nodes.0.memberCompartments.1.rows.0.presentation.literalPrefix'];
+  assert.deepEqual([literal.line, literal.column], [3, 12]);
 });

@@ -20,7 +20,7 @@ import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './te
 import { readDeclarationTags } from './text-view-tags.js';
 import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
-import { lowerClassMember, lowerExplicitMember, lowerLinkedClassMember, lowerMarkedMember, readMemberKindModifiers } from './text-class-members.js';
+import { lowerClassMember, lowerExplicitMember, lowerLinkedClassMember, lowerMarkedMember, readMemberPresentation } from './text-class-members.js';
 import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
 import { readQuotedTextTemplate, readTextTemplateLabels } from './text-template-labels.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
@@ -1365,7 +1365,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (!rowText) return;
     const rowStyle = display.alignment && { alignment: display.alignment.value };
     const marked = boxed ? lowerMarkedMember(rowText, node.kind === 'object', linked?.link) : undefined;
-    const roles = readMemberKindModifiers(rowText);
+    const roles = readMemberPresentation(rowText);
     if (roles) {
       for (const { name, offset } of roles.ignoredKinds) diagnostics.push(withSourceContext({
         severity: 'warning', code: 'text-member-noop', path: '$', location: { ...location, column: location.column + offset },
@@ -1381,7 +1381,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         return;
       }
     }
-    const explicit = !marked && !linked && roles ? lowerExplicitMember(roles, node.kind === 'object') : undefined;
+    const prepared = !marked && roles && (!linked || roles.literalPrefix) ? lowerExplicitMember(roles, node.kind === 'object') : undefined;
+    const explicit = prepared && linked ? { ...prepared, member: { ...prepared.member, link: linked.link } } : prepared;
+    const escapeOffset = roles?.escapeOffset;
+    const literalAt = escapeOffset === undefined ? undefined : {
+      ...location, column: display.columns[0]?.[escapeOffset + display.text.length - display.text.trimStart().length] ?? location.column + escapeOffset,
+    };
     const marker = marked?.markerOffset === undefined ? undefined
       : { ...location, column: location.column + marked.markerOffset };
     // The compact Enumeration body is a list of literals. A literal
@@ -1405,10 +1410,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[path + '.mandatory'] = marker;
       }
       if (explicit) {
-        const { visibility, static: underlined, abstract } = explicit.member;
+        const { visibility, static: underlined, abstract, literalPrefix } = explicit.member;
         (node.bodyPresentations ??= {})[rowIndex] = { display: explicit.caption, displayKind: explicit.displayKind,
-          ...(visibility && { visibility }), ...(underlined && { static: true }), ...(abstract && { abstract: true }) };
-        sourceMap[`nodes.${index}.bodyPresentations.${rowIndex}`] = location;
+          ...(visibility && { visibility }), ...(underlined && { static: true }), ...(abstract && { abstract: true }),
+          ...(literalPrefix && { literalPrefix: true }) };
+        const path = `nodes.${index}.bodyPresentations.${rowIndex}`;
+        sourceMap[path] = location;
+        if (literalAt) sourceMap[path + '.literalPrefix'] = literalAt;
       }
       return;
     }
@@ -1420,6 +1428,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     sourceMap[key] = location;
     if (marker) sourceMap[key + '.mandatory'] = marker;
     if (explicit?.member.filterAsField) sourceMap[key + '.filterAsField'] = location;
+    if (explicit && literalAt) sourceMap[key + '.literalPrefix'] = literalAt;
     if (typeof member !== 'string' && member.multiplicity) {
       const written = linked?.text ?? value;
       const bracket = written.lastIndexOf(`[${member.multiplicity}]`);

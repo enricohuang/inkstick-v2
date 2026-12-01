@@ -426,6 +426,7 @@ const exampleEntries = [
   ['classifier-spot-style', 'classifier-spot-style.json'],
   ['classifier-member-views', 'classifier-member-views.json'],
   ['compact-member-kind-overrides', 'compact-member-kind-overrides.ink'],
+  ['member-literal-visibility', 'member-literal-visibility.ink'],
   ['classifier-row-typography', 'classifier-row-typography.json'],
   ['classifier-heading-padding', 'classifier-heading-padding.json'],
   ['classifier-heading-fill', 'classifier-heading-fill.json'],

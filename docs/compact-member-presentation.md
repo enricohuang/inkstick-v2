@@ -36,6 +36,24 @@ draws only the Object heading for this particular filter.
 npm run examples -- compact-member-kind-overrides
 ```
 
+## Literal visibility marks
+
+Begin a member with `\#`, `\~`, `\+` or `\-` to keep the sign in its
+caption. Inkstick records the escape position and sets the canonical
+`literalPrefix` flag. The same boolean protects a leading sign in
+a builder's member name, explicit display caption, body presentation,
+or literal row presentation. A solitary sign after a modifier, such
+as `+{method}`, also stays visible as a caption.
+
+```sh
+npm run examples -- member-literal-visibility
+```
+
+[Dispatch register example](../examples/member-literal-visibility.ink)
+
+Inkstick displays the decoded captions. PlantUML 1.2026.8 also displays
+the backslashes before `#ledger` and `+submit()` in this example.
+
 [PlantUML Class, Defining fields and methods](https://plantuml.com/class-diagram) ·
 [PlantUML Object, Adding fields](https://plantuml.com/object-diagram) ·
 [OMG UML 2.5.1 §§9.2.4.1 and 9.9.20](https://www.omg.org/spec/UML/2.5.1/PDF)

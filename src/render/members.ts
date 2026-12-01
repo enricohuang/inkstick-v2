@@ -36,7 +36,7 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
   const measure = (member: Member, key: string, operation: boolean, localStyle?: TextStyle): MeasuredMember[] => {
     const line = memberLine(member, operation);
     const authored = typeof member === 'object' ? member : undefined;
-    const literalPrefix = authored?.display !== undefined && authored.literalPrefix;
+    const literalPrefix = authored?.literalPrefix === true;
     const allowBlocks = !literalPrefix && (!authored || authored.display !== undefined);
     const blockSource = allowBlocks && text.richBlock && hasRichBlock(line.text);
     // Class member visibility is semantic. A raw heading or list in a
@@ -56,7 +56,7 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     if (mandatory) {
       if (!authored) label = label.slice(1).trimStart();
       if (!glyph) label = (diagram.textFormat === 'creole' ? escapeRichLiteral('*') : '*') + label;
-    } else if (!literalPrefix && hasSymbol && (glyph || terminalIcon)) label = line.text.slice(1).trimStart();
+    } else if (!(literalPrefix && authored?.display !== undefined) && hasSymbol && (glyph || terminalIcon)) label = line.text.slice(1).trimStart();
     if (diagram.textFormat === 'creole' && (literalPrefix || visibility) && /^[#~]/.test(label))
       label = escapeRichLiteral(label[0]!) + label.slice(1);
     const emphasis = { italic: line.italic, underline: line.underline };

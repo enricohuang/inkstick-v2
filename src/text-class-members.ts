@@ -99,11 +99,20 @@ export function lowerClassMember(row: string): LoweredMember {
 
 /** A recognized modifier can remove an entire row from the display.
  * Preserve inactive spellings and their offsets for source diagnostics. */
-export function readMemberKindModifiers(row: string): ReturnType<typeof memberParts> | undefined {
-  if (!row.includes('{')) return;
+export function readMemberPresentation(row: string) {
+  if (!row.includes('{') && !row.startsWith('\\') && !(row.length === 1 && visibility[row])) return;
   const parsed = memberParts(row, true);
   const kindMarker = parsed.modifiers.has('field') || parsed.modifiers.has('method') || parsed.ignoredKinds.length > 0;
-  if (kindMarker || !parsed.text && parsed.modifiers.size) return parsed;
+  // PlantUML Class “Defining visibility”. An escape or a remaining
+  // solitary sign makes this a literal caption, including when a
+  // preceding role modifier selects its display compartment.
+  // https://plantuml.com/class-diagram
+  const escaped = parsed.text.startsWith('\\') && Boolean(visibility[parsed.text[1]!]);
+  const literalPrefix = escaped || parsed.text.length === 1 && Boolean(visibility[parsed.text]);
+  if (kindMarker || literalPrefix || !parsed.text && parsed.modifiers.size) return {
+    ...parsed, text: escaped ? parsed.text.slice(1) : parsed.text, literalPrefix,
+    ...(escaped && { escapeOffset: row.indexOf('\\') }),
+  };
 }
 
 /** PlantUML Class “Defining fields and methods” gives the lowercase
@@ -113,25 +122,27 @@ export function readMemberKindModifiers(row: string): ReturnType<typeof memberPa
  * https://plantuml.com/class-diagram
  * https://plantuml.com/object-diagram
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function lowerExplicitMember({ text, modifiers }: ReturnType<typeof memberParts>, objectSlot: boolean): MarkedMember | undefined {
+export function lowerExplicitMember({ text, modifiers, ignoredKinds, literalPrefix }: NonNullable<ReturnType<typeof readMemberPresentation>>,
+  objectSlot: boolean): MarkedMember | undefined {
   if (!text || memberMandatory(text)) return;
   const asField = modifiers.has('field'), asMethod = modifiers.has('method');
   const hasSignature = maskDisplayPunctuation(text).includes('(');
   const method = asMethod || !asField && hasSignature;
   const displayKind = method ? 'method' : 'field';
   const field = method && !objectSlot ? 'operations' : 'attributes';
-  const typed = structuredMember(text, modifiers);
-  const parsedVisibility = visibility[text[0]!];
+  const typed = literalPrefix ? undefined : structuredMember(text, modifiers);
+  const parsedVisibility = literalPrefix ? undefined : visibility[text[0]!];
   let member: StructuredMember;
   if (!typed || !method && typed.parameters !== undefined) {
-    member = { name: text, display: text, ...(parsedVisibility && { visibility: parsedVisibility }), ...modifierPresentation(modifiers) };
+    member = { name: text, display: text, ...(parsedVisibility && { visibility: parsedVisibility }),
+      ...(literalPrefix && { literalPrefix: true }), ...modifierPresentation(modifiers) };
   } else {
     const { parameters, ...slot } = typed;
     member = field === 'operations' ? {
       ...slot, parameters: parameters ?? [], ...(parameters === undefined && { display: text }),
     } : slot;
   }
-  if (objectSlot && (asField || asMethod || hasSignature || !typed)) {
+  if (objectSlot && (asField || asMethod || hasSignature || !typed && (modifiers.size > 0 || ignoredKinds.length > 0))) {
     member.display = text;
     member.displayKind = displayKind;
     if (method && (asField || !hasSignature)) member.filterAsField = true;
