@@ -16,18 +16,22 @@ const paintedRun = `${shaftToken}${options}(?:${shaftToken})?`;
 // middle marker separates two shaft runs. One bracket group can belong
 // to either run or touch the marker. Count only the shaft characters.
 // https://plantuml.com/deployment-diagram
-const shaftForms = [
-  shaftToken, paintedRun, `${shaftToken}${middleMarker}${shaftToken}`,
+const middleShaft = `${shaftToken}${middleMarker}${shaftToken}`;
+const paintedMiddleShafts = [
   `${paintedRun}${middleMarker}${shaftToken}`, `${shaftToken}${middleMarker}${paintedRun}`,
   `${shaftToken}${options}${middleMarker}${shaftToken}`, `${shaftToken}${middleMarker}${options}${shaftToken}`,
 ];
+const shaftForms = [shaftToken, paintedRun, middleShaft, ...paintedMiddleShafts];
 export const classArrowStart = `${leftMarker}?${shaftToken}`;
 // PlantUML Class attachment tails can touch the next name. A hollow
 // diamond needs a boundary, otherwise its o is the first letter of the box.
 // https://plantuml.com/class-diagram
 const attachmentRightMarker = String.raw`(?:${rightHeadChoices}|o(?=\s|")|\(0|\(|0)`;
 export const attachmentArrowEnd = `${shaftToken}${attachmentRightMarker}?`;
-export const attachmentArrow = `${classArrowStart}(?:${middleMarker}${shaftToken})?${attachmentRightMarker}?`;
+// With no whitespace before the target, read complete ornamented
+// shafts first. Otherwise their remaining characters look like a name.
+const attachmentShafts = [...paintedMiddleShafts, middleShaft, paintedRun, shaftToken];
+export const attachmentArrow = `${leftMarker}?(?:${attachmentShafts.join('|')})${attachmentRightMarker}?`;
 export const plainClassArrow = `${leftMarker}?(?:${shaftForms.join('|')})${rightMarker}?`;
 const arrowParts = new RegExp(
   `^(?<left>${leftMarker})?(?<shaft>${shaftToken})(?:(?<middle>${middleMarker})(?<tail>${shaftToken}))?(?<right>${rightMarker})?$`, 'd',

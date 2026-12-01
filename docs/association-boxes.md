@@ -84,4 +84,11 @@ space to keep the whole alias. Run `npm run examples -- association-tuple-direct
 
 [Directed compact tether](../examples/association-tuple-directions.ink) · [PlantUML Class, Changing arrows orientation](https://plantuml.com/class-diagram)
 
+Use bracketed options such as `..[dashed]..` in compact source that
+needs to retain the PlantUML spelling. The parser validates the options
+and reports that the tether keeps its base pen. Choose a different pen
+with `associationAttachment.style` in JSON. Run `npm run examples -- association-tuple-brackets`.
+
+[Bracketed tether example](../examples/association-tuple-brackets.ink) · [PlantUML Class, Bracketed relations style](https://plantuml.com/class-diagram)
+
 [Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)

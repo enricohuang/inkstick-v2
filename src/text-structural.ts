@@ -1381,10 +1381,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     const association = !body && classRows && readAssociationTuple(value, location);
     if (association) {
       if (association.issue) {
-        const { token, at } = association.issue;
-        return fail(`Unknown relationship direction ${JSON.stringify(token)}.`, 'Use left/right/up/down, their first letter, or le/ri/do.', {
-          location: at, endLocation: { ...at, column: at.column + token.length }, expected: ['relationship direction'],
-        });
+        const { at, message, hint, code, endLocation, expected } = association.issue;
+        return fail(message, hint, { location: at, ...(code && { code }), endLocation, expected });
       }
       const known = ({ name }: typeof association.left) => namesAtScope(name) ?? (namespaceSeparator
         ? ids.get(findRelativePath(name.split(namespaceSeparator), currentOwner()) ?? '') : undefined);
@@ -1393,16 +1391,18 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         'Declare or reference both endpoints before the tuple.', { location: (left === undefined ? association.left : association.right).at });
       if (association.length > 8000) return fail('This association tether exceeds the supported logical shaft span.',
         'Use at most 8000 dots or dashes.', { location: association.shaftAt, code: 'text-unsupported' });
-      if (association.directionAt) {
-        diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-attachment-layout-noop', path: '$', location: association.directionAt,
-          message: 'The native association tether consumes this direction but does not use it for placement.',
-          hint: 'Use associationAttachment.layout in canonical JSON/builders for explicit placement; quote or separate the target to preserve its full name.',
-        }, lines));
-        if (association.gluedDirection) diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-compact-direction', path: '$', location: association.directionAt,
-          message: 'The compact Class/Object tether consumes a direction prefix from the target spelling.',
-          hint: 'Separate the tether and complete target with whitespace, or quote the whole target to preserve its alias.',
-        }, lines));
-      }
+      if (association.directionAt) diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-attachment-layout-noop', path: '$', location: association.directionAt,
+        message: 'The native association tether consumes this direction but does not use it for placement.',
+        hint: 'Use associationAttachment.layout in canonical JSON/builders for explicit placement; quote or separate the target to preserve its full name.',
+      }, lines));
+      if (association.optionsAt) diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-attachment-style-noop', path: '$', location: association.optionsAt,
+        message: 'Bracket style options have no native effect on association tethers.',
+        hint: 'Use global arrow settings or associationAttachment.style in canonical JSON/builders.',
+      }, lines));
+      if (association.gluedDirection) diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-compact-direction', path: '$', location: association.directionAt,
+        message: 'The compact Class/Object tether consumes a direction prefix from the target spelling.',
+        hint: 'Separate the tether and complete target with whitespace, or quote the whole target to preserve its alias.',
+      }, lines));
       const target = association.box;
       const prior = known(target);
       const id = prior === undefined ? scopedReferenceId(target.name, target.written, target.at) ?? sourceNameId(target.name) : nodes[prior]!.id;
