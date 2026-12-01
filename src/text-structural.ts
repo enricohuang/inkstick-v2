@@ -1077,6 +1077,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
   const declaredNodes = new Set<number>();
   const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
+  const quotedDescriptionNodes = new Set<number>();
+  const quotedDescriptionEnds = new Map<DiagramEdge, readonly [boolean, boolean]>();
   const classRows = type === 'class' || type === 'object';
   const dataAttachments: { id: string; ownerAt: SourceLocation }[] = [];
   const rowOwnerId = (name: string) => {
@@ -1089,6 +1091,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   };
   const rowReference = (end: string) => {
     const quoted = end.startsWith('"');
+    if (descriptionDiagram && quoted) return;
     const name = sourceIdentity(end);
     const literal = namesAtScope(name);
     if (literal !== undefined && declaredNodes.has(literal)) return;
@@ -1223,8 +1226,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   // when the first namespace already uses the written alias.
   // https://www.omg.org/spec/UML/2.5.1/PDF
   // https://plantuml.com/class-diagram
-  const scopedDeclarationId = (proposedId: string, sourceName: string): string => {
-    if (!namedPackageScope) return proposedId;
+  const scopedDeclarationId = (proposedId: string, sourceName: string, bindQualifiedDescription = false): string => {
+    if (!namedPackageScope && !bindQualifiedDescription) return proposedId;
     const owner = currentOwner();
     const key = localNameKey(owner, sourceName);
     const reserved = scopedAliases.get(key);
@@ -1299,16 +1302,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
    * Track provisional origins so the first declaration can name them.
    * https://plantuml.com/class-diagram */
   const enterNamespaceOwners = (parts: readonly string[], origin: SourceLocation, root: boolean,
-    fromReference = false): string | undefined => {
+    fromReference = false, bindQualifiedDescription = false): string | undefined => {
     scope = root ? [] : [...scope];
     for (const segment of parts.slice(0, -1)) {
-      const id = scopedDeclarationId(sourceNameId(segment), segment);
+      const id = scopedDeclarationId(sourceNameId(segment), segment, bindQualifiedDescription);
       const existing = ids.get(id);
       const caption = existing === undefined && id !== segment ? segment : undefined;
       const owner = addNode(id, origin, caption, 'package');
       const node = nodes[owner]!;
       if (id !== segment) retainScopedName(owner, segment, origin);
-      if (node.kind !== 'package' || node.parent !== currentOwner()) return segment;
+      const descriptionOwner = bindQualifiedDescription && node.kind === 'group';
+      if (node.kind !== 'package' && !descriptionOwner || node.parent !== currentOwner()) return segment;
+      if (descriptionOwner) {
+        scope.push({ index: owner, location: origin });
+        continue;
+      }
       const formal = !fromReference && referenceNamespaceOwners.delete(owner);
       if (existing === undefined || formal) {
         if (existing === undefined) inferredNamespaceOwners.add(owner);
@@ -1320,16 +1328,71 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       scope.push({ index: owner, location: origin });
     }
   };
+  const addDescriptionEndpoint = (id: string, leaf: string, origin: SourceLocation, implied: boolean): string => {
+    const index = addNode(id, origin, leaf, implied ? 'group' : defaultKind);
+    const node = nodes[index]!;
+    quotedDescriptionNodes.add(index);
+    if (node.parent || id !== leaf) retainScopedName(index, leaf, origin);
+    sourceMap[`nodes.${index}.label`] = origin;
+    if (implied) {
+      node.descriptionShape = type === 'use-case' || businessDescription ? 'actor' : 'interface';
+      implicitDescriptionRoles.set(index, 'unspecified');
+    }
+    return id;
+  };
+  // PlantUML Deployment “Linking elements” admits quoted endpoints.
+  // Class “Automatic package creation” supplies the active separator.
+  // A quoted Description path first tries its complete declared owner,
+  // then builds missing Package prefixes and a separate endpoint.
+  // https://plantuml.com/deployment-diagram
+  // https://plantuml.com/class-diagram
+  const qualifiedDescriptionEndpoint = (name: string, origin: SourceLocation): string | undefined => {
+    const absolute = name.startsWith('::');
+    const parts = (absolute ? name.slice(2) : name).split('::');
+    const context = absolute ? undefined : currentOwner();
+    const known = findRelativePath(parts, context);
+    if (known !== undefined) return known;
+    const parent = parts.length > 1 ? findRelativePath(parts.slice(0, -1), context) : undefined;
+    const leaf = parts.at(-1)!;
+    const owner = parent === undefined ? undefined : nodes[ids.get(parent)!];
+    if (owner && umlPortOwners.has(owner.kind) && !portNames.has(leaf)) return `${owner.id}.${leaf}`;
+    const enclosing = scope;
+    const conflict = enterNamespaceOwners(parts, origin, absolute || usesExistingRoot(parts), true, true);
+    if (conflict) {
+      scope = enclosing;
+      return;
+    }
+    const id = scopedDeclarationId(sourceNameId(leaf), leaf, true);
+    const endpoint = addDescriptionEndpoint(id, leaf, origin, parent === undefined);
+    scope = enclosing;
+    return endpoint;
+  };
+  const quotedDescriptionColonName = (written: string) =>
+    descriptionDiagram && written.startsWith('"') && written.includes('::');
+  const literalDescriptionEndpoint = (name: string, origin: SourceLocation): string => {
+    const known = findRelativePath([name], currentOwner());
+    if (known !== undefined) return known;
+    // With an inactive separator a quoted Description operand keeps
+    // the spelling before its final compatibility colon pair.
+    const prefix = name.slice(0, name.lastIndexOf('::'));
+    const id = sourceNameId(prefix);
+    return ids.has(id) ? id : addDescriptionEndpoint(id, prefix, origin, true);
+  };
   const scopedReferenceId = (name: string, written: string, origin: SourceLocation): string | undefined => {
     // Two colons also occur in a relationship caption. A quoted
     // operand makes that identity explicit to the Description reader.
     const boundary = namespaceSeparator !== '::' || written.startsWith('"') ? qualifiedBoundaryAlias(name) : undefined;
-    if (boundary !== undefined) return boundary;
+    if (boundary !== undefined) {
+      const port = portNames.get(boundary)!;
+      return quotedDescriptionColonName(written) ? `${port.owner.id}.${port.owner.ports[port.index]!.id}` : boundary;
+    }
+    if (quotedDescriptionColonName(written)) return namespaceSeparator === '::'
+      ? qualifiedDescriptionEndpoint(name, origin) : literalDescriptionEndpoint(name, origin);
     const context = currentOwner();
     const syntax = configuredNamespace?.syntax ?? defaultNamespace;
     // A quoted dash-named operand may carry an exact qualified spelling.
     // It reaches the same local name table as its unquoted declaration.
-    const pathName = written.startsWith('"') && markedName.test(name) ? name : written;
+    const pathName = written.startsWith('"') && (markedName.test(name) || namespaceSeparator === '::') ? name : written;
     const qualifiedPath = Boolean(namespaceSeparator) && syntax.token.test(pathName);
     const literalDot = namespaceSeparator !== '.' && qualifiedNamespaceToken.test(pathName);
     if (!namedPackageScope) return sourceNameId(name);
@@ -1807,7 +1870,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       continue;
     }
     const scopeKeyword = namespacePrefix.exec(value);
-    const pathKeyword = scopeKeyword ?? (namedPackageScope ? classifierNamespacePrefix.exec(value) : null);
+    const descriptionPathKeyword = descriptionDiagram && namespaceSeparator === '::'
+      ? /^component\s+(?=")/i.exec(value) : null;
+    const pathKeyword = scopeKeyword ?? (namedPackageScope ? classifierNamespacePrefix.exec(value) : descriptionPathKeyword);
     let explicitPath: { parts: string[]; offset: number; absolute: boolean; enclosing: Scope[]; quoted: boolean } | undefined;
     const syntax = configuredNamespace?.syntax ?? defaultNamespace;
     if (namespaceSeparator && pathKeyword && value.includes(namespaceSeparator)) {
@@ -1867,7 +1932,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // An authored scope restores its enclosing scope at the brace.
       // A classifier uses the temporary parents for its declaration.
       const root = explicitPath.absolute || !scopeKeyword && usesExistingRoot(explicitPath.parts);
-      const conflict = enterNamespaceOwners(explicitPath.parts, origin, root);
+      const conflict = enterNamespaceOwners(explicitPath.parts, origin, root, false, Boolean(descriptionPathKeyword));
       if (conflict) return fail(`The namespace segment "${conflict}" resolves to another element.`,
         'Use an unambiguous namespace prefix for this declaration.', { location: origin });
     }
@@ -2659,7 +2724,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           location: { ...location, column: location.column + nameColumn },
         });
       const proposedId = declaration.quotedIdentity || literalName || markedIdentity ? sourceNameId(declaration.id) : declaration.id;
-      const id = scopedDeclarationId(proposedId, declaration.id);
+      const id = scopedDeclarationId(proposedId, declaration.id, Boolean(explicitPath && descriptionPathKeyword));
       if (portNames.has(id)) return fail(`Element alias "${id}" conflicts with a port alias.`,
         'Use a distinct alias or an explicit qualified element name.', { location: { ...location, column: location.column + nameColumn } });
       const prior = ids.get(id);
@@ -3126,6 +3191,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const rightVertex = type === 'state' ? anonymousStateVertex(rightName, parsedRelation.reverse ? 'from' : 'to') : undefined;
       const start = { ...location, column: location.column + columns.left![0] };
       const end = { ...location, column: location.column + columns.right![0] };
+      for (const [name, at] of [[leftName, start], [rightName, end]] as const) {
+        if (!quotedDescriptionColonName(name)) continue;
+        const identity = sourceIdentity(name);
+        const empty = namespaceSeparator === '::' ? identity.replace(/^::/, '').split('::').some(segment => !segment)
+          : identity.lastIndexOf('::') === 0;
+        if (empty)
+          return fail('A qualified name has an empty segment.', 'Use a name on each side of the active separator.', { location: at });
+      }
       const quotedOwners = new Map<QualifiedStateHistory, string>();
       for (const [history, at] of [[leftHistory, start], [rightHistory, end]] as const) {
         if (!history?.owner.startsWith('"')) continue;
@@ -3193,12 +3266,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       ] as const) {
         if (whole) continue;
         const bracketed = name.startsWith('[');
-        if (portNames.has(id)) {
+        if (quotedDescriptionColonName(name) && id.includes('.')) continue;
+        if (portNames.has(id) && !quotedDescriptionColonName(name)) {
           if (bracketed) return fail('A port is an endpoint, not a classifier.',
             'Use a bare or quoted port name in this relationship.', { location: point });
           continue;
         }
-        const label = !vertex && !(history && quotedOwners.has(history)) && (delimited(name) || portReader && id !== name || classEnds && markedName.test(name)) ? elementName(name) : undefined;
+        const label = !vertex && !(history && quotedOwners.has(history)) && !quotedDescriptionColonName(name) &&
+          (delimited(name) || portReader && id !== name || classEnds && markedName.test(name)) ? elementName(name) : undefined;
         const first = !ids.has(id);
         const caseKind = useCaseEndpointKind(name);
         // PlantUML Use Case “Basic example” permits an Actor endpoint
@@ -3310,6 +3385,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         layout: explicitDirection ? { direction: explicitDirection }
           : { direction: qualified && left === right ? 'right' : direction, priority: 'normal', ...(length && { length }) },
       };
+      const qualifiedLeft = quotedDescriptionColonName(leftName);
+      const qualifiedRight = quotedDescriptionColonName(rightName);
+      if (qualifiedLeft || qualifiedRight)
+        quotedDescriptionEnds.set(edge, reverse ? [qualifiedRight, qualifiedLeft] : [qualifiedLeft, qualifiedRight]);
       if (leftHistory) qualifiedHistories.push({ edge, index: edges.length, end: reverse ? 'to' : 'from', history: leftHistory, at: start });
       if (rightHistory) qualifiedHistories.push({ edge, index: edges.length, end: reverse ? 'from' : 'to', history: rightHistory, at: end });
       if (leftWhole) deferredClauseEnds.push({ edge, end: reverse ? 'to' : 'from', supplier: leftWhole });
@@ -3508,7 +3587,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const provisionalEndpoints = new Set<number>();
   for (const [reference, port] of portNames) {
     const index = ids.get(reference);
-    if (index === undefined) continue;
+    if (index === undefined || quotedDescriptionNodes.has(index)) continue;
     if (declaredNodes.has(index)) {
       const at = sourceMap[`nodes.${index}.id`] ?? sourceMap[`nodes.${index}`] ?? port.at;
       return { ok: false, diagnostics: [withSourceContext({
@@ -3708,8 +3787,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const calloutRelations = new Set<number>();
   const attachmentOutputClass = type === 'object' && associationTuples.some(tuple => nodes[tuple.box]!.kind === 'class');
   for (const [index, edge] of edges.entries()) {
-    edge.from = portEndpoint(edge.from);
-    edge.to = portEndpoint(edge.to);
+    // A qualified inferred leaf can share the short alias of a port in
+    // another scope. Keep its bound identity through the deferred pass.
+    const bound = quotedDescriptionEnds.get(edge);
+    if (!bound?.[0]) edge.from = portEndpoint(edge.from);
+    if (!bound?.[1]) edge.to = portEndpoint(edge.to);
     const from = endpointOwner(edge.from)!;
     const to = endpointOwner(edge.to)!;
     const kind = edge.kind;

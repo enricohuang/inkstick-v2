@@ -84,6 +84,20 @@ selected owner's canonical ID and the port ID, such as `Station.drop`.
 npm run examples -- qualified-boundary-anchors
 ```
 
+A quoted doubled-colon relationship operand selects its full path when
+`::` is the active separator. The owner and the port alias must match.
+An unmatched path can create an independent drawing endpoint under
+inferred packages. An undeclared suffix below a formal port owner still
+requires a matching port at model validation. With the separator inactive,
+an exact declaration takes precedence and other quoted operands use the
+text before the final doubled colon as their endpoint identity.
+
+```sh
+npm run examples -- description-qualified-endpoints
+```
+
+[PlantUML Deployment links and ports](https://plantuml.com/deployment-diagram) · [PlantUML Class package creation](https://plantuml.com/class-diagram)
+
 A builder supplies the same fields as JSON. The anchor works in both
 UML 1.x and UML 2.x views that support visual connections.
 
