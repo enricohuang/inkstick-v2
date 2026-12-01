@@ -18,7 +18,14 @@ export function linkOwnedSvg(body: string, { href, tooltip }: Hyperlink, target 
     // all of its fill and outline primitives under the same owner anchor.
     const visibilityGlyph = element.localName === 'g' &&
       (element.hasAttribute('data-visibility-icon') || element.hasAttribute('data-mandatory-icon'));
-    if (!visibilityGlyph && !linkable.has(element.localName ?? '')) {
+    // A Timing heading can wrap into multiple rows. Give the complete
+    // caption one owner link unless an inline span already owns a link
+    // or tooltip. Keep the inline targets independent under SVG 2 §16.2.
+    // https://www.w3.org/TR/SVG2/linking.html#Links
+    const trackHeading = element.hasAttribute('data-timing-track-heading') &&
+      !Array.from(element.getElementsByTagName('*')).some(child =>
+        child.localName === 'a' || child.hasAttribute('data-inline-tooltip'));
+    if (!visibilityGlyph && !trackHeading && !linkable.has(element.localName ?? '')) {
       for (const child of children(element)) visit(child);
       return;
     }

@@ -1,0 +1,13 @@
+{
+  "type": "timing",
+  "title": "Dock inspection log",
+  "duration": 20,
+  "unit": "s",
+  "styleRules": [
+    { "selector": { "target": "track", "diagram": "timing", "kind": "robust" }, "style": { "text": { "font": "mono", "size": 21, "color": "navy" } } }
+  ],
+  "tracks": [
+    { "id": "Desk", "label": "Release desk\nSouth entrance", "states": ["Ready", "Busy"], "initial": "Ready", "changes": [{ "at": 6, "state": "Busy" }], "style": { "text": { "size": 24, "color": "purple" } }, "link": { "href": "https://example.org/inspection", "tooltip": "Dock inspection guide" } },
+    { "id": "Bay", "label": "Pickup bay", "states": ["Empty", "Occupied"], "initial": "Empty", "changes": [{ "at": 12, "state": "Occupied" }] }
+  ]
+}

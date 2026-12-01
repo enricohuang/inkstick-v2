@@ -1,7 +1,7 @@
 import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
 import type { BackgroundPaint, FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
-import { styleTimingNote } from '../styles.js';
+import { styleTimingNote, styleTimingTrack } from '../styles.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
@@ -39,6 +39,9 @@ export interface TimingTrackLayout {
   top: number;
   bottom: number;
   caption: string[];
+  captionRows: StyledCaptionRow[];
+  captionWidth: number;
+  captionBackground?: BackgroundPaint;
   states: StateRow[];
   stateY: Record<string, number>;
   points: Point[];
@@ -64,8 +67,8 @@ interface TimingCaption {
   captionWidth: number;
 }
 
-function measureTimingCaption(value: string, maximum: number, text: TextMetrics, style?: TextStyle) {
-  const rows = value ? measureStyledCaption(value, maximum, text, { size: 14,
+function measureTimingCaption(value: string, maximum: number, text: TextMetrics, style?: TextStyle, defaultSize = 14) {
+  const rows = value ? measureStyledCaption(value, maximum, text, { size: defaultSize,
     ...(text.terminal ? {} : style) }, {}) : [];
   return { rows, lines: rows.map(row => row.text), ...styledCaptionExtent(rows) };
 }
@@ -139,7 +142,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const plotSpan = plotEnd - plotStart;
   const ribbons = diagram.tracks.map(track => planTimingRibbon(track, diagram.duration, startTime, endTime, text));
   const analogRanges = diagram.tracks.map(track => track.mode === 'analog' ? analogRange(track) : undefined);
-  const captions = diagram.tracks.map(track => wrapMeasured(track.label ?? track.id, 260, text));
+  const presentations = diagram.tracks.map(track => styleTimingTrack(diagram, track));
+  const captions = presentations.map(track => measureTimingCaption(track.label ?? track.id, 260, text, track.style?.text, 19));
   const rows = diagram.tracks.map((track, index): (Omit<StateRow, 'y'> & { value?: number })[] => {
     if (ribbons[index]) return [];
     const range = analogRanges[index];
@@ -150,7 +154,9 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const names = track.mode === 'binary' || track.mode === 'clock' ? ['high', 'low'] : track.states;
     return names.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) }));
   });
-  const leftLabelWidth = Math.ceil(Math.max(178, ...[...captions.flat(), ...rows.flat().flatMap(row => row.lines)].map(line => text.measure(line) + 64)));
+  const leftLabelWidth = Math.ceil(Math.max(178,
+    ...captions.map(heading => heading.width + 64),
+    ...rows.flatMap(track => track.flatMap(row => row.lines)).map(line => text.measure(line) + 64)));
   // PlantUML Timing, “Initial state”. The authored prelude occupies a
   // display strip before the axis, so it adds no duration to the window.
   // https://plantuml.com/timing-diagram#initial-state
@@ -233,8 +239,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   let y = 24 + highlightBands.height + messageTopSpace;
   const tracks = diagram.tracks.map((track, index): TimingTrackLayout => {
     const top = y;
-    const caption = captions[index]!;
-    y += caption.length * LINE_HEIGHT + 27;
+    const heading = captions[index]!;
+    y += heading.height + 27;
     const topNotes = notesFor(track.id, 'top');
     for (const [index, box] of topNotes.boxes.entries()) box.y = y + topNotes.bands.offsets[index]!;
     y += topNotes.bands.height;
@@ -330,7 +336,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     }
     const bottom = y;
     y += 28;
-    return { id: track.id, top, bottom, caption, states, stateY, points, intervals, center,
+    return { id: track.id, top, bottom, caption: heading.lines, captionRows: heading.rows, captionWidth: heading.width,
+      captionBackground: presentations[index]!.style?.background, states, stateY, points, intervals, center,
       ...(ordinary || ribbon ? {} : { traces }), ...(prelude && { prelude }), ...(ribbon && { ribbon }),
       ...(ambiguities.length && { ambiguities }), ...(analog && { analog }), ...(clockEnvelope && { clockEnvelope }),
       ...(clockCycles && { clockCycles }) };
@@ -391,6 +398,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const endLabelWidth = Math.max(0, ...ticks.map(tick => text.measure(tick.label, 14))) / 2;
   const terminalWidth = Math.max(0, ...ribbons.map(plan => plan?.terminal ? plan.terminal.width + 24 : 0));
   const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12), terminalWidth),
+    ...captions.map(caption => 36 + caption.width),
     ...highlightCaptions.map(label => label.x + label.width + 12),
     ...[...messages, ...constraints].map(caption => caption.x + caption.captionWidth / 2 + 12)));
   if (diagram.timeAxis === 'manual' || ((plottedScale || diagram.timeFormat) && diagram.timeAxis !== 'hidden')) {
@@ -556,9 +564,19 @@ export function paintTiming(
     for (const [trackIndex, track] of layout.tracks.entries()) {
       const key = `timing:${track.id}`;
       const model = diagram.tracks[trackIndex]!;
-      const signalMode = model.mode === 'analog' || model.mode === 'clock' ? ` data-signal-mode="${model.mode}"` : '';
-      canvas.group(`data-track="${escapeXml(track.id)}"${signalMode}`, () => {
-        track.caption.forEach((line, index) => canvas.text(line, 24, track.top + index * LINE_HEIGHT, 19, 'left'));
+      canvas.group(`data-track="${escapeXml(track.id)}" data-signal-mode="${model.mode}"`, () => {
+        // PlantUML Timing, “Declaring element or participant”, separates
+        // the heading from the alias. SVG 2 §16.2 associates the link with
+        // the heading while the signal and its occurrences remain passive.
+        // https://plantuml.com/timing-diagram
+        // https://www.w3.org/TR/SVG2/linking.html#Links
+        canvas.link(model.link, () => canvas.group('data-timing-track-heading="true"', () => {
+          let top = track.top;
+          for (const row of track.captionRows) {
+            drawStyledCaption(canvas, row, 24, 24 + track.captionWidth, top, 'left', track.captionBackground);
+            top += row.height ?? LINE_HEIGHT;
+          }
+        }));
         const showRules = model.clock?.view !== 'cycles' || model.stateLabels;
         for (const [index, row] of (showRules ? track.states : []).entries()) {
           row.lines.forEach((line, lineIndex) => canvas.text(line, leftLabelX, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));

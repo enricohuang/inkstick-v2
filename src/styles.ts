@@ -1,6 +1,6 @@
 import { nodeNotation } from './classifier-symbols.js';
 import { descriptionShapeOf } from './description-shapes.js';
-import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, VisibilityIcons } from './model.js';
+import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, TimingTrack, VisibilityIcons } from './model.js';
 import { memberEntries, memberMandatory, memberSelectorOwner, visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
@@ -93,6 +93,11 @@ export function resolveStyle(
 export function styleTimingNote(diagram: StyleEnvironment, note: TimingNote): TimingNote {
   const style = resolveStyle(diagram, { target: 'note', stereotype: note.styleClasses }, note.style);
   return style ? { ...note, style } : note;
+}
+
+export function styleTimingTrack(diagram: StyleEnvironment, track: TimingTrack): TimingTrack {
+  const style = resolveStyle(diagram, { target: 'track', id: track.id, kind: track.mode }, track.style);
+  return style ? { ...track, style } : track;
 }
 
 /** PlantUML Class “Specific Spot” gives the glyph its own color. Apply

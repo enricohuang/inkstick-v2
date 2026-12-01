@@ -3538,314 +3538,7 @@
           "minItems": 1,
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
-              },
-              "label": {
-                "type": "string",
-                "maxLength": 8000
-              },
-              "mode": {
-                "default": "robust",
-                "type": "string",
-                "enum": [
-                  "robust",
-                  "concise",
-                  "rectangle",
-                  "binary",
-                  "clock",
-                  "analog"
-                ]
-              },
-              "states": {
-                "default": [],
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "minLength": 1,
-                  "maxLength": 8000
-                }
-              },
-              "stateLabels": {
-                "type": "object",
-                "propertyNames": {
-                  "type": "string"
-                },
-                "additionalProperties": {
-                  "type": "string",
-                  "maxLength": 8000
-                }
-              },
-              "initial": {
-                "anyOf": [
-                  {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 8000
-                  },
-                  {
-                    "type": "number"
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "gap"
-                      }
-                    },
-                    "required": [
-                      "kind"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "hidden"
-                      }
-                    },
-                    "required": [
-                      "kind"
-                    ],
-                    "additionalProperties": false
-                  },
-                  {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "const": "ambiguous"
-                      },
-                      "states": {
-                        "minItems": 2,
-                        "type": "array",
-                        "items": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 8000
-                        }
-                      },
-                      "label": {
-                        "type": "string",
-                        "maxLength": 8000
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "states"
-                    ],
-                    "additionalProperties": false
-                  }
-                ]
-              },
-              "initialStyle": {
-                "$ref": "#/$defs/FrameStyle"
-              },
-              "prelude": {
-                "type": "object",
-                "properties": {
-                  "state": {
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "minLength": 1,
-                        "maxLength": 8000
-                      },
-                      {
-                        "type": "number"
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "gap"
-                          }
-                        },
-                        "required": [
-                          "kind"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "hidden"
-                          }
-                        },
-                        "required": [
-                          "kind"
-                        ],
-                        "additionalProperties": false
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "const": "ambiguous"
-                          },
-                          "states": {
-                            "minItems": 2,
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 8000
-                            }
-                          },
-                          "label": {
-                            "type": "string",
-                            "maxLength": 8000
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "states"
-                        ],
-                        "additionalProperties": false
-                      }
-                    ]
-                  },
-                  "style": {
-                    "$ref": "#/$defs/FrameStyle"
-                  }
-                },
-                "required": [
-                  "state"
-                ],
-                "additionalProperties": false
-              },
-              "changes": {
-                "default": [],
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "at": {
-                      "type": "number"
-                    },
-                    "state": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 8000
-                        },
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "const": "gap"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "const": "hidden"
-                            }
-                          },
-                          "required": [
-                            "kind"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "kind": {
-                              "type": "string",
-                              "const": "ambiguous"
-                            },
-                            "states": {
-                              "minItems": 2,
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 8000
-                              }
-                            },
-                            "label": {
-                              "type": "string",
-                              "maxLength": 8000
-                            }
-                          },
-                          "required": [
-                            "kind",
-                            "states"
-                          ],
-                          "additionalProperties": false
-                        }
-                      ]
-                    },
-                    "style": {
-                      "$ref": "#/$defs/FrameStyle"
-                    }
-                  },
-                  "required": [
-                    "at",
-                    "state"
-                  ],
-                  "additionalProperties": false
-                }
-              },
-              "clock": {
-                "$ref": "#/$defs/TimingClock"
-              },
-              "range": {
-                "type": "object",
-                "properties": {
-                  "min": {
-                    "type": "number"
-                  },
-                  "max": {
-                    "type": "number"
-                  }
-                },
-                "required": [
-                  "min",
-                  "max"
-                ],
-                "additionalProperties": false
-              },
-              "ticks": {
-                "type": "number",
-                "exclusiveMinimum": 0
-              },
-              "height": {
-                "type": "number",
-                "minimum": 24,
-                "maximum": 1000
-              },
-              "compact": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "id",
-              "initial"
-            ],
-            "additionalProperties": false
+            "$ref": "#/$defs/TimingTrack"
           }
         },
         "constraints": {
@@ -11951,7 +11644,8 @@
                     "box",
                     "divider",
                     "delay",
-                    "execution"
+                    "execution",
+                    "track"
                   ]
                 },
                 "cascade": {
@@ -15877,6 +15571,322 @@
       },
       "required": [
         "kind"
+      ],
+      "additionalProperties": false
+    },
+    "TimingTrack": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "link": {
+          "$ref": "#/$defs/Hyperlink"
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        },
+        "mode": {
+          "default": "robust",
+          "type": "string",
+          "enum": [
+            "robust",
+            "concise",
+            "rectangle",
+            "binary",
+            "clock",
+            "analog"
+          ]
+        },
+        "states": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          }
+        },
+        "stateLabels": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 8000
+          }
+        },
+        "initial": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "gap"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "hidden"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "ambiguous"
+                },
+                "states": {
+                  "minItems": 2,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  }
+                },
+                "label": {
+                  "type": "string",
+                  "maxLength": 8000
+                }
+              },
+              "required": [
+                "kind",
+                "states"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "initialStyle": {
+          "$ref": "#/$defs/FrameStyle"
+        },
+        "prelude": {
+          "type": "object",
+          "properties": {
+            "state": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 8000
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "gap"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "hidden"
+                    }
+                  },
+                  "required": [
+                    "kind"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "ambiguous"
+                    },
+                    "states": {
+                      "minItems": 2,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 8000
+                      }
+                    },
+                    "label": {
+                      "type": "string",
+                      "maxLength": 8000
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "states"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "style": {
+              "$ref": "#/$defs/FrameStyle"
+            }
+          },
+          "required": [
+            "state"
+          ],
+          "additionalProperties": false
+        },
+        "changes": {
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {
+                "type": "number"
+              },
+              "state": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 8000
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "gap"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "hidden"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "ambiguous"
+                      },
+                      "states": {
+                        "minItems": 2,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 8000
+                        }
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 8000
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "states"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "style": {
+                "$ref": "#/$defs/FrameStyle"
+              }
+            },
+            "required": [
+              "at",
+              "state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "clock": {
+          "$ref": "#/$defs/TimingClock"
+        },
+        "range": {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "min",
+            "max"
+          ],
+          "additionalProperties": false
+        },
+        "ticks": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 24,
+          "maximum": 1000
+        },
+        "compact": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "initial"
       ],
       "additionalProperties": false
     },

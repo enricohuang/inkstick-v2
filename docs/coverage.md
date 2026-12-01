@@ -634,6 +634,8 @@ assignments share the assigned timestamp and display as plain text.
 [Cooling inspection](../examples/timing-inspection.ink)
 [Canonical Timing note links](../examples/timing-note-links.json) bind a
 measured callout to one destination and preserve separate inline links.
+[Timing track headings](timing-track-headings.md) support measured
+typography, scoped styles and clickable heading text.
 [Canonical Timing note styles](timing-note-styles.md) apply scoped text
 and folded callout paint while retaining the authored attachment.
 [Timing message paint and links](timing-message-style.md) apply shared

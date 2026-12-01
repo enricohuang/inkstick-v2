@@ -584,7 +584,7 @@ const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;
 const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
   ...sequenceFrameTextTargets, ...sequenceFramePaintTargets, ...sequenceFrameBodyTargets,
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', ...sequenceStyleTargets] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', ...sequenceStyleTargets, 'track'] as const;
 const styleSelectorFields = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -667,7 +667,7 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution']) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution', 'track']) }), style: StyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
@@ -1130,6 +1130,8 @@ export type TimingPoint = z.infer<typeof TimingPointSchema>;
 export const TimingTrackSchema = z.strictObject({
   id,
   label: text.optional(),
+  link: HyperlinkSchema.optional(),
+  style: StyleSchema.optional(),
   mode: z.enum(timingModes).default('robust'),
   states: z.array(text.min(1)).default([]),
   stateLabels: z.record(z.string(), text).optional(),
@@ -1142,7 +1144,7 @@ export const TimingTrackSchema = z.strictObject({
   ticks: z.number().positive().optional(),
   height: z.number().min(24).max(1000).optional(),
   compact: z.boolean().optional(),
-});
+}).meta({ id: 'TimingTrack' });
 export type TimingTrack = z.infer<typeof TimingTrackSchema>;
 export const TimingMessageSchema = z.strictObject({ from: TimingPointSchema, to: TimingPointSchema, label: text.default(''),
   style: EdgeStyleSchema.optional(), link: HyperlinkSchema.optional(),
