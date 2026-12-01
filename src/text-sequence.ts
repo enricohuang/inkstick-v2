@@ -279,7 +279,10 @@ export function compileSequence(lines: readonly string[]): TextCompilation {
     const line = raw.trim();
     return returnDirective.test(line.slice(sequenceParallelPrefix(line))) || autoactivationDirective.test(line);
   }) &&
-    lines.some(line => openFrame.test(line.trim()));
+    lines.some(raw => {
+      const line = raw.trim();
+      return openFrame.test(line.slice(sequenceParallelPrefix(line)));
+    });
   if (!readOperandContexts) return readSequence(lines, 'direct');
 
   // UML 2.5.1 §§17.6.3–17.6.4 define ordered InteractionOperands.
@@ -611,12 +614,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     // beside other rows. The note parser owns all remaining fields.
     // https://plantuml.com/sequence-diagram
     const parallelNote = parallelAt && /^(?:\/\s*)?(?:note|rnote|hnote)\b/i.test(line);
-    if (parallelAt && !match && !parallelNote && !returnDirective.test(line)) {
-      if (openFrame.test(line))
-        return { ...failAt(parallelAt, 'This parallel frame is outside the supported view syntax.',
-          'Use & before a message, return or note, or put this frame on its own row.', { code: 'text-unsupported' }), sourceMap };
-      return unsuitableParallel();
-    }
+    const parallelFrame = parallelAt && (sequenceGroupOpener.test(line) || openFrame.test(line));
+    if (parallelAt && !match && !parallelNote && !parallelFrame && !returnDirective.test(line)) return unsuitableParallel();
     const marker = !match && sequenceTypeMarker.exec(line);
     if (marker) {
       // The compact type marker supplies an authored location after the
@@ -1302,9 +1301,11 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const event: SourceGroupFrame['event'] = {
           type: 'group', label: label.text, events: [], ...paints.options,
           ...(partition && { notation: 'partition' }),
+          ...(parallelFrame && { parallel: true }),
           ...(secondary && { secondaryLabel: secondary.text, secondaryLabelNotation: 'bracketed' }),
         };
-        const path = append(event, location);
+        const path = append(event, parallelAt ?? location);
+        if (parallelFrame && parallelAt) sourceMap[path + '.parallel'] = parallelAt;
         markPaints(path, paints.origins);
         mapInlineDisplayOrigins(sourceMap, path + '.label', label);
         if (secondary && heading?.opener !== undefined) {
@@ -1339,10 +1340,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const caption = guardText && readInlineDisplay(guardText, at(paints.caption));
         const guard = caption ? caption.text : undefined;
         const alignment = caption && caption.alignment;
-        const event: Fragment = { type: 'fragment', operator, ...paints.options, operands: [{
+        const event: Fragment = { type: 'fragment', operator, ...paints.options,
+          ...(parallelFrame && { parallel: true }), operands: [{
           events: [], ...(guard && { guard }), ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }] };
-        const path = append(event, location);
+        const path = append(event, parallelAt ?? location);
+        if (parallelFrame && parallelAt) sourceMap[path + '.parallel'] = parallelAt;
         markPaints(path, paints.origins);
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);

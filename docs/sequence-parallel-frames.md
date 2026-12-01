@@ -30,3 +30,11 @@ presentation convention. [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF)
 Run `npm run examples -- sequence-parallel-frame-peers` to render
 the Group and `opt` fragment in both drawing styles.
 [Runnable handoff](../examples/sequence-parallel-frame-peers.json)
+
+In compact source, prefix a `group`, `partition` or combined fragment
+opener with `&`. The original caption, guard, paints and closing
+`end` use the same syntax. The qualifier belongs to the frame as a
+whole, with its source location at the ampersand.
+
+Run `npm run examples -- sequence-parallel-frame-source` for the compact
+version. [Compact handoff frames](../examples/sequence-parallel-frame-source.ink)
