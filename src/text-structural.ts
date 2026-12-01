@@ -930,7 +930,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       return declaration !== undefined && declaration.issue === undefined;
     });
   const pageStyles = new TextPageStyles(lines, sourceMap, {
-    borderSettings, ownedPorts: portReader, state: type === 'state', classFontSize: type === 'class',
+    borderSettings, ownedPorts: portReader, state: type === 'state',
+    ...(type === 'class' || type === 'object') && { graphFontSize: type },
   });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);

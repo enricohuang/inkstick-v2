@@ -37,3 +37,17 @@ npm run examples -- class-role-font-sizes
 ```
 
 [Runnable Class caption sizes](../examples/class-role-font-sizes.ink) · [PlantUML Class, Skinned stereotypes](https://plantuml.com/class-diagram)
+
+## Set Object caption sizes
+
+`DefaultFontSize` sets ordinary Object headings and slots, Map captions,
+links and notes. The Object stereotype caption has the same unsigned
+fallback as a Class stereotype. `ObjectFontSize` and
+`ObjectAttributeFontSize` can replace the ordinary Object heading and
+slot size. They follow the same source order as the global size.
+
+```sh
+npm run examples -- object-default-font-size
+```
+
+[Runnable Object caption sizes](../examples/object-default-font-size.ink) · [PlantUML Object, Map table](https://plantuml.com/object-diagram)

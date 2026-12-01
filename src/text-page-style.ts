@@ -129,6 +129,7 @@ const legacyClassSizeName = 'class(?:attribute|stereotype)?fontsize';
 const legacyClassSizeKey = new RegExp(`^${legacyClassSizeName}$`);
 const flatLegacyClassSize = new RegExp(String.raw`^skinparam(?:locked)?\s+(${legacyClassSizeName})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const workflowDefaultSizeParts = ['node-header', 'node-member', 'node-stereotype', 'edge', 'note'] as const;
+type GraphSizeFamily = 'class' | 'object';
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
@@ -313,8 +314,8 @@ export class TextPageStyles {
   private timingRulerVisible = false;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private workflowDefaultSizeRule?: StyleRule;
-  private readonly classDefaultSizes: { origin: SourceLocation; rawOverflow: boolean }[] = [];
-  private readonly classSizeErrors = new Set<SourceLocation>();
+  private readonly classifierDefaultSizes: { origin: SourceLocation; rawOverflow: boolean }[] = [];
+  private readonly graphSizeErrors = new Set<SourceLocation>();
   private graphEdges: readonly DiagramEdge[] = [];
   private readonly descriptionFontRules = new Set<StyleRule>();
   private graphNodes?: readonly DiagramNode[];
@@ -328,7 +329,7 @@ export class TextPageStyles {
   private readonly sourceNoticeRows = new Map<string, SourceLocation>();
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
-    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean; classFontSize?: boolean } = {}) {
+    private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean; graphFontSize?: GraphSizeFamily } = {}) {
     this.border = new TextPageBorder(lines, map, this.diagnostics, options.borderSettings);
   }
 
@@ -757,7 +758,7 @@ export class TextPageStyles {
         { ...location, column: location.column + captionFont.indices![3]![0] }, stereotype);
       return true;
     }
-    const defaultSize = (this.options.workflowMargin || this.options.classicActivity || this.options.classFontSize) && flatDefaultSize.exec(statement);
+    const defaultSize = (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize) && flatDefaultSize.exec(statement);
     if (defaultSize) {
       const [, stereotype, value] = defaultSize;
       if (value === undefined) this.error = this.missingFont(location);
@@ -765,7 +766,7 @@ export class TextPageStyles {
         { ...location, column: location.column + defaultSize.indices![2]![0] }, stereotype);
       return true;
     }
-    const classSize = this.options.classFontSize && flatLegacyClassSize.exec(statement);
+    const classSize = this.options.graphFontSize === 'class' && flatLegacyClassSize.exec(statement);
     if (classSize) {
       const [, key, stereotype, value] = classSize;
       if (value === undefined) this.error = this.missingFont(location);
@@ -1653,9 +1654,9 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && legacyCaptionFontKey.test(key)) {
         this.assignLegacyCaptionFont(key, value, origin, at, group.stereotype ?? property[2]);
-      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity || this.options.classFontSize)) {
+      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize)) {
         this.assignDefaultSize(value, origin, at, group.stereotype ?? property[2]);
-      } else if (!role && this.options.classFontSize && legacyClassSizeKey.test(key)) {
+      } else if (!role && this.options.graphFontSize === 'class' && legacyClassSizeKey.test(key)) {
         this.assignClassRoleSize(key, value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && key.endsWith('handwritten')) {
         this.assignLegacyHandwritten(key, origin, Boolean(group.stereotype || property[2]));
@@ -3731,12 +3732,13 @@ export class TextPageStyles {
   }
 
   private assignDefaultSize(value: string, origin: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
-    if (!this.options.classFontSize) {
+    const diagram = this.options.graphFontSize;
+    if (!diagram) {
       this.assignWorkflowDefaultSize(value, origin, valueLocation, stereotype);
       return;
     }
     const parsed = this.readLegacyConsumerTypography('fontsize', value, origin)!;
-    const scope = { diagram: 'class' as const, cascade: 'source-order' as const,
+    const scope = { diagram, cascade: 'source-order' as const,
       ...(stereotype !== undefined && { stereotype, stereotypeCase: 'insensitive' as const }) };
     const rules = (['node-header', 'node-member', 'qualifier', 'edge', 'port', 'note'] as const).map(target =>
       this.recordRoleStyle({ selector: { target, ...scope }, style: { text: parsed.text } } as StyleRule, origin, valueLocation));
@@ -3747,14 +3749,18 @@ export class TextPageStyles {
       // The qualified form changes ordinary captions only.
       // https://plantuml.com/skinparam
       const unsigned = /^\d+$/.test(value);
-      this.classDefaultSizes.push({ origin, rawOverflow: unsigned && parsed.overflow === true });
+      this.classifierDefaultSizes.push({ origin, rawOverflow: unsigned && parsed.overflow === true });
       const size = unsigned && !parsed.overflow ? parsed.text.size! : 12;
+      // The canonical Object fallback also reaches the data table view
+      // of an Object. PlantUML Object, “Map table”, describes that view.
+      // https://plantuml.com/object-diagram
       for (const kind of boxedClassifierKinds) this.recordRoleStyle({
-        selector: { target: 'node-stereotype', kind, notation: 'classifier-box', ...scope }, style: { text: { size } },
+        selector: { target: 'node-stereotype', kind, ...(kind !== 'object' && { notation: 'classifier-box' as const }), ...scope },
+        style: { text: { size } },
       }, origin, valueLocation);
     }
     if (!parsed.overflow) return;
-    this.classSizeErrors.add(origin);
+    this.graphSizeErrors.add(origin);
     this.overflowingFontSizes.set(origin, rules);
   }
 
@@ -3763,7 +3769,7 @@ export class TextPageStyles {
     const rules = graphClassSizeRules(key, text, stereotype);
     for (const rule of rules) this.recordRoleStyle(rule, origin, valueLocation);
     if (!overflow) return;
-    this.classSizeErrors.add(origin);
+    this.graphSizeErrors.add(origin);
     this.overflowingFontSizes.set(origin, rules);
   }
 
@@ -3972,14 +3978,14 @@ export class TextPageStyles {
   private checkFontSizes(type: DiagramType, annotations: Pick<DiagramInput, AnnotationRole>,
     arrangedLanes: string[], graphNodes: readonly ShadowNode[]): void {
     if (!this.overflowingFontSizes.size) return;
-    if (type === 'class' && this.classSizeErrors.size) {
+    if (this.graphSizeErrors.size) {
       // A raw overflow may be consumed when the classifier is created.
       // Later declarations still replace it for the final text cascade.
       for (const [index, node] of (this.graphNodes ?? []).entries()) {
         if (node.kind === 'object' || nodeNotation(node) !== 'classifier-box') continue;
         const line = this.map[`nodes.${index}`]?.line;
         if (line === undefined) continue;
-        const active = this.classDefaultSizes.filter(setting => setting.origin.line <= line).at(-1);
+        const active = this.classifierDefaultSizes.filter(setting => setting.origin.line <= line).at(-1);
         if (!active?.rawOverflow) continue;
         this.error = this.syntax('defaultFontSize exceeds the native integer range when this classifier is created.', active.origin,
           'Use an unsigned integer at most 2147483647 before declaring the classifier; later font overrides cannot repair its creation-time value.');
@@ -3994,7 +4000,7 @@ export class TextPageStyles {
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
     if (this.workflowDefaultSizeRule) selected.add(this.workflowDefaultSizeRule);
-    if (type === 'class' && this.classSizeErrors.size) this.selectClassFontSizeConsumers(selected);
+    if (this.graphSizeErrors.size) this.selectGraphFontSizeConsumers(type, selected);
     if (this.stateTransitions?.length) {
       const candidates = this.fontSizeRules(type).filter(rule => rule.selector.target === 'edge');
       for (const edge of this.stateTransitions) {
@@ -4038,11 +4044,11 @@ export class TextPageStyles {
     }
     for (const [location, rules] of this.overflowingFontSizes) {
       const participant = rules.some(rule => participantFontTarget(rule.selector.target));
-      const classSize = this.classSizeErrors.has(location);
+      const graphSize = this.graphSizeErrors.has(location);
       if (participant && type === 'sequence') continue;
       if (rules.some(rule => selected.has(rule))) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
-          classSize ? 'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.' :
+          graphSize ? 'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.' :
             'Use digits whose concatenated value is at most 2147483647.');
         return;
       }
@@ -4050,14 +4056,14 @@ export class TextPageStyles {
         'kind' in selector && (selector.kind === 'decision' || selector.kind === 'merge' || selector.kind === 'object'));
       const workflowDefault = rules.some(rule => rule.selector.target === 'node-header' &&
         (!('kind' in rule.selector) || rule.selector.kind === undefined)) && (this.options.workflowMargin || this.options.classicActivity);
-      const sink = participant || graphCaption || workflowDefault || classSize ? 'text surface' :
+      const sink = participant || graphCaption || workflowDefault || graphSize ? 'text surface' :
         rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
       this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
     }
   }
 
-  private selectClassFontSizeConsumers(selected: Set<StyleRule | undefined>): void {
-    const candidates = this.fontSizeRules('class');
+  private selectGraphFontSizeConsumers(type: DiagramType, selected: Set<StyleRule | undefined>): void {
+    const candidates = this.fontSizeRules(type);
     const nodes = this.graphNodes ?? [];
     const rulesFor = (target: StyleSelector['target']) => candidates.filter(rule => rule.selector.target === target);
     const notes = rulesFor('note'), ports = rulesFor('port'), qualifiers = rulesFor('qualifier'), captions = rulesFor('edge');
