@@ -49,7 +49,8 @@ import { diagramDrawingSurface } from './drawing-surface.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
-import { packageFrameHidden, packageStencil } from './package-stencil.js';
+import { fitBoundaryPorts } from './boundary-ports.js';
+import { packageFrameHidden, packageStencil, packageTabWidth } from './package-stencil.js';
 import { edgeNotation, edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName, type RelationshipGlyphRow } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
@@ -226,6 +227,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
     if (layout.interfaceGlyphs) layout.interfaceGlyphs = placeAssemblyGlyphs(layout.nodes, layout.edges);
     if (layout.ownershipDots) layout.ownershipDots = placeOwnershipDots(layout.edges, layout.qualifiers ?? []);
   }
+  fitBoundaryPorts(layout, text.terminal ?? false);
   placeStateBoundaries(view.diagram, layout);
   arrangeWorkflowNotes(view.diagram, layout, body, text);
   for (const placed of layout.edges) if (placed.edge.id && view.noteAttachmentEdges?.has(placed.edge.id))
@@ -974,7 +976,7 @@ export function paintGraph(
           if (packageFrameHidden(node.node)) return;
           // UML 2.5.1 §12.2.4 depicts Package as a tabbed frame. The
           // compound layout reserves the measured header before placing children.
-          const tab = Math.min(node.width - 10, 80);
+          const tab = packageTabWidth(node.width);
           canvas.tabbedFrame(node.x, node.y, node.width, node.height, tab, node.node.id);
           node.header.forEach(({ text }, index) =>
             canvas.text(text, node.x + 20, node.y + 29 + index * LINE_HEIGHT, undefined, 'left'));

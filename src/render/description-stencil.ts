@@ -3,6 +3,7 @@ import { descriptionShapeDefinitions } from '../description-shapes.js';
 import type { DrawingSurface, Point } from './canvas.js';
 import { drawCollectionsStencil } from './collections-stencil.js';
 import { componentGutter, componentView, drawArtifact, drawComponent, stencilBodyPaint } from './component.js';
+import { boxCorners } from './corners.js';
 import { descriptionInset, drawDescriptionProse, measureDescriptionProse } from './description-prose.js';
 import type { PlacedEdge, PlacedNode } from './graph.js';
 import { descriptionCircleCenter, descriptionCircleRadius } from './interface-symbol.js';
@@ -14,6 +15,7 @@ import { drawStyledCaption, measureStyledCaption } from './styled-caption.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 
 const isOval = (shape: DescriptionShape) => shape === 'storage' || shape === 'usecase' || shape === 'usecase-business';
+export const cardCornerRadius = 12;
 const proseInset = (shape: DescriptionShape) => isOval(shape) || ['action', 'cloud', 'hexagon', 'process'].includes(shape)
   ? 36 : descriptionInset;
 
@@ -75,7 +77,7 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
         if (paint) canvas.frameFill(x, y, width, height, node.id, paint);
         return;
       case 'agent':
-      case 'card': return canvas.roundedRectangle(x, y, width, height, shape === 'card' ? 12 : 4, node.id, paint);
+      case 'card': return canvas.roundedRectangle(x, y, width, height, shape === 'card' ? cardCornerRadius : 4, node.id, paint);
       case 'actor':
       case 'actor-business':
       case 'person':
@@ -143,7 +145,7 @@ export function drawDescriptionStencil(canvas: DrawingSurface, placed: PlacedNod
           canvas.line([{ x: x + width * 0.84, y: y + height * 0.83 }, { x: x + width * 0.91, y: y + height * 0.21 }], node.id + ':business'));
         return;
       case 'frame':
-      case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint);
+      case 'rectangle': canvas.rectangle(x, y, width, height, node.id, false, paint, undefined, boxCorners(placed, node.style));
     }
     if (tab !== undefined) {
       // UML 2.5.1 Annex A, fig. A.1, uses a rectangular frame and a
@@ -337,6 +339,19 @@ function ellipseOutline({ x, y, width, height }: Rectangle): Point[] {
   });
 }
 
+/** Share the drawn contour with the endpoint pass. An undefined outline
+ * means that this stencil uses its full rectangular footprint. */
+export function descriptionOutline(node: PlacedNode): Point[] | undefined {
+  const shape = node.node.descriptionShape;
+  if (shape === 'file' || shape === 'folder' || shape === 'package') return foldedOutline(shape, node).outline;
+  if (shape === 'action' || shape === 'hexagon' || shape === 'node' || shape === 'process') return angledOutline(shape, node);
+  if (shape === 'cloud') return cloudOutline(node);
+  if (shape === 'queue') return queueOutline(node);
+  if (shape === 'database') return databaseOutline(node, 15);
+  if (shape === 'stack') return stackFace(node);
+  if (shape && isOval(shape)) return ellipseOutline(node);
+}
+
 /** PlantUML Deployment “Declaring element” gives the database a cylinder
  * and cap. The compact Database kind shares the drawable with the
  * description stencil and uses its smaller heading and cap.
@@ -353,16 +368,8 @@ export function drawDatabase(canvas: DrawingSurface, placed: PlacedNode, paint?:
 export function fitDescriptionEnds(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): void {
   const outlines = new Map<string, Point[]>();
   for (const node of nodes) {
-    const shape = node.node.descriptionShape;
-    if (shape === 'file' || shape === 'folder' || shape === 'package')
-      outlines.set(node.node.id, foldedOutline(shape, node).outline);
-    else if (shape === 'action' || shape === 'hexagon' || shape === 'node' || shape === 'process')
-      outlines.set(node.node.id, angledOutline(shape, node));
-    else if (shape === 'cloud' || shape === 'queue')
-      outlines.set(node.node.id, shape === 'cloud' ? cloudOutline(node) : queueOutline(node));
-    else if (shape === 'database') outlines.set(node.node.id, databaseOutline(node, 15));
-    else if (shape === 'stack') outlines.set(node.node.id, stackFace(node));
-    else if (shape && isOval(shape)) outlines.set(node.node.id, ellipseOutline(node));
+    const outline = descriptionOutline(node);
+    if (outline) outlines.set(node.node.id, outline);
   }
   if (!outlines.size) return;
   for (const { edge, points } of edges) for (const end of ['from', 'to'] as const) {

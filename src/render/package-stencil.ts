@@ -1,4 +1,16 @@
 import type { DiagramNode } from '../model.js';
+import type { Rectangle } from './orthogonal-routing.js';
+
+export const packageTabHeight = 18;
+export const packageTabBevel = 10;
+export const packageTabWidth = (width: number): number => Math.min(width - packageTabBevel, 80);
+
+export function packageFrameOutline({ x, y, width, height }: Rectangle, tab = packageTabWidth(width)) {
+  return [
+    { x, y }, { x: x + tab, y }, { x: x + tab + packageTabBevel, y: y + packageTabHeight },
+    { x: x + width, y: y + packageTabHeight }, { x: x + width, y: y + height }, { x, y: y + height },
+  ];
+}
 
 /** The owner remains in the layout and can receive relationships.
  * Suppress only the Package frame and its own caption and contents. */

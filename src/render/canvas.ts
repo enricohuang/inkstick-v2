@@ -16,6 +16,7 @@ import type { RichStyle } from '../rich-text.js';
 import { escapeXml, FONT_SIZE, textMetricsFor, type TextMetrics } from './text.js';
 import { cjkFontNotice } from './cjk-fonts.js';
 import { styledCaption } from './rich-layout.js';
+import { packageTabBevel, packageTabHeight } from './package-stencil.js';
 import { richSvg, textHaloAttributes } from './rich-svg.js';
 import { resolveTextColor } from './text-color.js';
 import { linkOwnedSvg } from './owned-svg-link.js';
@@ -495,10 +496,11 @@ export class Canvas {
   }
 
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
-    const path = `M ${x} ${y + 18} V ${y} H ${x + tab} L ${x + tab + 10} ${y + 18} H ${x + width} V ${y + height} H ${x} Z`;
+    const shoulder = y + packageTabHeight;
+    const path = `M ${x} ${shoulder} V ${y} H ${x + tab} L ${x + tab + packageTabBevel} ${shoulder} H ${x + width} V ${y + height} H ${x} Z`;
     const geometry = { type: 'path' as const, width, height };
     this.draw(this.generator.path(path, this.options(key, geometry, { fill: this.paint(this.fallbackNodePaint()), fillStyle: 'solid' })));
-    this.line([{ x, y: y + 18 }, { x: x + width, y: y + 18 }], `${key}:tab`);
+    this.line([{ x, y: shoulder }, { x: x + width, y: shoulder }], `${key}:tab`);
   }
 
   line(points: Point[], key: string, dashed = false, style?: PageBorder, radii?: readonly number[]): void {

@@ -77,7 +77,10 @@ export function portLayoutInput(
     // https://eclipse.dev/elk/reference/options/org-eclipse-elk-port-borderOffset.html
     return {
       id, width: portSize, height: portSize,
-      layoutOptions: { 'elk.port.side': port.side.toUpperCase(), 'elk.port.borderOffset': String(-portSize / 2 - gutter) },
+      layoutOptions: {
+        'elk.port.side': port.side.toUpperCase(),
+        'elk.port.borderOffset': String(port.notation === 'boundary' ? 0 : -portSize / 2 - gutter),
+      },
       ...(caption && { labels: [{ text: caption.lines.join('\n'), width: caption.width, height: caption.height }] }),
     };
   });

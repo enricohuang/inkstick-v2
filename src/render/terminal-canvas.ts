@@ -6,6 +6,7 @@ import type { ArrowMarker, CylinderBounds, DrawingSurface, Marker, Point } from 
 import { pageBorderDash, type PageBorderLayout } from './page-border.js';
 import { documentFramePaint, visibleFrameStroke } from './document-frame.js';
 import { documentOutlineSamples } from './flowchart-document.js';
+import { packageFrameOutline } from './package-stencil.js';
 import type { TextMetrics } from './text.js';
 import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption, terminalGraphemes, terminalWidth } from './terminal-width.js';
 
@@ -277,10 +278,7 @@ export class TerminalCanvas implements DrawingSurface {
   }
 
   tabbedFrame(x: number, y: number, width: number, height: number, tab: number, key: string): void {
-    this.outline([
-      { x, y }, { x: x + tab, y }, { x: x + tab + 10, y: y + 18 },
-      { x: x + width, y: y + 18 }, { x: x + width, y: y + height }, { x, y: y + height },
-    ], key);
+    this.outline(packageFrameOutline({ x, y, width, height }, tab), key);
   }
 
   visibilityIcon(x: number, y: number, size: number, visibility: 'public' | 'private' | 'protected' | 'package'): void {

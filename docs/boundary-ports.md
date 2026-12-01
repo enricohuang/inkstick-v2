@@ -13,6 +13,17 @@ review area. Generate both renderer previews with:
 npm run examples -- canonical-boundary-ports
 ```
 
+The [specimen intake example](../examples/boundary-anchor-faces.json)
+connects a cart and a contained shelf to opposite faces of the same
+anchor. The square sits against the stack's inset side. An external
+route meets the square's outer face. A route to a descendant meets
+the inner face, including when the descendant is nested in another
+container. The same rule applies when the authored arrow is reversed.
+
+```sh
+npm run examples -- boundary-anchor-faces
+```
+
 A builder supplies the same fields as JSON. The anchor works in both
 UML 1.x and UML 2.x views that support visual connections.
 

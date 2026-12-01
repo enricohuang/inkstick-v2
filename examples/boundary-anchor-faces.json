@@ -1,0 +1,16 @@
+{
+  "type": "deployment",
+  "title": "Specimen intake",
+  "nodes": [
+    { "id": "Cart", "kind": "component", "label": "Courier cart" },
+    {
+      "id": "Bay", "kind": "group", "container": true, "descriptionShape": "stack", "label": "Sorting bay",
+      "ports": [{ "id": "drop", "notation": "boundary", "side": "west", "label": "Drop point" }]
+    },
+    { "id": "Shelf", "kind": "component", "parent": "Bay", "label": "Receiving shelf" }
+  ],
+  "edges": [
+    { "id": "delivery", "from": "Cart", "to": "Bay.drop", "kind": "view-connection", "navigation": "target" },
+    { "id": "sorting", "from": "Bay.drop", "to": "Shelf", "kind": "view-connection", "navigation": "target" }
+  ]
+}
