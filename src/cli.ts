@@ -1137,8 +1137,10 @@ async function main(): Promise<void> {
     const requestedCollection = requestedPacket || selected;
     // Plain compact input may refer to a local image without any
     // preprocessing directive. Use the same capture path as includes.
+    // A plain stdin diagram follows direct validation so its metadata
+    // matches the corresponding SDK drawing export byte for byte.
     const automatic = typeof source === 'string' &&
-      (fromPipe || command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
+      (transport?.format !== undefined || command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
       ? await validateAutomaticTextAsync(source, await authoringOptions(input), requestedPacket,
         overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
       : undefined;
