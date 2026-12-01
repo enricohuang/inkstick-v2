@@ -1,4 +1,5 @@
 import { displayedBodyMember, memberLine } from '../members.js';
+import { associationBox } from '../association-box.js';
 import type { DiagramEdge, DiagramNode, GraphDiagram, Member, NodeKind } from '../model.js';
 import { escapeXml } from '../render/text.js';
 import { richDocumentPlainText } from '../rich-blocks.js';
@@ -79,6 +80,8 @@ function details(edge: DiagramEdge, reference: (endpoint: string) => string): st
   if (edge.sourceQualifiers || edge.targetQualifiers)
     fields.push(`<span class="detail">typed qualifiers: ${escapeXml(JSON.stringify({ source: edge.sourceQualifiers, target: edge.targetQualifiers }))}</span>`);
   if (edge.associationClass) fields.push(`<span class="detail">association class ${reference(edge.associationClass)}</span>`);
+  if (edge.associationAttachment && !edge.associationClass)
+    fields.push(`<span class="detail">relationship box ${reference(edge.associationAttachment.node)}</span>`);
   return fields;
 }
 
@@ -110,7 +113,8 @@ export function projectHtmlCatalog(model: GraphDiagram, classifiers: readonly Di
   for (const [index, edge] of model.edges.entries()) {
     const ends = [endpointOwner(edge.from), endpointOwner(edge.to)];
     if (!ends.some(id => classifierIds.has(id))) continue;
-    const members = new Set([...ends, ...(edge.associationClass ? [edge.associationClass] : [])]);
+    const box = associationBox(edge);
+    const members = new Set([...ends, ...(box ? [box] : [])]);
     for (const owner of members) {
       if (!classifierIds.has(owner)) continue;
       if (!rowsByOwner.has(owner)) rowsByOwner.set(owner, []);

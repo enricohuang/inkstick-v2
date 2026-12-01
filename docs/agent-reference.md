@@ -1480,6 +1480,10 @@ explicit Association diamond, add an `association-class-binding` edge from
 the box to the diamond. Keep end role and multiplicity fields on the
 Association path or legs. See [the enrolment example](../examples/association-class.json).
 
+Use `associationAttachment: { node: 'Record' }` on a Class or Object
+relationship to attach a displayed box while preserving the box kind and
+both relationship ends. [Relationship box example](association-boxes.md)
+
 For a qualified association, put ordered `sourceQualifiers` or
 `targetQualifiers` on the edge. Each row has a name and may have a type
 and multiplicity. For display-only qualifier text, supply

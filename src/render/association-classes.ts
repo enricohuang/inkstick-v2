@@ -1,4 +1,5 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
+import { associationBox } from '../association-box.js';
 import type { GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
 
@@ -25,11 +26,11 @@ export function associationClassRoutes(
   const owners = new Map(diagram.nodes.map(node => [node.id, node.parent]));
   const boxes = new Map(nodes.map(node => [node.id, node]));
   for (const [index, edge] of diagram.edges.entries()) {
-    if (!edge.associationClass || edge.rankConstraint === false) continue;
-    const box = edge.associationClass;
+    const box = associationBox(edge);
+    if (!box || edge.rankConstraint === false) continue;
     const junction = `association-junction-${index}`;
     // UML 2.5.1 §11.5.4. The link must hit the Association path.
-    // Route through an invisible same-scope junction, then join the two
+    // Route through an invisible junction in the box's scope, then join the two
     // pieces into one route with the original semantic ends and labels.
     const parent = owners.get(box);
     const container = parent === undefined ? root : boxes.get(ids.get(parent)!)!;

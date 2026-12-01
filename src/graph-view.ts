@@ -1,4 +1,5 @@
 import type { DiagramEdge, DiagramNode, GraphDiagram, ViewRule } from './model.js';
+import { associationBox } from './association-box.js';
 import { matchesNodeViewRule, matchesPortViewSelector } from './view-selectors.js';
 
 export interface GraphView {
@@ -62,7 +63,8 @@ function unlinkedSnapshot(source: GraphDiagram, removed: ReadonlySet<string>, re
     if (removedEdges.has(edge) || !eligible.has(edge.from) || !eligible.has(edge.to)) continue;
     mark(edge.from);
     mark(edge.to);
-    if (edge.associationClass) mark(edge.associationClass);
+    const box = associationBox(edge);
+    if (box) mark(box);
   }
   for (const id of linked) eligible.delete(id);
   return eligible;
@@ -171,7 +173,10 @@ export function projectGraphView(source: GraphDiagram): GraphView {
     keep(edge.from) && keep(edge.to) && !removedEdges.has(edge) ? [edge.id] : []));
   const edges = source.edges.filter(edge => !removedEdges.has(edge) && keep(edge.from) &&
     (edge.kind === 'association-class-binding' ? visibleRelationships.has(edge.to) : keep(edge.to)))
-    .map(edge => edge.associationClass && !keep(edge.associationClass) ? { ...edge, associationClass: undefined } : edge);
+    .map(edge => {
+      const box = associationBox(edge);
+      return box && !keep(box) ? { ...edge, associationClass: undefined, associationAttachment: undefined } : edge;
+    });
   const swimlanes = source.swimlanes?.filter(keep);
   const diagram = { ...source, nodes, edges, ...(source.swimlanes && { swimlanes: swimlanes?.length ? swimlanes : undefined }),
     ...(source.layoutGroups && { layoutGroups: source.layoutGroups.map(group => ({ members: group.members.filter(id => eligibleIds.has(id)) })) }),

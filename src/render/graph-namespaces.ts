@@ -1,4 +1,5 @@
 import type { GraphView } from '../graph-view.js';
+import { associationBox } from '../association-box.js';
 import type { DiagramNode } from '../model.js';
 import { nodeQualifiedName } from '../names.js';
 import { nodeStereotypes } from '../stereotypes.js';
@@ -17,7 +18,8 @@ export function compactNamespaceView(view: GraphView): GraphView {
   for (const edge of diagram.edges) {
     referenced.add(edge.from.split('.', 1)[0]!);
     referenced.add(edge.to.split('.', 1)[0]!);
-    if (edge.associationClass) referenced.add(edge.associationClass);
+    const box = associationBox(edge);
+    if (box) referenced.add(box);
   }
 
   for (const { attachment } of diagram.nodes) if (attachment && 'of' in attachment)

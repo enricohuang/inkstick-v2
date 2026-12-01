@@ -749,6 +749,31 @@ export function validateModel(input: unknown): ValidationResult {
         add('interface-circle-attachment', attachment, 'Use rectangular Interface endpoints for an AssociationClass path.');
       }
     }
+    if (edge.associationAttachment) {
+      const attachment = `${path}.associationAttachment`;
+      const box = nodes.get(edge.associationAttachment.node);
+      if (diagram.type !== 'class' && diagram.type !== 'object' && !diagram.mixedView) {
+        add('association-attachment-kind', attachment, 'Relationship box attachments require a Class or Object view.',
+          'Use a Class or Object view with a boxed attachment.');
+      }
+      if (!box || !['class', 'association-class', 'interface', 'enumeration', 'datatype', 'object', 'stereotype', 'metaclass', 'package', 'group'].includes(box.kind)
+        || box.classifierSymbol || box.interfaceNotation) {
+        add('association-attachment-node', `${attachment}.node`, 'Reference a declared boxed classifier, object or structural scope.',
+          'Use the identity of a complete box.');
+      }
+      if (edge.associationClass && edge.associationClass !== edge.associationAttachment.node) {
+        add('association-attachment-conflict', attachment, 'The displayed attachment must reference this association class.',
+          'Use the same box identity for the formal and displayed attachment.');
+      }
+      if (!associationKinds.includes(edge.kind) && !['link', 'dependency', 'realization', 'generalization'].includes(edge.kind)) {
+        add('association-attachment-edge', attachment, 'A relationship box attaches to a structural relationship.',
+          'Use an association, link or classifier relationship.');
+      }
+      if (edge.interfaces || source?.interfaceNotation || target?.interfaceNotation) {
+        add('association-attachment-interface', attachment, 'Compact interface stems cannot carry relationship box attachments.',
+          'Use full classifier boxes as the endpoints.');
+      }
+    }
     if (edge.kind === 'association-class-binding') {
       linkClass(edge.from);
       if (usesPort || source?.kind !== 'association-class' || target?.kind !== 'association') {

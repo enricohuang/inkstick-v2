@@ -93,6 +93,9 @@ export function planStructuralXmi({ model, dialect, diagnose }: XmiContext<Graph
   for (const [index, edge] of model.edges.entries()) {
     if (edge.kind === 'annotation') continue;
     const path = 'edges.' + index;
+    if (edge.associationAttachment) diagnose('xmi-association-attachment', path,
+      'The displayed relationship box remains a presentation attachment.',
+      'Read the retained model annotations for its node identity.');
     const from = byId.get(edge.from), to = byId.get(edge.to);
     const skip = (message: string) => diagnose('xmi-structural-relation', path, message,
       'The canonical edge stays annotated, including its direction. Resolve the missing identities before requesting typed interchange.');

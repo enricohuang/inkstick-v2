@@ -85,6 +85,9 @@ export function serializeClassXmi(context: XmiContext<GraphDiagram>): ClassCarri
   if (classifiers.some(node => !['class', 'interface'].includes(node.kind))) diagnose('xmi-class-view', 'nodes',
     'Legacy consumer classifiers preserve enumeration/datatype/instance and mixed-view identities through annotated Class carriers.',
     'Read inkstick tagged values for the original kinds; full typed UML 2 interchange and instance/association ownership are separate capabilities.');
+  if (model.edges.some(edge => edge.associationAttachment)) diagnose('xmi-association-attachment', 'edges',
+    'Relationship box attachments remain passive canonical presentation data.',
+    'Read the retained model annotations for the attachment identity.');
   if (classifiers.some(node => node.templateParameters?.length || node.ports.length) ||
       model.edges.some(edge => edge.sourceQualifiers?.length || edge.targetQualifiers?.length || edge.associationClass))
     diagnose('xmi-extended-model', 'nodes',

@@ -1,0 +1,12 @@
+{
+  "type": "class",
+  "title": "Parcel intake",
+  "nodes": [
+    { "id": "Parcel", "kind": "class", "label": "Inbound parcel" },
+    { "id": "Scan", "kind": "class", "label": "Barcode scan" },
+    { "id": "Record", "kind": "class", "label": "Inspection record" }
+  ],
+  "edges": [
+    { "id": "Check", "from": "Parcel", "to": "Scan", "kind": "association", "label": "checked by", "associationAttachment": { "node": "Record" } }
+  ]
+}

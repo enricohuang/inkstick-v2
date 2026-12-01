@@ -28,6 +28,7 @@
 [Classifier corners](classifier-corners.md) shape Class and Object boxes from canonical distances and scoped RoundCorner declarations.
 [Classifier shadows](classifier-corners.md#classifier-shadows) accept canonical and scoped Class/Object stylesheet distances, preserving the silhouettes and connector routes.
 [Caption inspection](caption-inspection.md) reads plain text from SDK layout rows and derived rich text content.
+[Relationship box attachments](association-boxes.md) connect a displayed Class or Object box to a relationship path.
 [Spot style rules](spot-style-rules.md) select Class and Sequence marks by owner or displayed label.
 [Sequence boxes](sequence-boxes.md) draw measured nested scopes over existing participant IDs.
 

@@ -274,6 +274,7 @@ const exampleEntries = [
   ['relationship-colon-labels', 'relationship-colon-labels.ink'],
   ['relationship-reading', 'relationship-reading.ink'],
   ['association-class', 'association-class.json'],
+  ['association-box', 'association-box.json'],
   ['class-json-data', 'class-json-data.json'],
   ['class-json-source', 'class-json-source.ink'],
   ['json-panel-paint', 'json-panel-paint.ink'],

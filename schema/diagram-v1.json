@@ -1768,6 +1768,20 @@
                 "type": "string",
                 "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
               },
+              "associationAttachment": {
+                "description": "A presentation box attached to the path of a structural relationship.",
+                "type": "object",
+                "properties": {
+                  "node": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+                  }
+                },
+                "required": [
+                  "node"
+                ],
+                "additionalProperties": false
+              },
               "sourceQualifiers": {
                 "minItems": 1,
                 "type": "array",

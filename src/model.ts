@@ -362,6 +362,8 @@ export const EdgeSchema = z.strictObject({
   navigation: z.enum(navigationDirections).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
   associationClass: id.optional(),
+  associationAttachment: z.strictObject({ node: id }).optional()
+    .describe('A presentation box attached to the path of a structural relationship.'),
   sourceQualifiers: z.array(QualifierSchema).min(1).optional(),
   targetQualifiers: z.array(QualifierSchema).min(1).optional(),
   sourceQualifierLabel: text.min(1).optional(),

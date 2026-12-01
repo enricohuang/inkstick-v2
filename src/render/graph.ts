@@ -96,6 +96,7 @@ import { associationMarker, associationNavigation, associationTerminalDisplay, d
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
 import { associationClassRoutes, type AssociationClassLink } from './association-classes.js';
+import { associationBox } from '../association-box.js';
 import { attachQualifiers, drawQualifier, measureQualifiers, placeQualifiers, qualifierId, qualifierPort, type PlacedQualifier } from './qualifiers.js';
 import {
   classifierBody, drawTemplate, fitTemplateEndpoint, fitTemplateEnds, measureTemplate, templateCaption, templateOverhang,
@@ -773,7 +774,8 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   for (const edgeIndex of independent) {
     const placed = edges[edgeIndex]!;
     const edge = placed.edge;
-    const classifier = edge.associationClass && nodeIndex.get(edge.associationClass);
+    const box = associationBox(edge);
+    const classifier = box && nodeIndex.get(box);
     const hasNote = edge.id !== undefined && relationshipNotes.has(edge.id);
     if (!classifier && !hasNote) continue;
     const point = relationshipRouteMiddle(placed.points);
@@ -899,7 +901,8 @@ export function paintGraph(
     if (edge.flowTerminals) return [...new Set(edge.flowTerminals.flat())];
     const relation = edge.kind === 'association-class-binding' ? relationships.get(edge.to) : undefined;
     const endpoints = relation ? [edge.from, nodeFor(relation.from), nodeFor(relation.to)] : [nodeFor(edge.from), nodeFor(edge.to)];
-    if (edge.associationClass) endpoints.push(edge.associationClass);
+    const box = associationBox(edge);
+    if (box) endpoints.push(box);
     return endpoints;
   };
   const isFrame = (node: PlacedNode) => node.node.kind === 'package' || node.node.kind === 'system' ||
@@ -1075,8 +1078,9 @@ export function paintGraph(
       const edge = diagram.edges[link.edgeIndex]!;
       if (hidden.has(link.classifier) || edgeHidden(edge) || !graphEdgeVisible(edge)) continue;
       const edgeId = edge.id ?? String(link.edgeIndex);
+      const owner = edge.associationClass ? 'data-association-class' : 'data-association-attachment';
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
-        canvas.group(`data-association-class="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
+        canvas.group(`${owner}="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
           canvas.line(link.points, `association-class-${link.edgeIndex}`, true)), true);
     }
     for (const link of layout.noteLinks ?? []) {
