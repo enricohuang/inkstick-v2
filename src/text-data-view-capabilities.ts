@@ -28,6 +28,12 @@ export const dataViewCapabilities = {
     source: 'Use global skinparam packageStyle, a supported nested style, or a single Package shape label.',
     reference: 'docs/package-stencil-views.md',
   },
+  packagePromotions: {
+    source: 'Declare a braced Package or Namespace at the same identity as a prior source reference or eligible declaration.',
+    canonical: 'Keep the owner ID and first caption. Children use the resulting scope. Prior classifier members or data belong to the earlier view.',
+    diagnostics: 'Malformed flat replacements retain their source position. JSON-to-Package promotion carries the native render warning.',
+    reference: 'docs/package-stencil-views.md#reopen-an-existing-identity',
+  },
   visibilitySourceReaders: {
     source: 'The active source family interprets hide, remove and unlinked display selectors in its own context.',
     noops: 'Recognized inactive Sequence member controls report a located warning.',

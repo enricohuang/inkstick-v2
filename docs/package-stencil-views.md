@@ -78,3 +78,19 @@ npm run examples -- source-package-frame-suppression
 
 The [data and Package walkthrough](data-and-package-views.md) includes
 runnable panel, row and visibility examples.
+
+## Reopen an existing identity
+
+A braced Package or Namespace can follow an earlier use of its alias.
+The resulting scope keeps the owner's first heading and stable ID.
+Later child declarations use it as their parent. Source classifiers and
+data panels that become Packages release their former members and data.
+A compatible existing structural scope retains its original silhouette.
+
+```sh
+npm run examples -- package-reopened-scope
+node dist/cli.js compile examples/package-reopened-scope.ink
+```
+
+[Runnable review scope](../examples/package-reopened-scope.ink) ·
+[PlantUML Package namespaces](https://plantuml.com/class-diagram) · [UML 2.5.1 §12.2.4](https://www.omg.org/spec/UML/2.5.1)

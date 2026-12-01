@@ -1076,6 +1076,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateLabelHides = new Map<string, SourceLocation>();
   const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
   const declaredNodes = new Set<number>();
+  let promotedPackage = false;
+  let promotedImplicitPackage = false;
   const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
   const quotedDescriptionNodes = new Set<number>();
   const quotedDescriptionEnds = new Map<DiagramEdge, readonly [boolean, boolean]>();
@@ -2730,6 +2732,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const prior = ids.get(id);
       const earlier = prior === undefined ? undefined : nodes[prior]!;
       const previousNotation = earlier?.classifierNotation;
+      const packageDeclaration = declaration.kind === 'package';
+      const packageScope = packageDeclaration && tail !== undefined;
+      const packagePromotion = packageScope && earlier && earlier.kind !== 'package' &&
+        (memberSelectorOwner(earlier) || earlier.kind === 'association' || earlier.classifierSymbol !== undefined || earlier.objectNotation !== undefined);
+      const retainedScope = packageScope && earlier && earlier.kind !== 'package' && containerKinds.has(earlier.kind) &&
+        (expanded.has(prior!) || earlier.container);
       const activeRegion = scope.at(-1)?.stateRegion;
       if (type === 'state' && nativeStateName && prior !== undefined && declaredNodes.has(prior) && activeRegion !== undefined &&
           earlier?.parent !== nodes[activeRegion]!.id && earlier && sourceParent(earlier) === currentOwner()) {
@@ -2740,17 +2748,23 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (earlier) {
         const at = { ...location, column: location.column + nameColumn - (declaration.quotedIdentity ? 1 : 0) };
+        if (earlier.kind === 'package' && !packageDeclaration && declaredNodes.has(prior!))
+          return redeclaration(id, 'package', at);
+        if (declaration.kind === 'object' && earlier.kind === 'class' && declaredNodes.has(prior!))
+          return redeclaration(id, 'classifier', at);
+        if (packageDeclaration && !packageScope && earlier.kind !== 'package' && declaredNodes.has(prior!))
+          return redeclaration(id, earlier.objectNotation ?? (memberSelectorOwner(earlier) ? 'classifier' : earlier.kind), at);
         if (declaration.kind === 'object' && associationTuples.some(tuple => tuple.inferred && tuple.box === prior))
           return redeclaration(id, 'classifier', at);
-        if (earlier.objectNotation === 'json') return redeclaration(id, 'json', at);
-        if (diamondDeclaration !== (earlier.classifierSymbol === 'diamond'))
+        if (earlier.objectNotation === 'json' && !packagePromotion) return redeclaration(id, 'json', at);
+        if (!packagePromotion && diamondDeclaration !== (earlier.classifierSymbol === 'diamond'))
           return redeclaration(id, earlier.kind, at);
         // PlantUML Class “Declarative element”. A declaration can
         // reopen its own box. Class, Interface and the compatible
         // notations can change presentation at the same source identity.
         // The other notations fix the factory at first use.
         // https://plantuml.com/class-diagram#96f154df2bc1cb46
-        if (classifierNotation !== previousNotation && (lockedNotation(classifierNotation) || lockedNotation(previousNotation)))
+        if (!packagePromotion && classifierNotation !== previousNotation && (lockedNotation(classifierNotation) || lockedNotation(previousNotation)))
           return redeclaration(id, 'classifier', at);
       }
       let kind: NodeKind = classifierNotation ? classifierNotationDefinitions[classifierNotation].kind : box ? (mixed ? descriptionShapeDefinitions[box].kind : 'group') : circleDeclaration
@@ -2838,8 +2852,47 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const multilineHeading = classifierHeading && label !== undefined && tail !== undefined && !tail.endsWith('}');
       const sharedHeading = earlier && (earlier.kind === kind || classifierHeading && !earlier.descriptionShape &&
         boxedClassifierKinds.some(candidate => candidate === earlier.kind));
-      const retainHeading = prior !== undefined && sharedHeading && declaredNodes.has(prior) &&
-        !multilineHeading && !forward && !inferredNamespaceOwners.has(prior) && (kind === 'package' || circleDeclaration || classifierHeading);
+      // PlantUML Class “Namespaces” admits a later braced Package at
+      // the same source name. Keep its earlier heading and discard the
+      // old factory's members and data. UML 2.5.1 §12.2.4 defines the
+      // Package as its own namespace, independently of the old contour.
+      // https://plantuml.com/class-diagram
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      const retainHeading = Boolean(packagePromotion || retainedScope ||
+        prior !== undefined && sharedHeading && declaredNodes.has(prior) &&
+        !multilineHeading && !forward && !inferredNamespaceOwners.has(prior) && (kind === 'package' || circleDeclaration || classifierHeading));
+      if (packagePromotion) {
+        const index = prior!;
+        promotedPackage = true;
+        promotedImplicitPackage ||= !declaredNodes.has(index);
+        const prefix = `nodes.${index}.`;
+        if (earlier.objectNotation === 'json') diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-native-render-failure', path: '$', location,
+          message: 'Native JSON-to-package promotion passes syntax admission but fails rendering; Inkstick retains the new scope and discards the old data panel.',
+        }, lines));
+        for (const field of ['attributes', 'operations', 'body', 'constraints', 'ports'] as const) earlier[field].length = 0;
+        const removed = ['objectNotation', 'mapEntries', 'jsonData', 'classifierSymbol', 'classifierNotation', 'interfaceNotation',
+          'compactLabel', 'spot', 'spotStyle', 'templateParameters', 'templateCaption', 'templateDisplay', 'visibilityIcons',
+          'memberCompartments', 'bodyPresentations', 'bodyTextStyles'] as const;
+        for (const field of removed) delete earlier[field];
+        const obsolete = new Set<string>([...removed, 'attributes', 'operations', 'body', 'constraints', 'ports']);
+        for (const path of Object.keys(sourceMap))
+          if (path.startsWith(prefix) && obsolete.has(path.slice(prefix.length).split('.', 1)[0]!)) delete sourceMap[path];
+        memberSeparators.delete(index);
+        for (const [name, port] of portNames) if (port.owner === earlier) {
+          for (const edge of edges) {
+            if (edge.from === name) edge.from = id;
+            if (edge.to === name) edge.to = id;
+          }
+          portNames.delete(name);
+        }
+        implicitDescriptionRoles.delete(index);
+        sourceMap[prefix + 'kind'] = location;
+      }
+      if (retainedScope) {
+        kind = earlier.kind;
+        retainEarlierFactory();
+      }
       const declared = declare(kind, id, declaration.abstract, tail, retainHeading ? undefined : display,
         nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
@@ -2942,7 +2995,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         sourceMap[`nodes.${index}.kind`] = location;
       }
       if (keepClass) retainEarlierFactory();
-      if (stencil && !keepClass) {
+      if (stencil && !keepClass && !retainedScope) {
         nodes[index]!.descriptionShape = stencil;
         sourceMap[`nodes.${index}.descriptionShape`] = location;
       }
@@ -4101,7 +4154,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   let orderedNodes = nodes;
-  const declaredFirst = implicitDescriptionRoles.size || nodes.some(node => node.objectNotation === 'json');
+  const declaredFirst = promotedImplicitPackage || implicitDescriptionRoles.size || nodes.some(node => node.objectNotation === 'json');
   if (provisionalEndpoints.size || declaredFirst) {
     const retained = nodes.flatMap((_, index) => provisionalEndpoints.has(index) || discardedHistory.has(index) ? [] : [index]);
     const order = declaredFirst
@@ -4242,7 +4295,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sheetDirection === 'right') for (const edge of edges) {
     if (edge.layout) edge.layout.direction = lateralHint[edge.layout.direction];
   }
-  const outputType = attachmentOutputClass ? 'class' : type;
+  const packageOnlyPromotion = promotedPackage && !hasHeader && !mixed &&
+    orderedNodes.every(node => node.kind === 'package' || node.kind === 'note');
+  const outputType = attachmentOutputClass ? 'class' : packageOnlyPromotion ? 'package' : type;
   const placement = lowerLegacyImplementationPlacement({
     version: 1 as const, type: outputType, nodes: orderedNodes, edges, ...annotations.fields, ...mainframe.fields, ...documentStyle,
     ...(mixed && { mixedView: true as const }),
