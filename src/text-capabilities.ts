@@ -99,7 +99,11 @@ export const textCapabilities = Object.freeze({
     'elapsed clocks and calendar displays', 'messages, duration constraints, point notes and highlighted periods',
     'signed windows and zero-duration snapshots', 'explicit ruler scales and captions',
   ],
-  timingStyles: { modes: timingModes, reference: 'docs/agent-reference.md' },
+  timingStyles: {
+    modes: timingModes, signalClasses: 'First <<style>> before or after a track alias, or after a complete clock configuration.',
+    panels: ['robust', 'concise', 'rectangle'],
+    reference: 'docs/timing-signal-paint.md',
+  },
   timingRuler: {
     source: ['timeline { LineColor COLOR }', 'timeline { LineThickness WIDTH }', 'timeline { LineStyle DASH-GAP }',
       'timeline { FontColor COLOR; FontSize SIZE; FontName FAMILY }'],

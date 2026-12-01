@@ -672,6 +672,9 @@ Concise and rectangle tracks show states as cells on a single band.
 The first and last instants can have visible cells without adding time.
 [Command queue handoff](../examples/timing-ribbons.ink)
 
+[Compact signal declarations](../examples/timing-track-source-appearance.ink)
+use a hidden style class and separate optional panel background.
+
 Binary tracks use two levels. Source accepts the words `low` and `high`
 or the digits `0` and `1`. Canonical JSON also represents explicit missing
 spans with hidden or gap values.

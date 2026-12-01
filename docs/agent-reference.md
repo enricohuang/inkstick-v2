@@ -1432,6 +1432,12 @@ onset. For dense clocks, the renderer draws an envelope and `clockValueAt`
 still queries the level at an exact time. Run `npm run examples -- timing-periodic`
 for the [sampling clocks](../examples/timing-periodic.json).
 
+Write one `<<style>>` qualifier on a compact signal declaration to
+select its appearance. For a clock, place it after the full period,
+pulse and offset configuration. A final `#color` paints the panel of a
+robust, concise or rectangle track. The panel and signal style remain
+separate canonical fields. [Timing signal paint](timing-signal-paint.md)
+
 Compact source declares `clock "Sample clock" as sample with period 4 pulse 1 offset 2`.
 A cursor such as `@sample*3` means 12 time units from zero. The offset places
 the clock waveform. The default source pulse is half the period, including

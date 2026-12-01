@@ -13,6 +13,7 @@ import { readTimingHighlight } from './text-timing-highlights.js';
 import { readTimingLink } from './text-timing-links.js';
 import { addTimingNote, readTimingNote, splitTimingStateCaption } from './text-timing-notes.js';
 import { readTimingIntervalPaint, splitTimingValuePaint } from './text-timing-paints.js';
+import { readTimingTrackDecorations, timingTrackBackground, timingTrackDecorationsIssue } from './text-timing-track-appearance.js';
 import { readUmlEditionDeclaration } from './text-uml-edition.js';
 import { timingValueStates } from './timing.js';
 import { timingDatePattern } from './timing-time.js';
@@ -42,6 +43,8 @@ const nonnegativeDecimal = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 const analogDecimal = new RegExp('^' + signedDecimal + '$');
 const timingScale = /^scale\s+(\d+(?:\.\d+)?)\s+as\s+(\d+(?:\.\d+)?)\s+pixels$/i;
 const dateFormat = new RegExp('^use\\s+date\\s+format\\s+(' + displayToken + ')$', 'i');
+const trackDecorations = (value: string) => signalHead.test(value) && (value.includes('#') || value.includes('<<'))
+  ? readTimingTrackDecorations(value) : undefined;
 
 export function timingFamily(lines: readonly string[], statement = signalHead): boolean {
   let members = false;
@@ -66,7 +69,7 @@ export function timingRectangleContext(lines: readonly string[]): boolean {
   const statements = lines.map(line => line.trim());
   const tracks = new Set<string>();
   for (const value of statements) {
-    const declaration = trackDeclaration.exec(value);
+    const declaration = trackDeclaration.exec(trackDecorations(value)?.statement ?? value);
     if (!declaration) continue;
     const [, compact, mode, name, , , alias] = declaration;
     if (compact || mode!.toLowerCase() !== 'rectangle') return true;
@@ -198,12 +201,15 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
       continue;
     }
 
-    const declaration = trackDeclaration.exec(value);
+    const decorations = trackDecorations(value);
+    const declaration = trackDeclaration.exec(decorations?.statement ?? value);
     if (declaration) {
       const [, compact, rawMode, name, minimum, maximum, alias, clockPeriod, pulse, phase] = declaration;
       const mode = rawMode!.toLowerCase() as TimingTrack['mode'];
       if (!timingModes.includes(mode))
         return fail('This Timing signal mode is not implemented.', 'Use a categorical, binary, clock or analog track.', 'text-unsupported');
+      const issue = decorations && timingTrackDecorationsIssue(decorations, mode);
+      if (issue) return fail(issue.message, issue.hint, 'text-syntax', { ...at, column: at.column + issue.column });
       const quoted = name!.startsWith('"');
       if (quoted && !alias) return fail('Quoted timing tracks require an alias.', 'Write robust "Display name" as trackId.');
       const analog = mode === 'analog';
@@ -220,6 +226,33 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
       if (caption || !analog || alias) track.label = caption?.text ?? (analog ? name! : '');
       map[path] = map[path + '.mode'] = at;
       map[path + '.id'] = offset(at, declaration, alias ? 6 : 3);
+      if (decorations) {
+        const [firstQualifier, ...additional] = decorations.qualifiers;
+        for (const qualifier of additional) warnings.push({
+          severity: 'warning', code: 'timing-class-ignored', path: path + '.styleClasses',
+          location: { ...at, column: at.column + qualifier.column },
+          message: 'Only the first timing signal class qualifier selects native styles.',
+          hint: 'Use a single class on a timing source declaration.',
+        });
+        if (firstQualifier) {
+          const location = { ...at, column: at.column + firstQualifier.column };
+          if (firstQualifier.text) {
+            track.styleClasses = [firstQualifier.text];
+            map[path + '.styleClasses.0'] = map[path + '.styleClasses'] = location;
+          } else warnings.push({
+            severity: 'warning', code: 'timing-class-ignored', path: path + '.styleClasses', location,
+            message: 'An empty signal class has no presentation effect.',
+            hint: 'Use a nonempty style class or omit the qualifier.',
+          });
+        }
+        const paint = decorations.paints[0];
+        if (paint) {
+          const background = timingTrackBackground(paint, at);
+          if ('code' in background) return fail(background.message, background.hint, background.code, background.location);
+          track.style = { background: background.paint };
+          map[path + '.style.background'] = { ...at, column: at.column + paint.column };
+        }
+      }
       if (caption) mapDisplay(map, path + '.label', caption);
       if (minimum !== undefined) {
         // PlantUML Timing, “Scaling analog signal”. The ordinate range
