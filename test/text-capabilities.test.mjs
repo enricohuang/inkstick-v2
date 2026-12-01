@@ -481,3 +481,28 @@ test('State and Timing capability discovery reflects ownership, calendar and ann
   assert.equal(calendar.tracks[0].changes[0].at, 1709164800);
   assert.deepEqual(notes.notes[0].styleClasses, ['review']);
 });
+
+test('paint discovery describes measured fills, gradients, caption routing and role selection', async () => {
+  const graphTopics = ['arrowheads', 'compactSymbolPaints', 'nodePaint', 'strokeGradients', 'strokeWidths'];
+  const topics = [...graphTopics, 'captionPlacement', 'interfaceFills', 'foregroundValues', 'shadows', 'compactPaints',
+    'familyScopes', 'cssScopes', 'parallelArrows', 'conditionalHeadDefaults'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of graphTopics) assert.deepEqual(structuredContent.graph[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.captionPlacement, textCapabilities.captionPlacement);
+    assert.deepEqual(structuredContent.graph.interfaces.fills, textCapabilities.interfaceFills);
+  }
+  const source = await readExample('media-graph-heads');
+  const model = async name => {
+    const validated = validate(JSON.parse(await readFile(new URL(`../examples/${name}.json`, import.meta.url), 'utf8')));
+    assert.ok(validated.ok, JSON.stringify(validated.diagnostics));
+    return validated.diagram;
+  };
+  const interfaces = await model('compact-interface-fills');
+  const arrows = await model('graph-parallel-arrows');
+  assert.ok(source.styleRules.some(rule => rule.colorScheme === 'dark' && rule.style.headColor));
+  assert.ok(interfaces.edges.some(edge => edge.interfaces?.fills?.middle?.background));
+  assert.deepEqual(arrows.edges.map(edge => edge.style.parallel.gap), [6, 8]);
+});

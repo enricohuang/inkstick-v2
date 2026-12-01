@@ -45,3 +45,8 @@ node examples/project-styles.mjs --svg > dispatch.svg
 
 See [classifier corners](classifier-corners.md) for shape-only style
 rules and inline overrides.
+
+## Style discovery
+
+The [source paint guide](source-paint.md) walks through scoped paints,
+foreground colors, and measured connector examples.
