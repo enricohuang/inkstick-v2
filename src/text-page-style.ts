@@ -2198,7 +2198,7 @@ export class TextPageStyles {
     this.finishPackageStyles(this.graphNodes ?? []);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
-    const notices = sourceNoticeBlocks(this.sourceNoticeRows, this.map);
+    const notices = sourceNoticeBlocks(this.sourceNoticeRows, this.map, this.lines);
     return {
       ...(notices.length && { notices }),
       ...(this.theme !== undefined && { theme: this.theme }),

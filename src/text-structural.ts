@@ -1,5 +1,6 @@
 import { mixedStateKinds } from './mixed-views.js';
 import { outsideGraphNoteBodies, closesGraphNote, graphNoteOpening, readGraphNote } from './text-graph-notes.js';
+import { sourceCatalogCommand } from './text-catalog-statements.js';
 import { lateralHint, structuralSheetDirection } from './text-sheet-direction.js';
 import { outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { separateWrittenInheritance } from './text-inheritance-grouping.js';
@@ -3556,9 +3557,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (classRows) {
       // A differently cased keyword remains an ordinary source name.
       const nameBeforeThemeValue = /^theme\s+(?=\S)/i.exec(value);
-      if (nameBeforeThemeValue) return fail('Expected a graph relationship arrow.',
+      // Standalone PlantUML specimen commands are read before a UML
+      // body. Once a Class has selected the graph reader, their command
+      // names are ordinary graph operands. Point at the missing arrow.
+      // https://plantuml.com/creole
+      const catalogName = sourceCatalogCommand.exec(value)?.[0];
+      const arrowOffset = nameBeforeThemeValue?.[0].length ??
+        (catalogName ? value.length - value.slice(catalogName.length).trimStart().length : undefined);
+      if (arrowOffset !== undefined) return fail('Expected a graph relationship arrow.',
         'Use --, -->, ..>, *--, o--, <|-- or <|.. .', {
-          location: { ...location, column: location.column + nameBeforeThemeValue[0].length }, expected: ['relationship arrow'],
+          location: { ...location, column: location.column + arrowOffset }, expected: ['relationship arrow'],
         });
       const malformed = malformedClassArrow.exec(value);
       if (malformed && /[-.]/.test(malformed[1]!)) return fail('Expected a graph relationship arrow.',

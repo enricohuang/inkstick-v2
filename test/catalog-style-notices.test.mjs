@@ -15,7 +15,8 @@ test('a catalog retains all specimen blocks and their origins after prepending m
   assert.equal(styled.input.notices[0].text, migration);
   assert.equal(styled.input.notices[0].textFormat, 'plain');
   assert.deepEqual(styled.input.notices.slice(1), base.input.notices);
-  assert.deepEqual(styled.sourceMap['notices.0.text.$display.0'], { line: 2, column: 1 });
+  assert.deepEqual(styled.sourceMap['notices.0.text.$display.0'].displayOrigins,
+    [{ offset: 0, length: example.split('\n')[1].length, location: { line: 2, column: 1 } }]);
   assert.deepEqual(styled.sourceMap['notices.1.text'], { line: 3, column: 1 });
   assert.ok(styled.input.styleRules.some(rule => rule.selector.target === 'title' && rule.style.text?.padding === 4));
 });
@@ -40,6 +41,10 @@ test('a catalog with a style declaration still requires one specimen command', (
   assert.ok(!extra.ok);
   assert.equal(extra.diagnostics[0].code, 'text-syntax');
   assert.deepEqual(extra.diagnostics[0].location, { line: 3, column: 1 });
+  const afterClassifier = compileText('skinparam Padding 4\nclass Parcel\n  emoji  26');
+  assert.ok(!afterClassifier.ok);
+  assert.deepEqual(afterClassifier.diagnostics[0].location, { line: 3, column: 10 });
+  assert.equal(afterClassifier.diagnostics[0].message, 'Expected a graph relationship arrow.');
   const overflow = compileText('emoji 26\nskinparam Padding 2147483648');
   assert.ok(!overflow.ok);
   assert.equal(overflow.diagnostics[0].code, 'text-unsupported');

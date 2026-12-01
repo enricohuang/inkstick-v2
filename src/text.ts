@@ -1,5 +1,6 @@
 import { compileLegacyWorkflow, legacyWorkflowFamily } from './text-legacy-workflow.js';
 import { outsideGraphNoteBodies } from './text-graph-notes.js';
+import { sourceCatalogCommand } from './text-catalog-statements.js';
 import { layoutDirectiveOnly } from './text-layout-engine.js';
 import { definitionReceipt } from './text-definition-receipt.js';
 import { applySourceHandwrittenOptions } from './text-handwritten.js';
@@ -282,7 +283,7 @@ function compileFamilyBody(
  * https://plantuml.com/creole
  * https://plantuml.com/skinparam */
 function compileStandaloneCatalog(lines: readonly string[], resources: Parameters<typeof compileResourceCatalog>[1]): TextCompilation | undefined {
-  if (!lines.some(line => /^\s*(?:emoji|listopeniconic|help|stdlib|listsprites?|listfonts|colors)(?=\s|$)/i.test(line))) return;
+  if (!lines.some(line => sourceCatalogCommand.test(line.trimStart()))) return;
   const commands = outsidePageStyleBlocks(lines).map(line => isPageStyleDirective(line.trim()) ? '' : line);
   const result = compileResourceCatalog(commands, resources) ?? compileOpenIconicCatalog(commands) ?? compileEmojiCatalog(commands);
   if (!result?.ok || lines.every((line, index) => line === commands[index])) return result;

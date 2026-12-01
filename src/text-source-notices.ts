@@ -8,7 +8,8 @@ const noticeLengthLimit = DocumentTextSchema.shape.text.maxLength!;
 /** Source notices use plain canonical annotations. Split generated rows
  * only at the canonical UTF-16 limit, keeping a surrogate pair together
  * and preserving the originating statement for both parts. */
-export function sourceNoticeBlocks(rows: ReadonlyMap<string, SourceLocation>, map: SourceMap): DocumentText[] {
+export function sourceNoticeBlocks(rows: ReadonlyMap<string, SourceLocation>, map: SourceMap,
+  source: readonly string[]): DocumentText[] {
   const ordered = [...rows].sort(([, a], [, b]) => a.line - b.line || a.column - b.column);
   const blocks: NoticeRow[][] = [];
   let length = 0;
@@ -29,7 +30,16 @@ export function sourceNoticeBlocks(rows: ReadonlyMap<string, SourceLocation>, ma
   return blocks.map((rows, index) => {
     const path = `notices.${index}`;
     map[path] = map[path + '.text'] = rows[0]![1];
-    for (const [row, [, origin]] of rows.entries()) map[`${path}.text.$display.${row}`] = origin;
+    for (const [row, [, origin]] of rows.entries()) {
+      // The banner is generated. Its display location refers to the
+      // authored directive span, including its physical trailing space.
+      const length = Math.max(0, (source[origin.line - 1]?.length ?? 0) - origin.column + 1);
+      map[`${path}.text.$display.${row}`] = {
+        ...origin,
+        displayColumns: Array.from({ length }, (_, offset) => origin.column + offset),
+        displayOrigins: [{ offset: 0, length, location: origin }],
+      };
+    }
     return {
       text: rows.map(([text]) => text).join('\n'),
       alignment: 'left', textAlignment: 'left', textFormat: 'plain',

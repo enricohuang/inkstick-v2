@@ -21,8 +21,12 @@ test('the most recent global scalar inset is independent of the first migration 
   assert.ok(!insetTargets.includes('participant'));
   assert.deepEqual(result.sourceMap['styleRules.0.style.text.padding'], { line: 5, column: 11 });
   assert.equal(result.input.notices[0].text, `${paddingNotice}\n${participantNotice}`);
-  assert.deepEqual(result.sourceMap['notices.0.text.$display.0'], { line: 2, column: 1 });
-  assert.deepEqual(result.sourceMap['notices.0.text.$display.1'], { line: 3, column: 1 });
+  for (const [index, line] of [2, 3].entries()) {
+    const at = result.sourceMap[`notices.0.text.$display.${index}`];
+    const length = example.split('\n')[line - 1].length;
+    assert.deepEqual(at.displayOrigins, [{ offset: 0, length, location: { line, column: 1 } }]);
+    assert.deepEqual(at.displayColumns, Array.from({ length }, (_, offset) => offset + 1));
+  }
   assert.deepEqual(result.diagnostics.map(item => [item.code, item.location.line, item.location.column]), [
     ['text-style-noop', 3, 30],
   ]);
@@ -56,7 +60,9 @@ test('handwriting and spacing notices deduplicate while retaining their physical
   assert.ok(result.ok);
   assert.equal(result.input.notices.length, 1);
   assert.equal(result.input.notices[0].text, [participantNotice, handwritingNotice, paddingNotice].join('\n'));
-  assert.deepEqual(result.sourceMap['notices.0.text.$display.1'], { line: 2, column: 3 });
+  const at = result.sourceMap['notices.0.text.$display.1'];
+  assert.deepEqual(at.displayOrigins, [{ offset: 0, length: 'skinparam handwritten old'.length, location: { line: 2, column: 3 } }]);
+  assert.equal(at.displayColumns[0], 3);
   assert.equal(result.input.styleRules[0].style.text.padding, 7);
 });
 

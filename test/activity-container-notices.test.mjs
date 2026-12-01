@@ -14,8 +14,12 @@ test('bare Activity scopes collect literal migration rows and preserve nested ac
   const [banner] = result.input.notices;
   assert.equal(banner.text, [notice('group', '**Intake**'), notice('partition', 'Ready shelf')].join('\n'));
   assert.equal(banner.textFormat, 'plain');
-  assert.deepEqual(result.sourceMap['notices.0.text.$display.0'], { line: 4, column: 1 });
-  assert.deepEqual(result.sourceMap['notices.0.text.$display.1'], { line: 10, column: 1 });
+  for (const [index, line] of [4, 10].entries()) {
+    const at = result.sourceMap[`notices.0.text.$display.${index}`];
+    const length = example.split('\n')[line - 1].length;
+    assert.deepEqual(at.displayOrigins, [{ offset: 0, length, location: { line, column: 1 } }]);
+    assert.equal(at.displayColumns.at(-1), length);
+  }
   const card = result.input.nodes.find(node => node.containerShape === 'card');
   assert.equal(result.input.nodes.find(node => node.label === 'Check the seal').parent, card.id);
 });
@@ -62,7 +66,8 @@ test('large generated notices obey the canonical limit and preserve surrogate pa
   assert.equal(first.text.length, 7999);
   assert.equal(second.text, '😀 tail');
   assert.equal(first.text + second.text, prefix + label);
-  assert.deepEqual(result.sourceMap['notices.1.text.$display.0'], { line: 1, column: 1 });
+  assert.deepEqual(result.sourceMap['notices.1.text.$display.0'].displayOrigins,
+    [{ offset: 0, length: 'group '.length + label.length, location: { line: 1, column: 1 } }]);
 });
 
 test('both drawing styles measure one complete literal notice above the Activity', async () => {
