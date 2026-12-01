@@ -28,9 +28,9 @@ import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPage
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
 import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, VisibilityIconsSchema, VisibilitySchema, actorStyles, packageStyles, participantKinds, timingModes, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle, type VisibilityIcons } from './model.js';
+import type { DiagramInput } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import { sourceNoticeBlocks } from './text-source-notices.js';
-import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
 import { graphCssTextRules, graphCssFontScope, graphDefaultTextRules, graphSkinFontRules, isGraphFontProperty, isIgnoredArrowFont, legacyGraphFontKey } from './text-graph-fonts.js';
@@ -1965,7 +1965,7 @@ export class TextPageStyles {
     }
   }
 
-  finish(type: DiagramType, annotations: TextDocumentAnnotations['fields'], sizing?: ExportOptions, arrangedLanes = false,
+  finish(type: DiagramType, annotations: Pick<DiagramInput, AnnotationRole>, sizing?: ExportOptions, arrangedLanes = false,
     graphNodes: readonly ShadowNode[] = this.graphNodes ?? []): {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
@@ -3809,7 +3809,7 @@ export class TextPageStyles {
 
   /** Native FontSize overflow matters when a present, unqualified
    * caption reads the winning rule. */
-  private checkFontSizes(type: DiagramType, annotations: TextDocumentAnnotations['fields']): void {
+  private checkFontSizes(type: DiagramType, annotations: Pick<DiagramInput, AnnotationRole>): void {
     if (!this.overflowingFontSizes.size) return;
     const targets: StyleSelector['target'][] = annotationRoles.filter(role => annotations[role]);
     if (type === 'sequence') targets.push(...this.sequenceCaptions);

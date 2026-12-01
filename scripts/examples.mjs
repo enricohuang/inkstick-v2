@@ -377,6 +377,7 @@ const exampleEntries = [
   ['emoji-captions', 'emoji-captions.json'],
   ['emoji-palette', 'emoji-palette.json'],
   ['source-emoji-catalog', 'source-emoji-catalog.ink'],
+  ['styled-emoji-catalog', 'styled-emoji-catalog.ink'],
   ['qr-code-caption', 'qr-code-caption.ink'],
   ['qr-code-member', 'qr-code-member.ink'],
   ['qr-code-quoted-caption', 'qr-code-quoted-caption.ink'],

@@ -12,7 +12,7 @@ import { splitStructuralPages } from './text-source-pages.js';
 import { compileStructural, structuralFamily, type StructuralTextFamily } from './text-structural.js';
 import { compileSequence } from './text-sequence.js';
 import { compileTiming, timingFamily, timingHeader } from './text-timing.js';
-import { outsidePageStyleBlocks } from './text-page-style.js';
+import { isPageStyleDirective, outsidePageStyleBlocks, TextPageStyles } from './text-page-style.js';
 import { outsideDocumentAnnotations } from './text-document-annotations.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { compileWorkflow, workflowFamily } from './text-workflow.js';
@@ -22,7 +22,7 @@ import { LibrarySession } from './preprocess/library-session.js';
 import { DiagramError, sourceSpanLocation, withSourceContext } from './diagnostics.js';
 import { captureSourceFonts } from './text-fonts.js';
 import { captureSourceImages, resolveDiagramImages, type AsyncAuthoringOptions } from './image-resources.js';
-import { scopedReaderText, sourceLines, sourceLocation, type TextCompilation } from './text-source.js';
+import { reorderIndexedLocations, scopedReaderText, sourceLines, sourceLocation, type SourceMap, type TextCompilation } from './text-source.js';
 import { readSourceSprites } from './text-sprites.js';
 import { compileEmojiCatalog } from './text-emoji.js';
 import { compileOpenIconicCatalog } from './text-open-iconic.js';
@@ -245,7 +245,7 @@ function compileFamilyBody(
   const workflow = pageFamily || explicitTiming || legacy ? undefined : workflowFamily(detection);
   const engineOnly = !workflow && !legacy && !explicitTiming && layoutDirectiveOnly(detection);
   const family = pageFamily ?? (workflow || legacy || explicitTiming ? undefined : structuralFamily(detection) ?? (engineOnly ? 'class' : undefined));
-  const result = compileResourceCatalog(lines, { catalog, fonts, sprites: resources?.sprites }) ?? compileOpenIconicCatalog(lines) ?? compileEmojiCatalog(lines) ?? (family ? compileStructural(lines, family, Boolean(pageFamily) || engineOnly, borderSettings)
+  const result = compileStandaloneCatalog(lines, { catalog, fonts, sprites: resources?.sprites }) ?? (family ? compileStructural(lines, family, Boolean(pageFamily) || engineOnly, borderSettings)
     : legacy ? compileLegacyWorkflow(lines, legacy)
     : workflow ? compileWorkflow(lines, workflow)
     : explicitTiming || timingFamily(detection) ? compileTiming(lines, runtime?.timeZone)
@@ -260,6 +260,47 @@ function compileFamilyBody(
     && (result.input.numbering || hasNumberingControl(result.input.events))) {
     result.input.numberingFormat = { locale: runtime.locale };
   }
+  return result;
+}
+
+/** PlantUML Creole “Emoji” and “OpenIconic” specimen commands can share
+ * their document with Skinparam commands. The standalone compiler sees
+ * only the document command. Its existing specimen blocks remain rich,
+ * and any generated migration notices go before them in the document.
+ * https://plantuml.com/creole
+ * https://plantuml.com/skinparam */
+function compileStandaloneCatalog(lines: readonly string[], resources: Parameters<typeof compileResourceCatalog>[1]): TextCompilation | undefined {
+  if (!lines.some(line => /^\s*(?:emoji|listopeniconic|help|stdlib|listsprites?|listfonts|colors)(?=\s|$)/i.test(line))) return;
+  const commands = outsidePageStyleBlocks(lines).map(line => isPageStyleDirective(line.trim()) ? '' : line);
+  const result = compileResourceCatalog(commands, resources) ?? compileOpenIconicCatalog(commands) ?? compileEmojiCatalog(commands);
+  if (!result?.ok || lines.every((line, index) => line === commands[index])) return result;
+
+  const styleMap: SourceMap = {};
+  const pageStyles = new TextPageStyles(lines, styleMap, { sequence: true });
+  for (let index = 0; index < lines.length && !pageStyles.error; index++) {
+    const raw = lines[index]!;
+    if (raw === commands[index]) continue;
+    const text = raw.trim();
+    const location = { line: index + 1, column: raw.length - raw.trimStart().length + 1 };
+    const end = pageStyles.readBlock(index, location);
+    if (end !== undefined) index = end;
+    else if (!pageStyles.readTheme(text, location)) pageStyles.read(text, location);
+  }
+  // Style finalization also inspects the document's active caption roles.
+  // Preserve any earlier lexical or numeric failure before that pass.
+  const fields = pageStyles.error ? undefined : pageStyles.finish(result.sourceStyleFamily, result.input);
+  if (pageStyles.error) return { ok: false, sourceMap: styleMap, diagnostics: [...pageStyles.diagnostics, pageStyles.error] };
+  const { notices, ...style } = fields!;
+
+  Object.assign(result.input, style);
+  if (notices?.length) {
+    const specimens = result.input.notices ?? [];
+    const order = Array.from({ length: notices.length + specimens.length }, (_, index) => index - notices.length);
+    reorderIndexedLocations(result.sourceMap, 'notices', order);
+    result.input.notices = [...notices, ...specimens];
+  }
+  Object.assign(result.sourceMap, styleMap);
+  result.diagnostics.unshift(...pageStyles.diagnostics);
   return result;
 }
 

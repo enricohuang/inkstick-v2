@@ -70,6 +70,21 @@ as JSON values that the preprocessor can index and iterate.
 node examples/source-catalog-discovery.mjs
 ```
 
+### Style a standalone specimen page
+
+Commands such as `emoji 26`, `listopeniconic`, `listfonts`, and
+`colors chocolate` can share a standalone document with supported
+`skinparam` or `<style>` declarations. A migration notice is placed
+above the specimen rows. The notice stays plain text, while the
+specimens keep their rich captions and artwork. PlantUML MIT 1.2026.8
+renders only the specimen rows for this example.
+
+```sh
+npm run examples -- styled-emoji-catalog
+```
+
+[Styled emoji specimen](../examples/styled-emoji-catalog.ink) · [PlantUML Creole](https://plantuml.com/creole) · [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 ## Apply a theme source
 
 Use `!theme NAME` to apply a named theme from the current catalog.
