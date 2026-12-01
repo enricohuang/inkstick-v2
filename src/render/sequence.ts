@@ -31,7 +31,7 @@ import { drawMainframe, mainframePaintExtent, measureMainframeHeading, styleMain
 import { sequenceBoxDefaults, sequenceDelayCaptionStyle, sequenceDurationDefaults, styleSequenceMessages, styleSequenceParticipant } from './sequence-style-rules.js';
 import { drawStyledCaption, type StyledCaptionRow } from './styled-caption.js';
 import { styleSequenceFrames } from './sequence-frame-style.js';
-import { frameContentBounds, parallelFrameRuns, siblingFrameTop, type SequenceBlock } from './sequence-frame-bands.js';
+import { frameContentBounds, framesWithParallelRows, parallelFrameRuns, siblingFrameTop, type SequenceBlock } from './sequence-frame-bands.js';
 import { mergeStyles } from '../style-merge.js';
 import { withTextAppearance } from '../text-appearance.js';
 import { addSequenceHeaderFollow } from './svg-sequence-follow.js';
@@ -596,10 +596,15 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   };
   const place = (events: readonly SequenceEvent[], depth: number, owner?: SequenceFrame, path = 'events', enclosing?: SequenceFrame) => {
     const frameRuns = parallelFrameRuns(events);
+    const frameFollowers = framesWithParallelRows(events);
+    let anchor: { kind: 'message' | 'note' | 'frame' | 'reference' | 'divider' | 'delay'; baseline: number; top: number; frame?: SequenceFrame } | undefined;
+    const frameCaptionInset = 8;
+    const bandFloor = depth === 0 ? defaultHeaderY + maximumHeaderHeight + 20 : y - LINE_HEIGHT;
     const measuredRuns = new Map<SequenceBlock[], { top: number; frames: SequenceFrame[] }>();
     const beginFrame = (event: SequenceBlock, partition: boolean, eventPath: string) => {
       const run = frameRuns.get(event);
-      const constrained = run || enclosing;
+      const shared = event.parallel && anchor?.kind !== 'frame' ? anchor : undefined;
+      const constrained = Boolean(run || enclosing || shared || frameFollowers.has(event));
       const fallbackX = partition ? (frame ? 28 : 16) : 35 + sequenceBlockInset(width, depth);
       const fallbackWidth = (partition ? outerWidth : width) - 2 * fallbackX;
       let x = fallbackX, span = fallbackWidth;
@@ -653,8 +658,17 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
       }
       return {
         x, span, constrained,
+        align: (block: SequenceFrame) => {
+          if (!shared || scope?.frames.length) return;
+          y = Math.max(bandFloor, shared.baseline - (block.headerHeight - frameCaptionInset));
+          block.y = y;
+          if (scope) scope.top = y;
+        },
         finish: (block: SequenceFrame) => {
           scope?.frames.push(block);
+          // The tab's row remains the frame anchor after its child
+          // events run. The chronological cursor still clears the body.
+          anchor = { kind: 'frame', baseline: block.y + block.headerHeight - frameCaptionInset, top: block.y, frame: block };
           y = Math.max(previous, y);
         },
       };
@@ -665,8 +679,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
         hint: 'Disjoint shafts retain alignment. The event order and sender and receiver stay in their authored scope.' });
     });
     const bands = new Map<{ above: number; below: number }, number>();
-    const baseline = (band: { above: number; below: number }) => {
-      const send = bands.get(band) ?? y + band.above;
+    const baseline = (band: { above: number; below: number }, shared?: number) => {
+      const send = bands.get(band) ?? shared ?? y + band.above;
       bands.set(band, send);
       return send;
     };
@@ -681,15 +695,21 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const below = event.labelPosition === 'below';
           const candidate = parallel.get(event);
           const preference = candidate?.kind === 'message' ? candidate : undefined;
-          const send = preference ? baseline(preference.band) : below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT);
+          const cross = event.parallel && anchor && !['message', 'note'].includes(anchor.kind) ? anchor : undefined;
+          const send = preference ? baseline(preference.band, cross?.baseline)
+            : cross?.baseline ?? (below ? y : y + Math.max(0, captionHeight - LINE_HEIGHT));
+          const captionTop = cross?.kind === 'reference' && !below
+            ? Math.min(send - captionHeight - 5, cross.top - captionHeight - 8)
+            : preference ? send + preference.captionOffset : undefined;
           const placed: MessageRow = {
-            ...content, y: send, ...(preference && { captionTop: send + preference.captionOffset }),
+            ...content, y: send, ...(captionTop !== undefined && { captionTop }),
             ...(labelX !== undefined && { labelX }),
             ...(paged && { page, index: rows.length }),
           };
           const receiveY = placed.y + (self ? 28 : event.slant ?? 0);
           lastOccurrenceY = event.receiveAt ? placed.y : receiveY;
-          y = preference ? Math.max(y, send + preference.band.below) : lastOccurrenceY + 72;
+          y = preference ? Math.max(y, send + preference.band.below)
+            : cross ? Math.max(y, lastOccurrenceY + 72) : lastOccurrenceY + 72;
           if (below && !preference) {
             const captionTop = sequenceMessageCaptionTop(placed.y, captionHeight, 'below', receiveY);
             // A tall caption extends the next row's available space.
@@ -705,13 +725,16 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             receive(placed, receiveY);
           }
           rows.push(placed);
+          anchor = { kind: 'message', baseline: send, top: captionTop ?? sequenceMessageCaptionTop(send, captionHeight, event.labelPosition, receiveY) };
           break;
         }
         case 'page-break':
+          anchor = undefined;
           pageBreaks.push({ y, ...(event.title !== undefined && { title: event.title }) });
           page++;
           break;
         case 'space':
+          anchor = undefined;
           y += event.height;
           if (event.point !== undefined) {
             const at = y;
@@ -726,6 +749,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           }
           break;
         case 'activate': {
+          anchor = undefined;
           const id = event.participant;
           const open = active.get(id) ?? [];
           const occupied = new Set(open.map(span => span.depth));
@@ -748,6 +772,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           break;
         }
         case 'deactivate': {
+          anchor = undefined;
           const open = active.get(event.participant) ?? [];
           const index = event.execution === undefined ? open.length - 1 : open.findIndex(span => span.execution === event.execution);
           if (index >= 0) {
@@ -757,6 +782,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           break;
         }
         case 'destroy': {
+          anchor = undefined;
           const receiver = lifelines[indices.get(event.participant)!]!;
           const at = Math.max(lastOccurrenceY, receiver.start + 6);
           destroy(event, receiver, at);
@@ -772,6 +798,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const right = Math.max(...covered.map(line => line.x + line.width / 2 + 12));
           const reference = measureSequenceReference(numberedCaptions.get(event) ?? event.label, left, y, right - left, text, event);
           references.push({ ...reference, ...(paged && { page, index: references.length }) });
+          anchor = { kind: 'reference', baseline: y + LINE_HEIGHT + 5, top: y };
           y += reference.height + 50;
           break;
         }
@@ -779,6 +806,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const styled = styleSequenceDivider(event, dividerDefaults);
           const divider = measureSequenceDivider(styled, y, width, text, numberedCaptions.get(event));
           rows.push({ ...divider, ...(paged && { page, index: rows.length }) });
+          anchor = { kind: 'divider', baseline: y + LINE_HEIGHT + 5, top: y };
           // The separator reserves display space. Execution controls
           // keep the previous interaction occurrence.
           y += Math.max(LINE_HEIGHT, divider.bounds.height) + 40;
@@ -788,6 +816,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const styled = delayText ? { ...event, style: mergeStyles([{ text: delayText }, event.style]) } : event;
           const row = measureSequenceDelay(styled, y, width, text, numberedCaptions.get(event));
           rows.push({ ...row, ...(paged && { page, index: rows.length }) });
+          anchor = { kind: 'delay', baseline: y + LINE_HEIGHT + 5, top: y };
           y = row.delayEnd;
           break;
         }
@@ -797,14 +826,22 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           // the largest occupied height within the group.
           // https://plantuml.com/sequence-diagram
           const previous = event.aligned ? rows.at(-1) : undefined;
-          const { row } = prepareNote(event);
+          const { row, anchorX } = prepareNote(event);
           const position = parallel.get(event);
           const band = position?.kind === 'note' ? position : undefined;
-          const shared = band && baseline(band.band);
-          const top = band && shared !== undefined ? shared + band.bodyOffset : previous?.event.type === 'note' ? previous.y : y;
-          const leader = band?.anchorX !== undefined && shared !== undefined ? { noteAnchorX: band.anchorX, noteAnchorY: shared } : undefined;
+          const cross = event.parallel && anchor && !['message', 'note'].includes(anchor.kind) ? anchor : undefined;
+          const shared = band ? baseline(band.band, cross?.baseline) : cross?.baseline;
+          let top = shared !== undefined ? shared + (band?.bodyOffset ?? -row.bounds.height / 2)
+            : previous?.event.type === 'note' ? previous.y : y;
+          const frame = cross?.frame;
+          const inFrame = frame && row.bounds.x < frame.x + frame.width && row.bounds.x + row.bounds.width > frame.x
+            && top < frame.y + frame.height && top + row.bounds.height > frame.y;
+          if (inFrame) top = frame.y + frame.height + 14;
+          const leader = shared !== undefined && (band?.anchorX !== undefined || inFrame)
+            ? { noteAnchorX: band?.anchorX ?? anchorX, noteAnchorY: shared } : undefined;
           rows.push({ ...row, y: top, ...leader, ...(paged && { page, index: rows.length }) });
-          y = Math.max(y, band && shared !== undefined ? shared + band.band.below : top + row.bounds.height + 50);
+          y = Math.max(y, top + row.bounds.height + 50, band && shared !== undefined ? shared + band.band.below : 0);
+          anchor = { kind: 'note', baseline: shared ?? top + row.bounds.height / 2, top };
           break;
         }
         case 'group': {
@@ -824,6 +861,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
             secondary = opening + secondary + ']';
           }
           const group = measureSequenceBlockFrame(partition ? 'partition' : 'group', label, secondary, x, y, span, text, event);
+          placement.align(group);
           if (paged) Object.assign(group, { startPage: page, index: frames.length });
           frames.push(group);
           if (event.events.some(member => member.type === 'section')) group.guards.push({
@@ -845,6 +883,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           break;
         }
         case 'section': {
+          anchor = undefined;
           if (!owner) break;
           // PlantUML 1.2026.8 draws an else inside a visual group as a
           // separator. The surrounding event order keeps the activation
@@ -870,6 +909,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const geometry = beginFrame(event, false, eventPath);
           const label = numberedCaptions.get(event) ?? event.label;
           const nested = measureSequenceBlockFrame(event.operator, event.operator, label, geometry.x, y, geometry.span, text, event);
+          geometry.align(nested);
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);
           placement.set(event, nested);

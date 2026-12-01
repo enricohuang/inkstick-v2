@@ -593,6 +593,7 @@ const exampleEntries = [
   ['sequence-parallel-message-rows', 'sequence-parallel-message-rows.json'],
   ['sequence-parallel-frame-peers', 'sequence-parallel-frame-peers.json'],
   ['sequence-parallel-frame-source', 'sequence-parallel-frame-source.ink'],
+  ['sequence-shared-view-anchors', 'sequence-shared-view-anchors.ink'],
   ['sequence-parallel-source', 'sequence-parallel-source.ink'],
   ['sequence-parallel-diagnostics', 'sequence-parallel-diagnostics.ink'],
   ['sequence-parallel-notes', 'sequence-parallel-notes.json'],

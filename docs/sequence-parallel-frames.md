@@ -38,3 +38,13 @@ whole, with its source location at the ampersand.
 
 Run `npm run examples -- sequence-parallel-frame-source` for the compact
 version. [Compact handoff frames](../examples/sequence-parallel-frame-source.ink)
+
+A frame can share a preceding message or note row. A parallel message
+or note after a frame uses the frame heading, even when the frame
+contains later messages. References, dividers and delays also supply
+view rows. A section, page boundary, explicit space or lifetime
+control ends that shared frame alignment.
+
+Run `npm run examples -- sequence-shared-view-anchors` to align a
+Group with a message and a release notice with a divider.
+[Runnable dispatch example](../examples/sequence-shared-view-anchors.ink)

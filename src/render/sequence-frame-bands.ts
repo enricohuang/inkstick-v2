@@ -30,6 +30,21 @@ export function parallelFrameRuns(events: readonly SequenceEvent[]): Map<Sequenc
   return runs;
 }
 
+/** A message or note beside a frame needs to see the frame's actual
+ * participant span. Invisible numbering and duration rows retain it. */
+export function framesWithParallelRows(events: readonly SequenceEvent[]): ReadonlySet<SequenceBlock> {
+  const selected = new Set<SequenceBlock>();
+  let previous: SequenceBlock | undefined;
+  for (const event of events) {
+    if (sequenceBlock(event)) previous = event;
+    else if (event.type !== 'numbering' && event.type !== 'duration') {
+      if (previous && (event.type === 'message' || event.type === 'note') && event.parallel) selected.add(previous);
+      previous = undefined;
+    }
+  }
+  return selected;
+}
+
 interface AxisBounds { left: number; right: number }
 type ParticipatingRow = Extract<SequenceEvent, { type: 'message' | 'note' | 'reference' | 'activate' | 'deactivate' | 'destroy' }>;
 export function frameContentBounds(block: SequenceBlock, bounds: (event: ParticipatingRow) => AxisBounds | undefined): AxisBounds | undefined {
