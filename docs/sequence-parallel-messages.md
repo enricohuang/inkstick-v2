@@ -18,6 +18,16 @@ const pickup = diagram('sequence')
 const svg = await renderSvg(pickup);
 ```
 
+In compact source, put `&` before a message or `return` to request
+the preceding send row. If the message defines a duration anchor,
+place `&` before the anchor. A leading qualifier has no preceding
+row to align with. `!pragma teoz true` is accepted for portable
+source. Image style and font selection continue to use the normal
+renderer options.
+
+Run `npm run examples -- sequence-parallel-source` for the compact
+workflow. [Dispatch source](../examples/sequence-parallel-source.ink)
+
 The renderer shares a send row when the shafts have room. Shafts that
 would cover the same segment use separate rows and produce a diagnostic
 on the affected message. Each caption also keeps room for its measured

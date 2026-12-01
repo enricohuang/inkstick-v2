@@ -165,7 +165,19 @@ function readMessageSignal(line: string): MessageSignal | undefined {
   return ordinary;
 }
 
+const parallelStatements = ['message', 'note', 'return', 'frame'];
+
+/** The ampersand is a view qualifier at the start of the statement.
+ * Keep its width so endpoint, caption and anchor columns remain physical.
+ * PlantUML Sequence, “Parallel messages (with teoz)”.
+ * https://plantuml.com/sequence-diagram */
+function sequenceParallelPrefix(line: string): number {
+  if (!line.startsWith('&')) return 0;
+  return line.length - line.slice(1).trimStart().length;
+}
+
 export function isSequenceConversationLine(line: string): boolean {
+  line = line.slice(sequenceParallelPrefix(line));
   return Boolean(readMessageSignal(line) ?? messageLinkPrefix(line));
 }
 
@@ -263,7 +275,10 @@ function displayExecutionWarning(lines: readonly string[], location: SourceLocat
 }
 
 export function compileSequence(lines: readonly string[]): TextCompilation {
-  const readOperandContexts = lines.some(line => returnDirective.test(line.trim()) || autoactivationDirective.test(line.trim())) &&
+  const readOperandContexts = lines.some(raw => {
+    const line = raw.trim();
+    return returnDirective.test(line.slice(sequenceParallelPrefix(line))) || autoactivationDirective.test(line);
+  }) &&
     lines.some(line => openFrame.test(line.trim()));
   if (!readOperandContexts) return readSequence(lines, 'direct');
 
@@ -315,7 +330,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
   const reservedIds = new Set<string>();
   let explicitParticipant = false;
   for (const raw of outsidePageStyleBlocks(outsideDocumentAnnotations(lines))) {
-    const written = raw.trim();
+    const source = raw.trim();
+    const written = source.slice(sequenceParallelPrefix(source));
     const anchored = readSequenceAnchorLine(written);
     if (anchored && (!('kind' in anchored) || anchored.kind === 'duration')) continue;
     const line = anchored ? written.slice(anchored.body) : written;
@@ -516,8 +532,22 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       continue;
     }
     if (closing) return fail('Unexpected text after @enduml.', 'Keep one diagram in this source.');
+    const parallelPrefix = sequenceParallelPrefix(line);
+    const parallelAt = parallelPrefix ? location : undefined;
+    if (parallelAt) {
+      line = line.slice(parallelPrefix);
+      if (!line || line.startsWith('&')) return {
+        ...failAt(parallelAt, 'Use one & before a message, note, return or frame.',
+          'Put a single & before the statement to align it with a preceding row.', { expected: [...parallelStatements] }), sourceMap,
+      };
+      location = { ...location, column: location.column + parallelPrefix };
+    }
     const at = (offset: number) => ({ ...location, column: location.column + offset });
-    const separator = readNamespaceSeparator(line);
+    const unsuitableParallel = () => ({
+      ...failAt(parallelAt ?? location, '& applies to a message, note, return or frame.',
+        'Remove & from this command, or put it before the next visible occurrence.', { expected: [...parallelStatements] }), sourceMap,
+    });
+    const separator = parallelAt ? undefined : readNamespaceSeparator(line);
     if (separator) {
       const position = at(separator.offset);
       if ('issue' in separator) return fail(separator.issue, 'Write set separator . or set separator none.', { location: position });
@@ -530,6 +560,7 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     if (anchored && 'message' in anchored)
       return rejectAnchor(at(anchored.column), anchored.message, anchored.hint, anchored.length);
     if (anchored?.kind === 'duration') {
+      if (parallelAt) return unsuitableParallel();
       const { caption, from, to, toColumn } = anchored;
       const label = caption && readInlineDisplay(caption.text, at(caption.column));
       const path = append({ type: 'duration', from, to, label: label?.text ?? '' }, location);
@@ -576,6 +607,12 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     }
     if (anchorAt && !match) return rejectAnchor(anchorAt, 'A sequence anchor must prefix a message.',
       'Use {start} caller -> worker: request; anchors do not prefix declarations, notes, frames or return directives.');
+    if (parallelAt && !match && !returnDirective.test(line)) {
+      if (readSequenceAnnotationHeader(line) || openFrame.test(line))
+        return { ...failAt(parallelAt, 'This parallel annotation or frame is outside the supported view syntax.',
+          'Use & before a message or return, or put this annotation on its own row.', { code: 'text-unsupported' }), sourceMap };
+      return unsuitableParallel();
+    }
     const marker = !match && sequenceTypeMarker.exec(line);
     if (marker) {
       // The compact type marker supplies an authored location after the
@@ -1018,13 +1055,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const message: SourceMessage = {
           type: 'message', from: replyEndpoint(call.message.to), to: replyEndpoint(call.message.from),
           kind: 'reply', label: caption?.text ?? '',
+          ...(parallelAt && { parallel: true }),
           // Compact return preserves the written caption, while its reply
           // still moves the displayed sequence counter in event order.
           ...(caption?.text.includes('%autonumber%') && { numberInterpolation: false }),
           ...(call.message.selfLoopSide && { selfLoopSide: call.message.selfLoopSide }),
           ...(call.message.slant !== undefined && { slant: call.message.slant }),
         };
-        const path = append(message, location);
+        const path = append(message, parallelAt ?? location);
+        if (parallelAt) sourceMap[path + '.parallel'] = parallelAt;
         const loopAt = sourceMap[`${call.path}.selfLoopSide`];
         if (loopAt) sourceMap[`${path}.selfLoopSide`] = loopAt;
         // The compact return reuses its activating call's shift. The
@@ -1569,13 +1608,15 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         ...(lifecycle && { lifecycle }),
         ...(slant !== undefined && { slant }),
         ...(anchored && { anchor: anchored.name }),
+        ...(parallelAt && { parallel: true }),
         ...(classes && { styleClasses: classes.names }),
         ...(leftLoop && { selfLoopSide: 'left' as const }),
         ...(messageLink && { link: messageLink.link }),
         ...(Object.keys(notation).length && { notation }),
         ...(Object.keys(style).length && { style }),
       };
-      const key = append(message, anchorAt ?? location);
+      const key = append(message, parallelAt ?? anchorAt ?? location);
+      if (parallelAt) sourceMap[key + '.parallel'] = parallelAt;
       if (classes) {
         sourceMap[key + '.styleClasses'] = at(classes.offsets[0]!);
         for (const [index, offset] of classes.offsets.entries()) sourceMap[`${key}.styleClasses.${index}`] = at(offset);

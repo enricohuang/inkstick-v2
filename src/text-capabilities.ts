@@ -85,6 +85,11 @@ export const textCapabilities = Object.freeze({
     'groups, references and parallel bands', ...interactionFragmentTopics, 'logical pages with globally measured participants',
     'message numbering and decimal formatting', 'duration bands and scoped message anchors', 'participant boxes',
   ],
+  sequenceParallelMessages: {
+    source: ['& Sender -> Receiver : caption', '& return caption'],
+    field: 'parallel',
+    reference: 'docs/sequence-parallel-messages.md',
+  },
   sequenceNotes: {
     source: ['note over ID <<style>> #COLOR : caption', 'hnote right of ID : caption', 'rnote across : caption'],
     canonical: ['shape', 'styleClasses', 'style', 'link', 'position'],
