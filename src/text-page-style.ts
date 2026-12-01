@@ -131,7 +131,9 @@ const flatLegacyClassSize = new RegExp(String.raw`^skinparam(?:locked)?\s+(${leg
 const workflowDefaultSizeParts = ['node-header', 'node-member', 'node-stereotype', 'edge', 'note'] as const;
 const sequenceDefaultSizeParts = ['participant', 'participant-stereotype', 'message', 'note', 'reference-label',
   'reference-header', 'divider', 'delay', 'frame-header', 'frame-label', 'operand', 'box'] as const;
+const timingDefaultSizeParts = ['track', 'signal', 'timeline', 'note', 'message', 'edge'] as const;
 type GraphSizeFamily = 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state';
+type TimingCaptionSubjects = Pick<Extract<DiagramInput, { type: 'timing' }>, 'timeAxis' | 'tracks' | 'notes'>;
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
@@ -313,10 +315,11 @@ export class TextPageStyles {
   private firstHyperlinkBase?: { prefix: string; at?: SourceLocation };
   private topUrlOrigin?: SourceLocation;
   private readonly sequenceCaptions = new Set<SequenceCaptionRole>();
-  private timingRulerVisible = false;
+  private timingCaptions?: TimingCaptionSubjects;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private workflowDefaultSizeRule?: StyleRule;
   private readonly sequenceDefaultSizeErrors = new Set<SourceLocation>();
+  private readonly timingDefaultSizeErrors = new Set<SourceLocation>();
   private readonly classifierDefaultSizes: { origin: SourceLocation; rawOverflow: boolean }[] = [];
   private readonly graphSizeErrors = new Set<SourceLocation>();
   private graphEdges: readonly DiagramEdge[] = [];
@@ -467,8 +470,8 @@ export class TextPageStyles {
     this.sequenceCaptions.add(role);
   }
 
-  noteTimingRuler(visible: boolean): void {
-    this.timingRulerVisible = visible;
+  noteTimingCaptions(input: TimingCaptionSubjects): void {
+    this.timingCaptions = input;
   }
 
   /** Inkstick's compact base appearance sets one document field.
@@ -761,7 +764,7 @@ export class TextPageStyles {
         { ...location, column: location.column + captionFont.indices![3]![0] }, stereotype);
       return true;
     }
-    const defaultSize = (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize || this.options.sequence) && flatDefaultSize.exec(statement);
+    const defaultSize = (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize || this.options.sequence || this.options.timing) && flatDefaultSize.exec(statement);
     if (defaultSize) {
       const [, stereotype, value] = defaultSize;
       if (value === undefined) this.error = this.missingFont(location);
@@ -1664,7 +1667,7 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && legacyCaptionFontKey.test(key)) {
         this.assignLegacyCaptionFont(key, value, origin, at, group.stereotype ?? property[2]);
-      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize || this.options.sequence)) {
+      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize || this.options.sequence || this.options.timing)) {
         this.assignDefaultSize(value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && this.options.graphFontSize === 'class' && legacyClassSizeKey.test(key)) {
         this.assignClassRoleSize(key, value, origin, at, group.stereotype ?? property[2]);
@@ -3746,6 +3749,10 @@ export class TextPageStyles {
       this.assignSequenceDefaultSize(value, origin, valueLocation, stereotype);
       return;
     }
+    if (this.options.timing) {
+      this.assignTimingDefaultSize(value, origin, valueLocation, stereotype);
+      return;
+    }
     const diagram = this.options.graphFontSize;
     if (!diagram) {
       this.assignWorkflowDefaultSize(value, origin, valueLocation, stereotype);
@@ -3803,6 +3810,21 @@ export class TextPageStyles {
     } as StyleRule, origin, valueLocation));
     if (!overflow) return;
     this.sequenceDefaultSizeErrors.add(origin);
+    this.overflowingFontSizes.set(origin, rules);
+  }
+
+  /** PlantUML Timing, “Applying Colors to specific lines” and “Using
+   * notes”. Signal and note qualifiers keep their authored spelling.
+   * The track heading and ruler have their own text consumers.
+   * https://plantuml.com/timing-diagram */
+  private assignTimingDefaultSize(value: string, origin: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
+    const { text, overflow } = this.readLegacyConsumerTypography('fontsize', value, origin)!;
+    const scope = { cascade: 'source-order' as const, diagram: 'timing' as const, ...(stereotype !== undefined && { stereotype }) };
+    const rules = timingDefaultSizeParts.map(target => this.recordRoleStyle({
+      selector: { target, ...scope }, style: { text },
+    } as StyleRule, origin, valueLocation));
+    if (!overflow) return;
+    this.timingDefaultSizeErrors.add(origin);
     this.overflowingFontSizes.set(origin, rules);
   }
 
@@ -4081,13 +4103,14 @@ export class TextPageStyles {
     }
     const targets: StyleSelector['target'][] = annotationRoles.filter(role => annotations[role]);
     if (type === 'sequence') targets.push(...this.sequenceCaptions);
-    if (this.timingRulerVisible) targets.push('timeline');
+    if (this.timingCaptions && this.timingCaptions.timeAxis !== 'hidden') targets.push('timeline');
     const selected = new Set(targets.map(role => this.rules.filter(rule =>
       rule.selector.target === role && (!rule.selector.diagram || rule.selector.diagram === type)
       && (!('stereotype' in rule.selector) || rule.selector.stereotype === undefined)
       && 'text' in rule.style && rule.style.text?.size !== undefined).at(-1)));
     if (this.workflowDefaultSizeRule) selected.add(this.workflowDefaultSizeRule);
     if (this.graphSizeErrors.size) this.selectGraphFontSizeConsumers(type, selected);
+    if (this.timingDefaultSizeErrors.size && this.timingCaptions) this.selectTimingFontSizes(this.timingCaptions, selected);
     if (this.stateTransitions?.length) {
       const candidates = this.fontSizeRules(type).filter(rule => rule.selector.target === 'edge');
       for (const edge of this.stateTransitions) {
@@ -4132,10 +4155,11 @@ export class TextPageStyles {
     for (const [location, rules] of this.overflowingFontSizes) {
       const participant = rules.some(rule => participantFontTarget(rule.selector.target));
       const graphSize = this.graphSizeErrors.has(location);
+      const timingDefault = this.timingDefaultSizeErrors.has(location);
       if (participant && type === 'sequence') continue;
       if (rules.some(rule => selected.has(rule))) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
-          graphSize ? 'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.' :
+          graphSize || timingDefault ? 'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.' :
             'Use digits whose concatenated value is at most 2147483647.');
         return;
       }
@@ -4143,9 +4167,25 @@ export class TextPageStyles {
         'kind' in selector && (selector.kind === 'decision' || selector.kind === 'merge' || selector.kind === 'object'));
       const workflowDefault = rules.some(rule => rule.selector.target === 'node-header' &&
         (!('kind' in rule.selector) || rule.selector.kind === undefined)) && (this.options.workflowMargin || this.options.classicActivity);
-      const sink = participant || graphCaption || workflowDefault || graphSize ? 'text surface' :
+      const sink = participant || graphCaption || workflowDefault || graphSize || timingDefault ? 'text surface' :
         rules.some(rule => rule.selector.target === 'divider' || rule.selector.target === 'delay') ? 'caption' : 'annotation';
       this.warning(`This overflowing FontSize is unused or replaced before a matching ${sink} consumes it.`, location);
+    }
+  }
+
+  private selectTimingFontSizes(input: TimingCaptionSubjects, selected: Set<StyleRule | undefined>): void {
+    const candidates = this.fontSizeRules('timing');
+    // The legacy overflow check uses track mode and note shape. A tagged
+    // signal can still draw the safe fallback when no ordinary size reads it.
+    for (const track of input.tracks ?? []) {
+      const match = matchingStyleRules(candidates, { id: track.id, kind: track.mode ?? 'robust' });
+      if (track.style?.text?.size === undefined) selected.add(match.filter(rule => rule.selector.target === 'track').at(-1));
+      if (track.signalStyle?.text?.size === undefined) selected.add(match.filter(rule => rule.selector.target === 'signal').at(-1));
+    }
+    const notes = candidates.filter(rule => rule.selector.target === 'note');
+    for (const note of input.notes ?? []) {
+      if (note.style?.text?.size === undefined)
+        selected.add(matchingStyleRules(notes, { noteShape: note.shape === 'plain' ? 'rectangle' : 'folded' }).at(-1));
     }
   }
 

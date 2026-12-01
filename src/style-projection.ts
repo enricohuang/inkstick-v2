@@ -10,7 +10,7 @@ import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/se
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
 import { workflowBoundaryScope } from './workflow-swimlanes.js';
-import { resolveSpotStyle, resolveStyle, styleGraphNote, styleMemberVisibility, styleRelationshipVisibility, styleSequenceNote, styleTimingNote, styleTimingTrack, type StyleSubject } from './styles.js';
+import { resolveSpotStyle, resolveStyle, styleGraphNote, styleMemberVisibility, styleRelationshipVisibility, styleSequenceNote, styleTimingConnection, styleTimingNote, styleTimingTrack, type StyleSubject } from './styles.js';
 
 function subjectFor(diagram: GraphDiagram, node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
@@ -111,5 +111,7 @@ export function applyStyleRules<T extends Diagram>(diagram: T): T {
   if ('nodes' in diagram) return { ...common, ...graphStyles(diagram, rules) } as T;
   if (diagram.type === 'sequence') return { ...common, ...interactionStyles(diagram, rules) } as T;
   return { ...common, notes: diagram.notes.map(note => styleTimingNote(diagram, note)),
-    tracks: diagram.tracks.map(track => styleTimingTrack(diagram, track)) } as T;
+    tracks: diagram.tracks.map(track => styleTimingTrack(diagram, track)),
+    messages: diagram.messages.map(event => styleTimingConnection(diagram, 'message', event)),
+    constraints: diagram.constraints.map(event => styleTimingConnection(diagram, 'edge', event)) } as T;
 }

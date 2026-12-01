@@ -96,3 +96,16 @@ npm run examples -- sequence-default-font-size
 ```
 
 [Runnable Sequence caption sizes](../examples/sequence-default-font-size.ink) · [PlantUML Sequence, Mainframe](https://plantuml.com/sequence-diagram)
+
+## Set Timing caption sizes
+
+`DefaultFontSize` sizes track headings, signal labels, ruler text, notes,
+messages and duration captions. A later `timeline` stylesheet rule can
+choose its own size. Signal and note qualifiers use their authored case.
+Document headings retain their own sizes.
+
+```sh
+npm run examples -- timing-default-font-size
+```
+
+[Runnable Timing caption sizes](../examples/timing-default-font-size.ink) · [PlantUML Timing, Messages, Constraint and Using notes](https://plantuml.com/timing-diagram)

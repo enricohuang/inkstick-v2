@@ -492,7 +492,7 @@ export function compileTiming(lines: readonly string[], timeZone?: string): Text
   }
   lowerTracks(tracks, input, map, start);
   const exportOptions = sizing.finish();
-  pageStyles.noteTimingRuler(input.timeAxis !== 'hidden');
+  pageStyles.noteTimingCaptions(input);
   const style = pageStyles.finish(input.type, annotations.fields, exportOptions);
   const diagnostics = [...warnings, ...sizing.diagnostics, ...pageStyles.diagnostics];
   if (pageStyles.error) return failure(...diagnostics, pageStyles.error);

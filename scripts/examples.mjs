@@ -134,6 +134,7 @@ const exampleEntries = [
   ['description-default-font-size', 'description-default-font-size.ink'],
   ['state-default-font-size', 'state-default-font-size.ink'],
   ['sequence-default-font-size', 'sequence-default-font-size.ink'],
+  ['timing-default-font-size', 'timing-default-font-size.ink'],
   ['document-spacing-source', 'document-spacing-source.ink'],
   ['document-wrap-source', 'document-wrap-source.ink'],
   ['document-root-paint', 'document-root-paint.ink'],

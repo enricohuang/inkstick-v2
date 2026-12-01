@@ -1,6 +1,6 @@
 import { nodeNotation } from './classifier-symbols.js';
 import { descriptionShapeOf } from './description-shapes.js';
-import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SequenceNote, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, TimingTrack, VisibilityIcons } from './model.js';
+import type { Diagram, DiagramEdge, DiagramNode, EdgeStyle, GraphDiagram, SequenceNote, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, TimingTrack, VisibilityIcons } from './model.js';
 import { memberEntries, memberMandatory, memberSelectorOwner, visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
@@ -128,6 +128,15 @@ export function styleTimingTrack(diagram: StyleEnvironment, track: TimingTrack):
     stereotypeOrder: track.styleClasses, styleClasses: track.styleClasses,
   }, track.signalStyle);
   return style || signalStyle ? { ...track, style, signalStyle } : track;
+}
+
+/** PlantUML Timing, “Messages” and “Constraint”. Timing message and
+ * interval captions use the same source typography cascade as other
+ * body text. Stroke and endpoint data stay with the stored connection.
+ * https://plantuml.com/timing-diagram */
+export function styleTimingConnection<T extends { style?: EdgeStyle }>(diagram: StyleEnvironment, target: 'message' | 'edge', event: T): T {
+  const text = resolveStyle(diagram, { target, ...(target === 'edge' && { kind: 'constraint' }) }, event.style)?.text;
+  return text ? { ...event, style: { ...event.style, text } } : event;
 }
 
 /** PlantUML Class “Specific Spot” gives the glyph its own color. Apply

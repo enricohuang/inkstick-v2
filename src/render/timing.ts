@@ -1,7 +1,7 @@
 import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
 import type { BackgroundPaint, FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
-import { resolveStyle, styleTimingNote, styleTimingTrack } from '../styles.js';
+import { resolveStyle, styleTimingConnection, styleTimingNote, styleTimingTrack } from '../styles.js';
 import { mergeStyles } from '../style-merge.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
@@ -187,7 +187,8 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     notesByTrack.set(note.track, list);
   }
   const sameTrackMessages = new Map<string, number[]>();
-  const messageLabels = diagram.messages.map(event => measureTimingCaption(event.label, 160, text, event.style?.text));
+  const messageLabels = diagram.messages.map(event =>
+    measureTimingCaption(event.label, 160, text, styleTimingConnection(diagram, 'message', event).style?.text));
   for (const [index, event] of diagram.messages.entries()) {
     if (event.from.track !== event.to.track) continue;
     const list = sameTrackMessages.get(event.from.track) ?? [];
@@ -210,7 +211,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   highlightCaptions.forEach((label, index) => { label.y += highlightBands.offsets[index]!; });
   const trackOrder = new Map(diagram.tracks.map((track, index) => [track.id, index]));
   const durationSpans = diagram.constraints.map((constraint, index) => {
-    const label = measureTimingCaption(constraint.label, 200, text, constraint.style?.text);
+    const label = measureTimingCaption(constraint.label, 200, text, styleTimingConnection(diagram, 'edge', constraint).style?.text);
     const a = xAt(constraint.from.at), b = xAt(constraint.to.at);
     const center = Math.max(12 + label.width / 2, (a + b) / 2);
     const x = Math.min(a, b, center - label.width / 2 - 8);
