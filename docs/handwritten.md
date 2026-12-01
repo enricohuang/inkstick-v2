@@ -28,3 +28,15 @@ inkstick compile examples/source-handwritten-class.ink
 ```
 
 [Compact seal record](../examples/source-handwritten-class.ink)
+
+
+An unqualified `skinparam handwritten` adds one migration notice to the
+document. A diagnostic points to each legacy declaration. Qualified uses
+have a located no-effect warning. Use `!option handwritten` to choose the
+drawing preference.
+
+```sh
+npm run examples -- source-handwritten-notice
+```
+
+[Runnable migration example](../examples/source-handwritten-notice.ink)

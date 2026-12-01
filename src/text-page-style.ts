@@ -52,7 +52,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|[a-z]*handwritten|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -303,6 +303,7 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
   private visibilitySize?: { raw: string; at: SourceLocation };
   private captionTabSize?: { overflow: boolean; at: SourceLocation };
+  private handwrittenNoticeAt?: SourceLocation;
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean } = {}) {
@@ -748,7 +749,7 @@ export class TextPageStyles {
     if (!value) {
       const message = 'A skinparam property needs a value; blocks need separate closing lines.';
       if (key === 'defaultfontname') this.error = this.missingFont(location);
-      else if (key.endsWith('defaultmonospacedfontname') || key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance') || key.endsWith('tabsize')) this.error = this.syntax(message, location,
+      else if (key.endsWith('defaultmonospacedfontname') || key.endsWith('handwritten') || key === 'guillemet' || key === 'sequenceparticipant' || key === 'statediagramedgelabelstyle' || key === 'fixcirclelabeloverlapping' || key.endsWith('linetype') || key.endsWith('groupinheritance') || key.endsWith('tabsize')) this.error = this.syntax(message, location,
         'Write skinparam Property value, or open a multiline block with { and put its closing } on a separate line.');
       else this.error = this.syntax(message, valueLocation);
       return true;
@@ -1040,6 +1041,10 @@ export class TextPageStyles {
           'Use true, reverse or false with the documented lowercase spelling.');
       return true;
     }
+    if (key.endsWith('handwritten')) {
+      this.assignLegacyHandwritten(key, location, qualified);
+      return true;
+    }
     if (key.endsWith('defaultmonospacedfontname')) {
       this.assignLegacyMonospacedFont(key, value, location, valueLocation, qualified);
       return true;
@@ -1074,6 +1079,36 @@ export class TextPageStyles {
       return this.border.readGlobalProperty(key, value, valueLocation, qualified);
     }
     return true;
+  }
+
+  /** PlantUML 1.2026.8 sends the legacy parameter to a migration
+   * notice. The active handwritten option is a preprocessing effect.
+   * https://plantuml.com/handwritten */
+  private assignLegacyHandwritten(key: string, at: SourceLocation, qualified: boolean): void {
+    const hint = 'Use !option handwritten true or false.';
+    if (key !== 'handwritten') {
+      this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, at);
+    } else if (qualified) {
+      this.warning('Qualified handwritten skin parameters have no native effect.', at, hint);
+    } else {
+      this.handwrittenNoticeAt ??= at;
+      this.warning('The legacy handwritten skin parameter displays a native migration notice instead of setting drawing style.', at, hint);
+    }
+  }
+
+  private legacyNotices(): Diagram['notices'] {
+    const at = this.handwrittenNoticeAt;
+    if (!at) return;
+    this.map['notices.0'] = this.map['notices.0.text'] = this.map['notices.0.text.$display.0'] = at;
+    return [{
+      text: "Please use '!option handwritten true' to enable handwritten",
+      alignment: 'left', textAlignment: 'left', textFormat: 'plain',
+      style: {
+        padding: 3, color: '#ffdd88', background: '#ffffcc', fill: 'solid',
+        width: 3, cornerRadius: 2.5, roughness: 0,
+        text: { font: 'mono', size: 10, color: '#000000', padding: 0, bold: false, italic: false },
+      },
+    }];
   }
 
   /** PlantUML Skinparam “Nested” and “Font color, name and size”,
@@ -1545,7 +1580,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (!role && key.endsWith('defaultmonospacedfontname')) {
+      if (!role && key.endsWith('handwritten')) {
+        this.assignLegacyHandwritten(key, origin, Boolean(group.stereotype || property[2]));
+      } else if (!role && key.endsWith('defaultmonospacedfontname')) {
         this.assignLegacyMonospacedFont(key, value, origin, at, Boolean(group.stereotype || property[2]));
       } else if (key.endsWith('tabsize')) {
         this.assignCaptionTabSize(value, origin, at, Boolean(role || group.stereotype || property[2] || key !== 'tabsize'));
@@ -1906,7 +1943,7 @@ export class TextPageStyles {
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
     layoutOptions?: GraphLayoutOptions;
     visibilityIcons?: VisibilityIcons;
-    templateDisplay?: GraphDiagram['templateDisplay'];
+    templateDisplay?: GraphDiagram['templateDisplay']; notices?: Diagram['notices'];
   } {
     const border = this.border.finish();
     this.error = this.border.error;
@@ -2007,7 +2044,9 @@ export class TextPageStyles {
     this.finishPackageStyles(this.graphNodes ?? []);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
+    const notices = this.legacyNotices();
     return {
+      ...(notices && { notices }),
       ...(this.theme !== undefined && { theme: this.theme }),
       ...(this.colorMode !== undefined && { colorMode: this.colorMode }),
       ...(this.rules.length && { styleRules: this.rules }),
@@ -2488,7 +2527,7 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
-    if (field === 'defaultmonospacedfontname') {
+    if (field === 'defaultmonospacedfontname' || field === 'handwritten') {
       this.warning(`Unknown style property ${key} has no effect, matching native acceptance.`,
         { ...location, column: declarationColumn });
       return;

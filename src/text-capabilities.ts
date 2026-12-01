@@ -152,6 +152,7 @@ export const textCapabilities = Object.freeze({
   handwritten: {
     canonical: 'exportOptions.handwritten',
     source: '!option handwritten true|false',
+    legacy: 'The unqualified skinparam handwritten adds one document notice and reports each occurrence.',
     semantics: 'The last active option selects the default outline pen for its diagram. Physical origins survive includes and callable expansion.',
     reference: 'docs/handwritten.md',
   },
