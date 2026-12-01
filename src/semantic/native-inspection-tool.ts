@@ -1,5 +1,5 @@
-import type { FumlExecutionRequest } from '../execution/fuml-execution-request.js';
-import type { FumlLiteralRequest } from '../execution/fuml-literals.js';
+import { fumlExecutionRequestSchema, type FumlExecutionRequest } from '../execution/fuml-execution-request.js';
+import { fumlLiteralRequestSchema, type FumlLiteralRequest } from '../execution/fuml-literals.js';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { inspectNativeDocument } from './inspect.js';
@@ -49,8 +49,8 @@ export function registerNativeInspectionTool(
       redefinitionChecks: z.boolean().optional(),
       activityChecks: z.boolean().optional(),
       controlNodeChecks: z.boolean().optional(),
-      fumlEvaluations: z.unknown().optional(),
-      fumlExecution: z.unknown().optional(),
+      fumlEvaluations: fumlLiteralRequestSchema.optional(),
+      fumlExecution: fumlExecutionRequestSchema.optional(),
       pinChecks: z.boolean().optional(),
       loopChecks: z.boolean().optional(),
       conditionalChecks: z.boolean().optional(),

@@ -57,7 +57,7 @@ const locusSchema = z.strictObject({
   identifier: z.string().min(1).max(1024),
   maxObjects: positive.optional(),
 });
-const requestSchema = environmentSchema.extend({
+export const fumlLiteralRequestSchema = environmentSchema.extend({
   values: z.array(semanticReferenceSchema),
   locus: locusSchema.optional(),
 });
@@ -109,7 +109,7 @@ function limits(builtins: readonly unknown[], values?: readonly unknown[]) {
 export function parseFumlLiteralRequest(input: unknown): FumlLiteralRequest {
   const data = readSemanticJson(input);
   passive(data);
-  const parsed = requestSchema.safeParse(data);
+  const parsed = fumlLiteralRequestSchema.safeParse(data);
   if (!parsed.success)
     throw problem(
       'invalid-fuml-request',

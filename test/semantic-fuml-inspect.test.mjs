@@ -36,6 +36,13 @@ test('CLI and live MCP match the SDK fUML structured evaluation report', async (
   const client = new Client({ name: 'inkstick fUML evaluation', version: '1.0.0' });
   try {
     await client.connect(new StdioClientTransport({ command: process.execPath, args: [mcp], stderr: 'pipe' }));
+    const { tools } = await client.listTools();
+    const inspection = tools.find(tool => tool.name === 'inkstick_semantic_inspect');
+    const { fumlEvaluations, fumlExecution } = inspection.inputSchema.properties;
+    assert.deepEqual(fumlEvaluations.required, ['profile', 'values']);
+    assert.deepEqual(fumlExecution.required, ['profile', 'behavior', 'locus']);
+    assert.deepEqual(fumlExecution.properties.edgeTakePolicy.enum, ['pdf-1.4-noarg', 'xmi-1.4-noarg']);
+    assert.equal(fumlExecution.properties.scheduling.properties.nodeOrder.maxItems, 1024);
     const reply = await client.callTool({ name: 'inkstick_semantic_inspect', arguments: { model, ...options } });
     assert.equal(reply.isError, undefined);
     assert.deepEqual(reply.structuredContent, expected);
