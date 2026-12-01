@@ -1,7 +1,8 @@
 import type { AssociationEndNotation, DiagramEdge, Direction, InterfaceSymbols, RelationKind } from './model.js';
 
 const leftHead = String.raw`(?:<\|:|<\|\||<<|<\|?|[o*#x+}^@])`;
-const rightHead = String.raw`(?:\|\|>|:\|>|>>|\|?>|\\\\|//|[o*#x+{^@])`;
+const rightHeadChoices = String.raw`\|\|>|:\|>|>>|\|?>|\\\\|//|[*#x+{^@]`;
+const rightHead = `(?:${rightHeadChoices}|o)`;
 const leftMarker = String.raw`(?:${leftHead}|0\)|\)|0)`;
 const middleMarker = String.raw`(?:\(0\)|\(0|0\)|0)`;
 const rightMarker = String.raw`(?:${rightHead}|\(0|\(|0)`;
@@ -21,7 +22,12 @@ const shaftForms = [
   `${shaftToken}${options}${middleMarker}${shaftToken}`, `${shaftToken}${middleMarker}${options}${shaftToken}`,
 ];
 export const classArrowStart = `${leftMarker}?${shaftToken}`;
-export const bareClassArrow = `${leftMarker}?${shaftToken}(?:${middleMarker}${shaftToken})?${rightMarker}?`;
+// PlantUML Class attachment tails can touch the next name. A hollow
+// diamond needs a boundary, otherwise its o is the first letter of the box.
+// https://plantuml.com/class-diagram
+const attachmentRightMarker = String.raw`(?:${rightHeadChoices}|o(?=\s|")|\(0|\(|0)`;
+export const attachmentArrowEnd = `${shaftToken}${attachmentRightMarker}?`;
+export const attachmentArrow = `${classArrowStart}(?:${middleMarker}${shaftToken})?${attachmentRightMarker}?`;
 export const plainClassArrow = `${leftMarker}?(?:${shaftForms.join('|')})${rightMarker}?`;
 const arrowParts = new RegExp(
   `^(?<left>${leftMarker})?(?<shaft>${shaftToken})(?:(?<middle>${middleMarker})(?<tail>${shaftToken}))?(?<right>${rightMarker})?$`, 'd',

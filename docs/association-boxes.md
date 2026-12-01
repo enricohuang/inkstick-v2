@@ -76,4 +76,12 @@ slots. Run `npm run examples -- association-tuple-markers`.
 
 [Tether glyphs in compact source](../examples/association-tuple-markers.ink) · [PlantUML Deployment, arrow heads and circle arrows](https://plantuml.com/deployment-diagram)
 
+The compact reader accepts direction words within a tether such as
+`..right..>AuditLog`. It draws the end glyph and reports that the
+direction has no effect on placement. After a bare shaft, a glued
+bare name can lose a direction prefix. Separate `.. Review` with a
+space to keep the whole alias. Run `npm run examples -- association-tuple-directions`.
+
+[Directed compact tether](../examples/association-tuple-directions.ink) · [PlantUML Class, Changing arrows orientation](https://plantuml.com/class-diagram)
+
 [Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)
