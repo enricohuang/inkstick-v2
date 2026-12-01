@@ -17,7 +17,7 @@ import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPal
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, measureSequenceReference, sequenceFramePaintExtent, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
-import { sequenceMutedInk } from './sequence-palette.js';
+import { mutedInkFor } from './base-appearance.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
 import { measureSequenceCaption, sequenceMessageCaptionPlacement, sequenceMessageCaptionTop, sequenceSpanningCaptionStart } from './sequence-caption.js';
@@ -1136,7 +1136,7 @@ export function paintSequence(
   diagram: SequenceDiagram, layout: SequenceLayout, document: DocumentLayout, canvas: DrawingSurface, text: TextMetrics,
   renderer: RendererName = 'inkstick',
 ): void {
-  const mutedInk = sequenceMutedInk(renderer, diagram);
+  const mutedInk = mutedInkFor(renderer, diagram);
   paintDocument(canvas, diagram, document);
   const interactive = diagram.exportOptions?.svg?.interactive === true;
   const showStereotypes = diagram.view?.stereotypes !== false;

@@ -1,0 +1,22 @@
+{
+  "type": "timing",
+  "title": "Dispatch receipt limits",
+  "duration": 30,
+  "unit": "s",
+  "tracks": [
+    { "id": "Desk", "label": "Release desk", "states": ["Queued", "Ready"], "initial": "Queued", "changes": [{ "at": 4, "state": "Ready" }] },
+    { "id": "Ledger", "label": "Receipt ledger", "states": ["Unfiled", "Filed"], "initial": "Unfiled", "changes": [{ "at": 12, "state": "Filed" }] }
+  ],
+  "constraints": [
+    {
+      "from": { "track": "Desk", "at": 4 }, "to": { "track": "Desk", "at": 17 },
+      "label": "Open for thirteen seconds",
+      "style": { "color": "navy", "width": 3, "dash": [6, 3], "text": { "size": 19, "color": "purple" } }
+    },
+    {
+      "from": { "track": "Desk", "at": 6 }, "to": { "track": "Ledger", "at": 12 },
+      "label": "Record after desk release",
+      "style": { "color": "coral", "line": "dotted" }
+    }
+  ]
+}

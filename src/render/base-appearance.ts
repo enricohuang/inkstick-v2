@@ -1,4 +1,4 @@
-import type { BackgroundPaint, ColorScheme, DiagramTheme } from '../model.js';
+import type { BackgroundPaint, ColorScheme, Diagram, DiagramTheme } from '../model.js';
 
 import { frameSwatch, type FrameSwatch } from './document-frame.js';
 import type { RendererName } from './backend.js';
@@ -30,6 +30,14 @@ export function baseAppearance(theme: DiagramTheme, scheme?: ColorScheme): BaseA
   if (scheme === 'dark' && base.contrastingInk === undefined)
     return { ...base, background: '#1b1b1b', contrastingInk: '#e7e7e7', mutedInk: '#a8a8a8', neutralSurface: '#313139' };
   return base;
+}
+
+// Excalidraw's muted guide ink uses Open Color 1.9.1 gray 600.
+// The pinned palette and license are in third_party/open-color.
+const muted = { inkstick: '#768295', excalidraw: '#868e96' } as const;
+
+export function mutedInkFor(renderer: RendererName, diagram: Pick<Diagram, 'theme' | 'colorScheme'>): string {
+  return baseAppearance(diagram.theme, diagram.colorScheme).mutedInk ?? muted[renderer];
 }
 
 const classifierAccents = ['blue', 'green', 'violet', 'orange', 'red', 'yellow', 'gray'] as const;

@@ -1,5 +1,6 @@
 import { resolvePageStyle } from './page-style.js';
-import type { FrameStyle, TimingDiagram, TimingMessage, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import { mutedInkFor } from './base-appearance.js';
+import type { FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
@@ -55,16 +56,13 @@ interface TimingCaption {
   x: number;
   y: number;
   route?: Point[];
-}
-
-interface TimingMessageCaption extends TimingCaption {
   rows: StyledCaptionRow[];
   captionWidth: number;
 }
 
-function measureMessageLabel(message: TimingMessage, text: TextMetrics) {
-  const rows = message.label ? measureStyledCaption(message.label, 160, text, { size: 14,
-    ...(text.terminal ? {} : message.style?.text) }, {}) : [];
+function measureTimingCaption(value: string, maximum: number, text: TextMetrics, style?: TextStyle) {
+  const rows = value ? measureStyledCaption(value, maximum, text, { size: 14,
+    ...(text.terminal ? {} : style) }, {}) : [];
   return { rows, lines: rows.map(row => row.text), ...styledCaptionExtent(rows) };
 }
 
@@ -112,7 +110,7 @@ export interface TimingLayout {
   axisTitleY?: number;
   notes?: TimingNoteLayout[];
   constraints: TimingCaption[];
-  messages: TimingMessageCaption[];
+  messages: TimingCaption[];
   highlights?: TimingHighlightLayout[];
 }
 
@@ -166,7 +164,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     notesByTrack.set(note.track, list);
   }
   const sameTrackMessages = new Map<string, number[]>();
-  const messageLabels = diagram.messages.map(event => measureMessageLabel(event, text));
+  const messageLabels = diagram.messages.map(event => measureTimingCaption(event.label, 160, text, event.style?.text));
   for (const [index, event] of diagram.messages.entries()) {
     if (event.from.track !== event.to.track) continue;
     const list = sameTrackMessages.get(event.from.track) ?? [];
@@ -297,22 +295,14 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const value = timingValueAt(placed.track, at, startTime);
     return { x: xAt(at), y: valueY(value, placed.layout.stateY, placed.layout.center, placed.layout.analog) };
   };
-  const measureCaption = (event: TimingDiagram['messages'][number], maximum: number,
-    from = point(event.from), to = point(event.to)): TimingCaption => {
-    const lines = event.label ? wrapMeasured(event.label, maximum, text, 15) : [];
-    const textWidth = Math.max(0, ...lines.map(line => text.measure(line, 15)));
-    const halfSpan = Math.min(0.5, (textWidth / 2 + 8) / Math.max(1, Math.abs(from.x - to.x)));
-    // Reserve the complete caption band above the shaft under its width.
-    const shaftTop = (from.y + to.y) / 2 - halfSpan * Math.abs(from.y - to.y);
-    return { from, to, x: (from.x + to.x) / 2, y: shaftTop - lines.length * LINE_HEIGHT - 6, lines };
-  };
-  const constraints = diagram.constraints.map(constraint => {
-    const band = measureCaption(constraint, 200);
-    const lineY = y + band.lines.length * LINE_HEIGHT + 8;
+  const constraints = diagram.constraints.map((constraint): TimingCaption => {
+    const { lines, rows, width: captionWidth, height } = measureTimingCaption(constraint.label, 200, text, constraint.style?.text);
+    const from = point(constraint.from), to = point(constraint.to);
+    const lineY = y + height + 8;
     y = lineY + 14;
-    return { ...band, y: lineY };
+    return { from, to, rows, lines, captionWidth, x: Math.max(12 + captionWidth / 2, (from.x + to.x) / 2), y: lineY };
   });
-  const messages = diagram.messages.map((message, index): TimingMessageCaption => {
+  const messages = diagram.messages.map((message, index): TimingCaption => {
     const loopTop = messageLoops.get(index);
     const { lines, rows, width: captionWidth, height: captionHeight } = messageLabels[index]!;
     const caption = { lines, rows, captionWidth };
@@ -358,7 +348,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const terminalWidth = Math.max(0, ...ribbons.map(plan => plan?.terminal ? plan.terminal.width + 24 : 0));
   const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12), terminalWidth),
     ...highlightCaptions.map(label => label.x + label.width + 12),
-    ...messages.map(message => message.x + message.captionWidth / 2 + 12)));
+    ...[...messages, ...constraints].map(caption => caption.x + caption.captionWidth / 2 + 12)));
   if (diagram.timeAxis === 'manual' || ((plottedScale || diagram.timeFormat) && diagram.timeAxis !== 'hidden')) {
     // UML 2.5.1 §17.11.1.1 separates the time axis from the state
     // dimension. Each tick stays at its value while captions can stack.
@@ -478,12 +468,20 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
-  paintTiming(diagram, layout, document, canvas);
+  paintTiming(diagram, layout, document, canvas, mutedInkFor(backend.id, diagram));
   return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }
 
+function paintTimingCaption(canvas: DrawingSurface, rows: readonly StyledCaptionRow[], x: number, y: number, width: number): void {
+  let top = y;
+  for (const row of rows) {
+    drawStyledCaption(canvas, row, x - width / 2, x + width / 2, top, 'center');
+    top += row.height ?? LINE_HEIGHT;
+  }
+}
+
 export function paintTiming(
-  diagram: TimingDiagram, layout: TimingLayout, document: DocumentLayout, canvas: DrawingSurface,
+  diagram: TimingDiagram, layout: TimingLayout, document: DocumentLayout, canvas: DrawingSurface, guideInk?: string,
 ): void {
   paintDocument(canvas, diagram, document);
   canvas.translate(document.body.x, document.body.y, () => {
@@ -579,25 +577,29 @@ export function paintTiming(
       const { style, link } = diagram.messages[index]!;
       canvas.group(`data-timing-message="${index}"`, () => {
         if (!style?.hidden) canvas.arrow(route ?? [from, to], 'triangle-filled', `timing:message:${index}`, false, style);
-        let top = y;
-        for (const row of rows) {
-          drawStyledCaption(canvas, row, x - captionWidth / 2, x + captionWidth / 2, top, 'center');
-          top += row.height ?? LINE_HEIGHT;
-        }
+        paintTimingCaption(canvas, rows, x, y, captionWidth);
       }, link);
     }
-    for (const [index, { from, to, lines, x, y }] of layout.constraints.entries()) {
+    // UML 2.5.1 §§8.6.2 and 17.11.1.1 distinguish a duration interval
+    // from the routing used to reach occurrences on separate tracks.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    for (const [index, { from, to, rows, captionWidth, x, y }] of layout.constraints.entries()) {
+      const constraint = diagram.constraints[index]!;
+      const sameTrack = constraint.from.track === constraint.to.track;
+      const style = constraint.style;
       const key = `timing:constraint:${index}`;
-      canvas.group(`data-timing-constraint="${index}"`, () => {
+      canvas.group(`data-timing-constraint="${index}" data-constraint="${escapeXml(constraint.label)}"`, () => {
         const a = { x: from.x, y }, b = { x: to.x, y };
-        canvas.line([from, a], `${key}:from`, true);
-        if (from.x !== to.x || from.y !== to.y) canvas.line([to, b], `${key}:to`, true);
-        if (a.x !== b.x) {
-          const middle = { x, y };
-          canvas.arrow([middle, a], 'open', `${key}:left`);
-          canvas.arrow([middle, b], 'open', `${key}:right`);
+        if (!style?.hidden && sameTrack) {
+          const guide = guideInk === undefined ? undefined : { color: guideInk };
+          canvas.line([{ x: from.x, y: from.y + 4 }, a], `${key}:start-guide`, true, guide);
+          if (a.x !== b.x) {
+            canvas.line([{ x: to.x, y: to.y + 4 }, b], `${key}:end-guide`, true, guide);
+            canvas.arrow([a, b], 'open', key, false, style, 'open');
+          }
         }
-        lines.forEach((line, lineIndex) => canvas.text(line, x, y - (lines.length - lineIndex) * LINE_HEIGHT - 5, 15));
+        if (!style?.hidden && !sameTrack) canvas.arrow([from, a, b, to], 'open', key, true, style);
+        paintTimingCaption(canvas, rows, x, y - styledCaptionExtent(rows).height - 5, captionWidth);
       });
     }
     for (const { x, y, width, height, note, anchor, index, lines } of layout.notes ?? []) {

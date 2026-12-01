@@ -526,8 +526,8 @@ export class TimingBuilder {
     return this;
   }
 
-  constraint(from: TimingPoint, to: TimingPoint, label: string): this {
-    this.data.constraints.push({ from, to, label });
+  constraint(from: TimingPoint, to: TimingPoint, label: string, style?: NonNullable<TimingInput['constraints']>[number]['style']): this {
+    this.data.constraints.push({ from, to, label, ...(style && { style }) });
     return this;
   }
 
