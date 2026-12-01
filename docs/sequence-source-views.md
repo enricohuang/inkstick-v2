@@ -1,5 +1,8 @@
 # Author Sequence views
 
+Start with [compact Sequence messages](sequence-message-source.md) for
+participant names, arrows, caption placement, and numbering.
+
 ## Lifelines and executions
 
 Use compact lifecycle commands to place creation, activation and

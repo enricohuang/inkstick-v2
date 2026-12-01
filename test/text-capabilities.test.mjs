@@ -369,3 +369,34 @@ test('Sequence view discovery matches the public policies and profile-gated fram
   assert.deepEqual(boxes.boxes.map(box => box.participants), [['Desk', 'Locker'], ['Locker']]);
   assert.equal(pages.events.filter(event => event.type === textCapabilities.sequencePages.event).length, 2);
 });
+
+test('Sequence message discovery matches compact examples and live MCP numbering and arrow controls', async () => {
+  const top = ['implicitEndpoints', 'messageLabelSpan', 'sequenceCommandCase'];
+  const sequenceTopics = { numberingLocale: 'sequenceNumberLocales', numberFormats: 'sequenceNumberFormats',
+    arrows: 'sequenceArrows', captionPlacement: 'messageCaptionPlacement',
+    messagePlacement: 'sequenceMessagePlacement', notationStyles: 'notationStyles' };
+  const topics = [...top, ...Object.values(sequenceTopics), 'sequenceDeclarations', 'stereotypeDisplay',
+    'sequenceNames', 'messageStyleClasses'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+    for (const [field, topic] of Object.entries(sequenceTopics))
+      assert.deepEqual(structuredContent.sequence[field], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.sequence.numberingFormatFields, ['locale', 'currency']);
+    assert.deepEqual(structuredContent.graph.notationStyles, textCapabilities.notationStyles);
+  }
+  const shifted = await readExample('sequence-response-captions');
+  const spans = await readExample('sequence-caption-spans-source');
+  const names = await readExample('sequence-display-names-source');
+  const formats = await readExample('sequence-numbering-territory');
+  assert.deepEqual(shifted.events.map(event => event.labelPosition), [undefined, 'below', undefined]);
+  assert.equal(spans.messageLabelSpan, 'diagram');
+  assert.equal(names.participants[0].label, 'Dispatch counter');
+  assert.ok(formats.events.some(event => event.type === 'numbering'));
+  for (const source of textCapabilities.messageStyleClasses.source) {
+    const diagram = parseText('participant Desk\nparticipant Review\n' + source);
+    assert.deepEqual(diagram.events[0].styleClasses, ['priority']);
+  }
+});

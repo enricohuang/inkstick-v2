@@ -341,11 +341,21 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       sequenceFragmentViews: textCapabilities.sequenceFragmentViews,
       sequenceLifetimeViews: textCapabilities.sequenceLifetimeViews,
       selfLoops: textCapabilities.selfLoops,
+      implicitEndpoints: textCapabilities.implicitEndpoints,
+      messageLabelSpan: textCapabilities.messageLabelSpan,
+      sequenceCommandCase: textCapabilities.sequenceCommandCase,
       sequence: {
         paints: textCapabilities.sequenceLifelinePaints,
         framePlacement: textCapabilities.sequenceFramePlacement,
         pagination: textCapabilities.sequencePages,
         pageBreakFields: textCapabilities.sequencePages.fields,
+        numberingFormatFields: ['locale', 'currency'],
+        numberingLocale: textCapabilities.sequenceNumberLocales,
+        numberFormats: textCapabilities.sequenceNumberFormats,
+        arrows: textCapabilities.sequenceArrows,
+        captionPlacement: textCapabilities.messageCaptionPlacement,
+        messagePlacement: textCapabilities.sequenceMessagePlacement,
+        notationStyles: textCapabilities.notationStyles,
         frameFields: ['label', 'secondaryLabel', 'secondaryLabelNotation', 'notation', 'parallel', 'style', 'headerStyle', 'labelTextStyle', 'events'],
         mainframeFields: ['label', 'style', 'headerStyle', 'labelTextStyle'],
         ...(selected.profile.capabilities.combinedFragments && {
@@ -355,6 +365,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         }),
       },
       graph: {
+        notationStyles: textCapabilities.notationStyles,
         layoutGroups: textCapabilities.layoutGroups,
         layoutOptions: {
           ...textCapabilities.graphSpacing,
