@@ -331,7 +331,11 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       descriptionDeclarations: textCapabilities.descriptionDeclarations,
       relationshipKeywordCaptions: textCapabilities.relationshipKeywordCaptions,
       externalGraphviz: textCapabilities.externalGraphviz,
-      exportOptions: { pagination: textCapabilities.pagination, layoutTrace: textCapabilities.layoutTrace },
+      exportOptions: { ...textCapabilities.exportSizing, pagination: textCapabilities.pagination, layoutTrace: textCapabilities.layoutTrace },
+      mainframes: textCapabilities.mainframes,
+      pageBorders: textCapabilities.pageBorders,
+      responsiveColors: textCapabilities.responsiveColors,
+      colorModes: textCapabilities.colorModes,
       graph: {
         layoutGroups: textCapabilities.layoutGroups,
         layoutOptions: {

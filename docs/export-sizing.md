@@ -107,3 +107,8 @@ The optional `left`, `center` or `right` prefix aligns a margin caption.
 ```sh
 node dist/cli.js render examples/sequence-page-templates.ink --page 2 --format svg -o output/sequence-page-two.svg
 ```
+
+## Choose output controls
+
+Use the [document export guide](document-exports.md) for runnable SVG,
+PDF, and HTML examples and the corresponding discovery settings.

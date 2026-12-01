@@ -285,3 +285,32 @@ test('layout discovery matches the active providers and canonical geometry contr
   assert.ok(groups.layoutGroups.some(group => group.members.includes('Cache')));
   assert.equal(ranks.edges.find(edge => edge.label === 'request revision').rankConstraint, false);
 });
+
+test('document export discovery describes physical sizing, framing, SVG and color controls', async () => {
+  const top = ['mainframes', 'pageBorders', 'responsiveColors', 'colorModes'];
+  const guides = [...top, 'sourceNotices', 'exportSizing', 'svgExport', 'textWidthSamples', 'pdfText', 'htmlExport', 'colorSchemes'];
+  for (const topic of guides) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of [...guides, 'backgrounds']) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.exportOptions.fields, textCapabilities.exportSizing.fields);
+    assert.deepEqual(structuredContent.exportOptions.scaleFields, textCapabilities.exportSizing.scaleFields);
+    assert.deepEqual(structuredContent.exports.html.families, textCapabilities.htmlExport.families);
+  }
+  const sizing = await readExample('export-sizing');
+  const frame = await readExample('document-mainframe');
+  const border = await readExample('page-border');
+  const svg = await readExample('svg-accessibility');
+  const gray = await readExample('source-color-mode');
+  assert.equal(sizing.exportOptions.dpi, 144);
+  assert.deepEqual(sizing.exportOptions.scale, { width: 380, height: 240, maxFactor: 1 });
+  assert.match(frame.mainframe.label, /Receiving model/);
+  assert.equal(border.pageStyle.border.width, 4.5);
+  assert.equal(svg.exportOptions.svg.title, 'Dispatch desk and receipt');
+  assert.ok(textCapabilities.colorModes.values.includes(gray.colorMode));
+  const responsive = JSON.parse(await readFile(new URL('../examples/responsive-colors.json', import.meta.url), 'utf8'));
+  const validated = validate(responsive);
+  assert.ok(validated.ok, JSON.stringify(validated.diagnostics));
+  assert.equal(validated.diagram.exportOptions.svg.responsiveColorScheme, true);
+});
