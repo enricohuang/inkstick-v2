@@ -2335,6 +2335,61 @@ export class TextPageStyles {
     }
   }
 
+  /** PlantUML Style “Current Working Model” defines scoped properties.
+   * The global header is shared with sheet annotations. Nested class
+   * and object header roles reach the first classifier compartment.
+   * https://plantuml.com/style-evolution
+   * https://plantuml.com/class-diagram */
+  private assignClassifierHeadingCss(scopes: readonly string[], field: string, value: string,
+    origin: SourceLocation, valueLocation: SourceLocation, dark: boolean): boolean {
+    if (this.options.sequence || this.options.timing || this.options.state || this.options.workflowMargin) return false;
+    if (field !== 'backgroundcolor' && !fontProperty(field)) return false;
+    let diagramFamily: 'classdiagram' | 'objectdiagram' | undefined;
+    let owner: 'class' | 'object' | undefined;
+    let heading = false;
+    let stereotype: string | undefined;
+    for (const scope of scopes) {
+      const name = scope.toLowerCase();
+      if (name === 'root' || name === 'element') continue;
+      if ((name === 'classdiagram' || name === 'objectdiagram') && !diagramFamily && !owner && !heading) diagramFamily = name;
+      else if ((name === 'class' || name === 'object') && !owner && !heading) owner = name;
+      else if (name === 'header' && !heading) heading = true;
+      else if (scope.startsWith('.') && stereotype === undefined) stereotype = scope.slice(1);
+      else return false;
+    }
+    if (!heading && (!owner || field !== 'backgroundcolor')) return false;
+    const families = diagramFamily ? diagramScopes[diagramFamily]! : [undefined];
+    const kinds = diagramFamily === 'objectdiagram' || owner === 'object' ? ['object'] as const
+      : owner === 'class' || diagramFamily === 'classdiagram' ? boxedClassifierKinds.filter(kind => kind !== 'object') : boxedClassifierKinds;
+    const qualified = Boolean(diagramFamily || owner || stereotype);
+    const style = field === 'backgroundcolor' ? this.parseFramePaint(field, value, valueLocation)?.style
+      : this.readTypography(field, value, origin, false);
+    if (style) for (const diagram of families) for (const kind of kinds) {
+      const selector = {
+        kind, ...(kind !== 'object' && { notation: 'classifier-box' as const }),
+        ...(diagram && { diagram }), cascade: 'source-order' as const,
+        ...(stereotype && { stereotype, stereotypePriority: 'first' as const,
+          excludeKinds: ['initial', 'final', 'choice'] }),
+      };
+      const scheme = dark ? { colorScheme: 'dark' as const } : {};
+      if ('text' in style) {
+        const rule = this.recordRoleStyle({ ...scheme, selector: { ...selector, target: 'node-header' },
+          style: { text: style.text } }, origin, valueLocation);
+        if (style.overflow) {
+          const prior = this.overflowingFontSizes.get(origin) ?? [];
+          this.overflowingFontSizes.set(origin, [...prior, rule]);
+        }
+      } else if (style.background !== undefined) {
+        const paint = { ...scheme, style: { background: style.background } };
+        const path = this.recordRule(heading
+          ? { ...paint, selector: { ...selector, target: 'node-header-fill' } }
+          : { ...paint, selector: { ...selector, target: 'node' } }, origin);
+        this.map[path + '.style.background'] = valueLocation;
+      }
+    }
+    return qualified || !heading;
+  }
+
   private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number,
     stylesheet: number, dark = false): void {
     const property = styleProperty.exec(token);
@@ -2415,6 +2470,7 @@ export class TextPageStyles {
       this.assignSequenceBoxCss(field, value, family, { ...location, column: declarationColumn }, valueLocation);
       return;
     }
+    if (this.assignClassifierHeadingCss(scopes, field, value, { ...location, column: declarationColumn }, valueLocation, dark)) return;
     if (this.compactSymbolCss(names, field, value, { ...location, column: declarationColumn })) return;
     if ((field === 'shadowing' || field === 'roundcorner' || field === 'diagonalcorner') &&
       this.classifierBoxCss(scopes, field, value, { ...location, column: declarationColumn })) return;

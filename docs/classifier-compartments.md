@@ -88,3 +88,13 @@ node paint overrides style rule defaults. Use an explicit
 
 Run `npm run examples -- classifier-heading-fill` for solid and gradient
 heading fills. [Parcel custody cards](../examples/classifier-heading-fill.json) · [PlantUML Class styles](https://plantuml.com/class-diagram)
+
+In compact source, use `class { header { BackgroundColor COLOR } }`
+for a Classifier header alone. `classDiagram header` and
+`objectDiagram header` select headers in their families. A global
+`header` block can style the document header as well. Use a font
+property in the same block to select header text independently of the
+members. Later source rules can replace earlier fill defaults.
+
+Run `npm run examples -- classifier-header-source` to render the
+separate caption and member regions. [Compact transfer receipt](../examples/classifier-header-source.ink) · [PlantUML scoped styles](https://plantuml.com/style-evolution)

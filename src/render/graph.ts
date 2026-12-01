@@ -272,15 +272,17 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const iconRules = diagramRules.filter(({ selector }) => selector.target === 'visibility-icon');
   const hasSpotRules = diagramRules.some(({ selector }) => selector.target === 'spot');
   const partitionRules = partitionCaptionRules(diagramRules);
-  const elementRules = diagramRules.filter(rule => rule.selector.target === 'element');
+  const classifierPaintRules = diagramRules.filter(({ selector, style }) => selector.target === 'element' ||
+    selector.target === 'node' && (selector.notation === 'classifier-box' || selector.kind === 'object') &&
+    'background' in style && style.background !== undefined);
   const shapeRules = diagramRules.filter(({ selector, style }) =>
     (selector.target === 'node' || selector.target === 'element') &&
     (hasBoxCorners(style) || 'shadow' in style && style.shadow !== undefined));
   const paintClassifier = (node: DiagramNode) => {
     const owner = applyClassifierShape(iconRules.length ? styleMemberVisibility(diagram, node, iconRules) : node, shapeRules);
-    return elementRules.length && classifierBlockKinds.has(node.kind) ? styleGraphElement(owner, elementRules) : owner;
+    return classifierPaintRules.length && classifierBlockKinds.has(node.kind) ? styleGraphElement(owner, classifierPaintRules) : owner;
   };
-  if (elementRules.length || shapeRules.length || iconRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(paintClassifier) };
+  if (classifierPaintRules.length || shapeRules.length || iconRules.length) diagram = { ...diagram, nodes: diagram.nodes.map(paintClassifier) };
   const compactRules = diagramRules.filter(rule => rule.selector.target === 'node' ||
     (rule.selector.target === 'element' && 'shadow' in rule.style && rule.style.shadow !== undefined));
   const actorRules = diagramRules.filter(({ selector, style }) => (selector.target === 'element' || selector.target === 'node')

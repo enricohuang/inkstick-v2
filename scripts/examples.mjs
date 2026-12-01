@@ -408,6 +408,7 @@ const exampleEntries = [
   ['classifier-row-typography', 'classifier-row-typography.json'],
   ['classifier-heading-padding', 'classifier-heading-padding.json'],
   ['classifier-heading-fill', 'classifier-heading-fill.json'],
+  ['classifier-header-source', 'classifier-header-source.ink'],
   ['classifier-member-source', 'classifier-member-source.ink'],
   ['graph-element-views', 'graph-element-views.json'],
   ['graph-element-source', 'graph-element-source.ink'],

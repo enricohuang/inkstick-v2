@@ -74,11 +74,10 @@ export function classifierHeaderFill(node: DiagramNode, rules: readonly StyleRul
   if (!boxedKinds.has(node.kind) || node.interfaceNotation === 'circle' || node.classifierSymbol) return;
   if (!rules.length) return node.headerFillStyle;
   const matching = matchingGraphTextRules(rules, node, node);
-  const selected = matching.filter(rule => rule.selector.target === 'node-header-fill');
-  if (!selected.length && node.headerFillStyle === undefined) return;
-  const inherited = matching.filter(rule => rule.selector.target === 'node' || rule.selector.target === 'element');
+  if (!matching.some(rule => rule.selector.target === 'node-header-fill') && node.headerFillStyle === undefined) return;
   const fields: FillStyle = {};
-  for (const { style } of [...inherited, ...selected]) {
+  for (const { selector, style } of matching) {
+    if (selector.target !== 'node-header-fill' && selector.target !== 'node' && selector.target !== 'element') continue;
     if ('background' in style && style.background !== undefined) fields.background = style.background;
     if ('fill' in style && style.fill !== undefined) fields.fill = style.fill;
     if ('roughness' in style && style.roughness !== undefined) fields.roughness = style.roughness;
