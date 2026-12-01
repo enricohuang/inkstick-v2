@@ -51,6 +51,7 @@ export { layoutDocument, type DocumentBlock, type DocumentBlockKind, type Docume
 export { layoutSequence, type SequenceLayout, type SequencePageBoundary, type SequencePageWindow } from './render/sequence.js';
 export type { ResponsiveAppearance } from './render/svg-appearance.js';
 export { svgToPng } from './render/png.js';
+export { pngPresentations, type PngPresentation } from './render/png-presentation.js';
 export { maxEpsPagePoints, svgEpsViewport, svgToEps, type EpsOptions, type EpsViewport } from './render/eps.js';
 export { iterateEpsDocuments, renderEps, type EpsRenderResult } from './render/eps-documents.js';
 export { maxPdfPagePoints, svgPdfViewport, svgToPdf, svgsToPdf, type PdfOptions, type PdfViewport } from './render/pdf.js';

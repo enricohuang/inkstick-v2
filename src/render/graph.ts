@@ -43,7 +43,8 @@ import { escapeRichLiteral } from '../rich-text.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { formatStereotypeLabel, nodeStereotypes } from '../stereotypes.js';
 import { escapeXml, LINE_HEIGHT, measureCaptionRows, wrapMeasured, type TextMetrics } from './text.js';
-import { Canvas, defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
+import { defaultNodeBackground, type DrawingSurface, type Point } from './canvas.js';
+import { diagramDrawingSurface } from './drawing-surface.js';
 import { componentView, componentGutter, drawComponent, drawArtifact, fitClassicComponentEnds } from './component.js';
 import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
@@ -855,11 +856,11 @@ export async function renderGraph(diagram: GraphDiagram, options: RenderOptions 
   const layout = await placeProjectedGraph(view, backend.text, backend.id, options, diagnostics, diagram);
   const document = documentLayout(diagram, graphShadowExtent(layout.nodes, layout, view.hidden), backend.text);
   const pageBackground = resolvePageStyle(diagram).background;
-  const canvas = new Canvas(backend, diagram.seed, pageBackground, diagram.linkOptions);
+  const canvas = diagramDrawingSurface(diagram, options, backend, pageBackground);
   paintGraph(diagram, layout, document, canvas, pageBackground, backend.id, view);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
-  const svg = diagram.exportOptions?.svg?.interactive ? addGraphFocus(drawing, diagram.type) : drawing;
+  const svg = diagram.exportOptions?.svg?.interactive && options.pngPresentation !== 'braille' ? addGraphFocus(drawing, diagram.type) : drawing;
   return { svg, width, height, layout, document };
 }
 

@@ -7,7 +7,8 @@ import { resolveSequenceNumbering } from '../sequence-numbering.js';
 import { resolveSequenceAnchors } from '../sequence-controls.js';
 import { visibleSequenceParticipants } from '../sequence-participants.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
-import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
+import { diagramDrawingSurface } from './drawing-surface.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { documentPaletteStroke } from './document-frame.js';
 import { drawSpot, measureSpot, type SpotMetrics } from './spot.js';
@@ -1124,11 +1125,11 @@ export function renderSequenceLayout(diagram: SequenceDiagram, layout: SequenceL
   const frameSize = sequenceFramePaintExtent(layout.frames ?? [], layout.references ?? [], boxSize, backend.strokeWidth);
   const paintSize = layout.mainframe ? mainframePaintExtent(layout.mainframe, frameSize) : frameSize;
   const document = documentLayout(diagram, paintSize, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
+  const canvas = diagramDrawingSurface(diagram, options, backend, resolvePageStyle(diagram).background);
   paintSequence(diagram, layout, document, canvas, backend.text, backend.id);
   const { width, height } = document;
   const drawing = canvas.svg(width, height);
-  const svg = diagram.exportOptions?.svg?.interactive ? addSequenceHeaderFollow(drawing, backend.ink) : drawing;
+  const svg = diagram.exportOptions?.svg?.interactive && options.pngPresentation !== 'braille' ? addSequenceHeaderFollow(drawing, backend.ink) : drawing;
   return { svg, width, height, layout, document };
 }
 

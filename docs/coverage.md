@@ -337,6 +337,8 @@ schema and Graph endpoint paint.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.
+[Braille PNG](braille-png.md) projects the same measured diagram through
+fixed caption cells and dotted connector geometry.
 
 The families offer the `inkstick` and `excalidraw` rendering backends for SVG
 and PNG. Each backend carries its own font measurements into layout and paint.

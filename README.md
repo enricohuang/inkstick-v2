@@ -438,6 +438,10 @@ contexts and link titles follow the outgoing-link rules in SVG 2 §16.2.
 East Asian Width data under the Unicode License v3, with a Western policy for
 ambiguous characters. [Pinned data and notice](third_party/unicode/PROVENANCE.md)
 
+[Braille PNG](docs/braille-png.md) uses the dot positions from Unicode
+16.0 §21.1.1. Its original caption fixtures were measured against PlantUML
+MIT 1.2026.8 PNG output. [Unicode Braille Patterns](https://www.unicode.org/versions/Unicode16.0.0/core-spec/chapter-21/)
+
 Preprocessing integer conversion uses Unicode 15.0.0 decimal digits.
 [Pinned decimal data and notice](third_party/unicode/DECIMAL-DIGITS.md)
 

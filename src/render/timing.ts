@@ -6,7 +6,8 @@ import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timi
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
 import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
-import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import type { DrawingSurface, Point } from './canvas.js';
+import { diagramDrawingSurface } from './drawing-surface.js';
 import { shadowDistance, shadowFilled } from './compact-shadow.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import { frameSwatch } from './document-frame.js';
@@ -474,7 +475,7 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   const backend = getDiagramRenderingBackend(diagram, options);
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
-  const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
+  const canvas = diagramDrawingSurface(diagram, options, backend, resolvePageStyle(diagram).background);
   paintTiming(diagram, layout, document, canvas, backend.id);
   return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }

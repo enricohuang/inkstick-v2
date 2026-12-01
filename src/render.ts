@@ -16,6 +16,7 @@ import { layoutSequencePage } from './render/sequence-pages.js';
 import { logicalPageSource, pageExportCount, registerPageSources, renderPageFromResult, type PageExportSummary } from './render/page-sources.js';
 import { sizeExport, type ExportLayout } from './render/export-size.js';
 import { svgToPng } from './render/png.js';
+import { resolvePngPresentation } from './render/png-presentation.js';
 import { describeDiagramSvg } from './render/svg-accessibility.js';
 import { applySvgHoverPaint } from './render/svg-hover.js';
 import { colorModePaint, projectSvgPaint } from './render/color-mode.js';
@@ -55,11 +56,12 @@ export async function prepareSubdiagrams(input: unknown, options: RenderOptions 
 
 export async function render(input: unknown, options: RenderOptions = {}): Promise<RenderResult> {
   const { diagram, diagnostics } = validatedRenderInput(input, options);
-  const renderer = options.renderer ?? 'inkstick';
+  const braille = resolvePngPresentation(options.pngPresentation) === 'braille';
+  const renderer = braille ? 'inkstick' : options.renderer ?? 'inkstick';
   const metadata: DiagramMetadata | undefined = options.metadata ? {
     version: 1, producer: 'inkstick', model: structuredClone(diagram), renderer, ...authoringMetadata(diagram),
   } : undefined;
-  if (diagram.exportOptions?.svg?.responsiveColorScheme) {
+  if (diagram.exportOptions?.svg?.responsiveColorScheme && !braille) {
     // Both appearances and any later page crops share the one probe.
     const report = hasGraphvizDiagnosticView(diagram) ? await graphvizDiagnosticReport(options.graphviz) : undefined;
     const fallback = diagram.colorScheme ?? 'light';
@@ -125,7 +127,9 @@ async function renderScene(
   const sized = sizeExport(image, diagram.exportOptions);
   const hover = diagram.exportOptions?.svg?.hoverColor;
   const hoverColor = hover === undefined ? undefined : colorModePaint(hover, diagram.colorMode);
-  const svg = describeDiagramSvg(applySvgHoverPaint(projectSvgPaint(sized.svg, diagram.colorMode), hoverColor), diagram, renderer);
+  const projectedSvg = (svg: string, view: Diagram) => describeDiagramSvg(options.pngPresentation === 'braille'
+    ? svg : applySvgHoverPaint(projectSvgPaint(svg, view.colorMode), hoverColor), view, renderer);
+  const svg = projectedSvg(sized.svg, diagram);
   const pages = diagram.exportOptions?.pages;
   const result: RenderResult = {
     ...sized, svg: metadata ? withSvgMetadata(svg, metadata) : svg, renderer, diagnostics,
@@ -139,9 +143,7 @@ async function renderScene(
       const { title, ...window } = layout.page!;
       const view = sequencePageDiagram(diagram, index + 1, count, title);
       const pageImage = sizeExport(renderSequenceLayout(view, layout, options), diagram.exportOptions);
-      const pageSvg = describeDiagramSvg(
-        applySvgHoverPaint(projectSvgPaint(pageImage.svg, view.colorMode), hoverColor), view, renderer,
-      );
+      const pageSvg = projectedSvg(pageImage.svg, view);
       return {
         image: {
           ...pageImage, svg: metadata ? withSvgMetadata(pageSvg, metadata) : pageSvg, renderer, diagnostics,

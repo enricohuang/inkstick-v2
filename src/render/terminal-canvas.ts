@@ -13,9 +13,9 @@ import { maxTerminalCells, maxTerminalColumns, maxTerminalRows, terminalCaption,
 export const textExportFormats = ['atxt', 'utxt'] as const;
 export type TextExportFormat = typeof textExportFormats[number];
 
-const cellWidth = 10;
-const cellHeight = 16;
-const north = 1, east = 2, south = 4, west = 8;
+export const cellWidth = 10;
+export const cellHeight = 16;
+export const north = 1, east = 2, south = 4, west = 8;
 const upright = north | south, across = east | west;
 const joints = [' ', '│', '─', '└', '│', '│', '┌', '├', '─', '┘', '─', '┴', '┐', '┤', '┬', '┼'];
 // PlantUML ASCII Art, “Unicode”, distinguishes the ASCII and Unicode
@@ -50,7 +50,7 @@ function structuredCaption(value: string): string {
   }).join('\n');
 }
 
-const terminalLines = (value: string, format: TextFormat) =>
+export const terminalLines = (value: string, format: TextFormat) =>
   terminalCaption(format === 'creole' ? structuredCaption(value) : value).split(/\r\n|\r|\n/);
 
 function makeTerminalMetrics(format: TextFormat): TextMetrics {
@@ -109,9 +109,14 @@ export class TerminalCanvas implements DrawingSurface {
     draw();
   }
 
+  protected translated(point: Point): Point {
+    return { x: point.x + this.origin.x, y: point.y + this.origin.y };
+  }
+
   private point(point: Point): Point {
-    const x = Math.round((point.x + this.origin.x) / cellWidth);
-    const y = Math.round((point.y + this.origin.y) / cellHeight);
+    const position = this.translated(point);
+    const x = Math.round(position.x / cellWidth);
+    const y = Math.round(position.y / cellHeight);
     if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y) ||
         Math.abs(x) > maxTerminalColumns || Math.abs(y) > maxTerminalRows)
       throw new RangeError('Terminal coordinates exceed the surface bounds.');
@@ -321,6 +326,12 @@ export class TerminalCanvas implements DrawingSurface {
     const vertical = (cell.stroke & across) === 0;
     if (!cell.solid && (horizontal ? x % 2 === 0 : vertical && y % 2 === 0)) return ' ';
     return this.format === 'utxt' ? joints[cell.stroke]! : horizontal ? '-' : vertical ? '|' : '+';
+  }
+
+  protected visitCells(visit: (column: number, row: number, cell: Readonly<Cell>) => void): void {
+    for (const [row, columns] of this.rows) {
+      for (const [column, cell] of columns) visit(column, row, cell);
+    }
   }
 
   viewport(width: number, height: number): CellViewport {

@@ -13,6 +13,8 @@ import { baseAppearance } from './base-appearance.js';
 import type { Sprites } from '../sprites.js';
 import type { Images } from '../images.js';
 import { diagramSubdiagramResources, type PreparedSubdiagrams } from './subdiagrams.js';
+import { brailleTextMetrics } from './braille-caption.js';
+import type { PngPresentation } from './png-presentation.js';
 
 export const rendererNames = ['inkstick', 'excalidraw'] as const;
 export type RendererName = typeof rendererNames[number];
@@ -23,6 +25,8 @@ export interface RenderOptions {
   renderer?: RendererName;
   metadata?: boolean;
   preprocess?: PreprocessOptions;
+  /** Fixed dot artwork for PNG encoding. */
+  pngPresentation?: PngPresentation;
 }
 
 export interface PrimitiveGeometry {
@@ -42,6 +46,9 @@ export interface RenderingBackend {
 }
 
 export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOptions): RenderingBackend {
+  if (options.pngPresentation === 'braille') return {
+    ...getRenderingBackend('inkstick'), text: brailleTextMetrics(diagram.textFormat), ink: '#000000',
+  };
   const backend = getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
     true, diagram.fonts, diagram.fontAliases, diagram.sprites, diagram.images, diagramSubdiagramResources(diagram));
   if (diagram.theme === 'paper' && diagram.colorScheme !== 'dark') return backend;
