@@ -54,7 +54,7 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   timingdiagram: ['timing'],
 };
 const legacyTextSpacingKey = /^(?:(?:participant)?margin|(?:participant|activity|class|object|note)?padding)$/;
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|(?:participant)?margin|(?:participant|activity|class|object|note|(?:sequence)?box)?padding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|[a-z]*handwritten|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|circlebackgroundcolor|(?:participant)?margin|(?:participant|activity|class|object|note|(?:sequence)?box)?padding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|[a-z]*handwritten|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const legacyTextPaddingTargets = [
   'element', 'qualifier', 'node-header', 'node-member', 'node-stereotype', 'participant-stereotype',
   'frame-header', 'frame-label', 'reference-header', 'reference-label',
@@ -977,6 +977,13 @@ export class TextPageStyles {
 
   private assignLegacyPageProperty(key: string, value: string, location: SourceLocation,
     valueLocation: SourceLocation, qualified: boolean): boolean {
+    if (key === 'circlebackgroundcolor') {
+      // PlantUML MIT 1.2026.8 accepts this skin parameter without
+      // affecting a Class circle, even with an endpoint qualifier.
+      // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+      this.warning(`Unregistered skinparam ${key} is accepted without an implemented effect.`, location);
+      return true;
+    }
     if (key.endsWith('tabsize')) {
       this.assignCaptionTabSize(value, location, valueLocation, qualified || key !== 'tabsize');
       return true;

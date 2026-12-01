@@ -1,8 +1,12 @@
 type Token = { value: string; offset: number };
 
-const name = String.raw`(?:"(?:[^"\\]|\\.)+"|[\p{L}\p{M}\p{N}_.$%-]+)`;
+const quoted = String.raw`"(?:[^"\\]|\\.)+"`;
+const name = String.raw`(?:${quoted}|[\p{L}\p{M}\p{N}_.$%-]+)`;
+const stereotype = String.raw`<<[^<>]+>>`;
 const stem = String.raw`(?:\(\)[.-]+|[.-]+\(\))`;
-const statement = new RegExp(String.raw`^(?<left>${name})\s+(?<stem>${stem})\s+(?<right>${name})(?:\s*:\s*(?<caption>.*))?$`, 'du');
+const left = String.raw`(?<left>${name})(?:\s*(?<leftStereotype>${stereotype}))?(?:\s+(?<leftRole>${quoted}))?`;
+const right = String.raw`(?:(?<rightRole>${quoted})\s+)?(?<right>${name})(?:\s*(?<rightStereotype>${stereotype}))?`;
+const statement = new RegExp(String.raw`^${left}\s+(?<stem>${stem})\s+${right}(?:\s*:\s*(?<caption>.*))?$`, 'du');
 
 /** PlantUML Class “Lollipop interface” and “Changing arrows orientation”.
  * The written position of () controls the drawing direction. Each
@@ -15,16 +19,21 @@ export function readAnonymousInterface(value: string): {
   length: number;
   onLeft: boolean;
   caption?: Token;
+  leftRole?: Token;
+  rightRole?: Token;
+  stereotypes: Token[];
 } | undefined {
   const match = statement.exec(value);
   if (!match) return;
   const groups = match.groups!;
   const token = (key: string): Token => ({ value: groups[key]!, offset: match.indices!.groups![key]![0] });
+  const optional = (key: string): Token | undefined => groups[key] === undefined ? undefined : token(key);
   const shaft = token('stem');
   const onLeft = shaft.value.startsWith('()');
   return {
     name: token(onLeft ? 'left' : 'right'), owner: token(onLeft ? 'right' : 'left'),
     stem: shaft, length: shaft.value.length - 2, onLeft,
-    ...(groups.caption !== undefined && { caption: token('caption') }),
+    caption: optional('caption'), leftRole: optional('leftRole'), rightRole: optional('rightRole'),
+    stereotypes: ['leftStereotype', 'rightStereotype'].filter(key => groups[key] !== undefined).map(token),
   };
 }

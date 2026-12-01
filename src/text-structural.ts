@@ -1647,6 +1647,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (type !== 'class') return fail('Anonymous lollipop declarations require a class view.',
         'Use a class view for anonymous interfaces. Description views can use a named interface and an ordinary link.',
         { code: 'text-unsupported', location: stemAt });
+      const [ignoredStereotype, repeatedStereotype] = anonymous.stereotypes;
+      if (repeatedStereotype) return fail('An anonymous lollipop statement accepts one endpoint stereotype.',
+        'Omit the second stereotype, or use a named Interface declaration.', { location: at(repeatedStereotype.offset) });
       const name = sourceIdentity(anonymous.owner.value);
       const separator = namespaceSeparator || undefined;
       const absolute = separator !== undefined && name.startsWith(separator);
@@ -1681,14 +1684,42 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key + '.kind'] = sourceMap[key + '.layout'] = sourceMap[key + '.layout.direction'] =
         sourceMap[key + '.layout.priority'] = stemAt;
       if (edge.layout?.length) sourceMap[key + '.layout.length'] = stemAt;
-      if (anonymous.caption && captionAt) {
-        const caption = readRelationshipCaption(anonymous.caption.value, captionAt, false, false);
+      const caption = anonymous.caption && captionAt && readRelationshipCaption(anonymous.caption.value, captionAt, true, false);
+      if (caption) {
         edge.label = caption.label.text;
         mapStructuralDisplay(sourceMap, key + '.label', caption.label);
         if (caption.visibility) {
           edge.labelPresentation = { visibility: caption.visibility.value };
           sourceMap[key + '.labelPresentation'] = sourceMap[key + '.labelPresentation.visibility'] = caption.visibility.location;
         }
+        if (caption.label.alignment) {
+          edge.style = { text: { alignment: caption.label.alignment.value } };
+          sourceMap[key + '.style'] = sourceMap[key + '.style.text.alignment'] = captionAt!;
+        }
+      }
+      // PlantUML Class “Label on relations”. The anonymous stem's
+      // quoted end text is a role caption. A numeric caption here
+      // carries no association multiplicity under UML 2.5.1 §11.5.
+      // https://plantuml.com/class-diagram#4a705b44651caa59
+      for (const [field, written, alternate] of [
+        [anonymous.onLeft ? 'targetRole' : 'sourceRole', anonymous.leftRole, caption?.left],
+        [anonymous.onLeft ? 'sourceRole' : 'targetRole', anonymous.rightRole, caption?.right],
+      ] as const) {
+        const role = written ? readInlineDisplay(written.value, at(written.offset), true) : alternate;
+        if (!role) continue;
+        edge[field] = role.text;
+        mapStructuralDisplay(sourceMap, key + '.' + field, role);
+        if (written) sourceMap[key + '.' + field] = at(written.offset);
+      }
+      if (ignoredStereotype) {
+        // Observed in PlantUML MIT 1.2026.8. Reading one stereotype
+        // token leaves the occurrence outside qualified style matching.
+        // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+        pageStyles.diagnostics.push(withSourceContext({
+          severity: 'warning', code: 'text-notation-noop', path: '$', location: at(ignoredStereotype.offset),
+          message: 'Anonymous lollipop endpoint stereotypes have no native display or style effect.',
+          hint: 'Use a named circle or Interface declaration for stereotypes and qualified styles.',
+        }, lines));
       }
       anonymousInterfaces.push({ owner, edge, name: anonymous.name.value, at: nameAt, stem: stemAt });
       edges.push(edge);
