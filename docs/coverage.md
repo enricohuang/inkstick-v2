@@ -82,6 +82,7 @@ measurement and SVG text. The `seed` field controls the repeatable sketch stroke
 [Caption insets](text-padding.md) reserve clearance around the measured text block.
 [Document frame corners and shadows](document-frame-shapes.md) use the measured caption outline.
 [Monospaced spans](monospaced-fonts.md) can select their own portable font family.
+[Class font sizes](font-sizes.md) describe the ordinary caption and stereotype fallback rules.
 [Drawing preference](handwritten.md) controls the default pen independently of the selected theme.
 [Compact base appearance](../examples/base-theme-source.ink) selects Chalk for a Sequence diagram.
 [Dark color scheme](../examples/dark-color-scheme.json) shows a neutral dark page and conditional classifier captions.

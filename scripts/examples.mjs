@@ -128,6 +128,7 @@ const exampleEntries = [
   ['document-foreground-source', 'document-foreground-source.ink'],
   ['document-weights-source', 'document-weights-source.ink'],
   ['document-sizes-source', 'document-sizes-source.ink'],
+  ['class-default-font-size', 'class-default-font-size.ink'],
   ['document-spacing-source', 'document-spacing-source.ink'],
   ['document-wrap-source', 'document-wrap-source.ink'],
   ['document-root-paint', 'document-root-paint.ink'],
