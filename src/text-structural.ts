@@ -188,11 +188,16 @@ const compactTerminalRelationship = new RegExp(
   String.raw`^(?<left>${bareQualifiedEndpoint})\s+(?<arrow>${classArrowStart})(?<terminalDirection>${compactDirectionPrefix})(?<right>${bareQualifiedEndpoint})${relationshipTail}`, 'diu',
 );
 const leftEndpoint = `(?:${identifier}?(?:::[\\w-]+?)?|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`;
-const captionedRelationshipPattern = (left: string, right: string) =>
+const captionedRelationshipPattern = (left: string, right: string, preferRightEndpoint = false) =>
   `^(?<left>${left})\\s*(?:(?<leftCaption>${endCaptionPattern('left')})\\s*)?(?<arrow>${relationshipArrow})\\s*` +
-  `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)?` +
+  `(?:(?<rightCaption>${endCaptionPattern('right')})\\s*)${preferRightEndpoint ? '??' : '?'}` +
   `(?<right>${right})${relationshipTail}`;
 const captionedRelationship = new RegExp(captionedRelationshipPattern(leftEndpoint, endpoint), 'd');
+const descriptionCaptionedRelationship = new RegExp(captionedRelationshipPattern(
+  `(?:${qualifiedNamespaceEndpoint}|${quotedEndpoint}|${leftEndpoint})`,
+  `(?:${qualifiedNamespaceEndpoint}|${quotedEndpoint}|${relationshipName}|\\[[^\\[\\]]+\\]|${useCaseEndpoint})`,
+  true,
+), 'du');
 const rowCaptionedRelationship = new RegExp(
   captionedRelationshipPattern(`(?:${rowEndpoint}|${quotedEndpoint}|${leftEndpoint})`,
     `(?:${rowEndpoint}|${quotedEndpoint}|${endpoint})`), 'du',
@@ -466,6 +471,12 @@ function usesDescriptionDeclaration(lines: readonly string[], names: readonly st
 }
 
 function possibleDescriptionLink(value: string) {
+  // A caption following a quoted target can contain a complete actor
+  // delimiter. Read the target first so caption text cannot select the
+  // Use Case reader. PlantUML Use Case, “Actors” and “Links”.
+  // https://plantuml.com/use-case-diagram
+  const written = value.includes('"') && value.includes('::') ? descriptionCaptionedRelationship.exec(value)?.groups : undefined;
+  if (written?.right?.startsWith('"') && written.label !== undefined) return written;
   const link = (readStructuralConnection(value)?.tokens ?? relationshipLinkPrefix(value)?.prefix)?.groups;
   if (link || !value.includes('"')) return link;
   // A quoted name also suits Sequence and Class. Require a written
@@ -1863,7 +1874,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const extendedNames = extendedEndpoints || descriptionDiagram && value.includes('"') ||
       namedPackageScope && (qualifiedNamespaceInStatement.test(value) || syntax.inStatement.test(value)) || classRows && /::|"/.test(value);
-    let connection = readStructuralConnection(value, extendedNames, configuredNamespace, type === 'state');
+    // PlantUML Description arrows use the first unquoted colon after
+    // their target to start a caption. Keep a second colon in the text,
+    // including when qualified namespace paths use the same characters.
+    // https://plantuml.com/deployment-diagram
+    const descriptionCaption = descriptionDiagram && value.includes('::')
+      ? descriptionCaptionedRelationship.exec(value) : undefined;
+    const descriptionFields = descriptionCaption?.groups;
+    const descriptionHasCaption = descriptionFields?.label !== undefined &&
+      (descriptionFields.label.startsWith(':') || descriptionFields.right?.startsWith('"'));
+    let connection: StructuralConnection | undefined = descriptionCaption && descriptionHasCaption ? { tokens: descriptionCaption }
+      : readStructuralConnection(value, extendedNames, configuredNamespace, type === 'state');
     // PlantUML Class “Changing arrows orientation” allows a direction
     // prefix to touch the target. Try its full span before accepting a
     // dotted shaft whose unspaced target can also look like a namespace.
@@ -3018,6 +3039,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (suffixPaint) for (const warning of suffixPaint.warnings)
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-relationship-paint-noop', path: '$', ...warning }, lines));
       const rightName = rightHistory?.owner ?? fields.right!;
+      if (descriptionDiagram && leftName.includes('::') && !/^["\[]/.test(leftName) && !useCaseEndpointKind(leftName)) {
+        return fail('An unquoted colon is not valid in a Description arrow source.',
+          'Quote the complete source name when it contains a colon.', {
+            location: { ...location, column: location.column + columns.left![0] },
+          });
+      }
       // PlantUML Class, “Extends and implements” and “Arrows from/to
       // class members”. An earlier clause gives its entire written
       // supplier name an identity in that scope. Other orderings can

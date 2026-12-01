@@ -110,3 +110,17 @@ such as `argo` for a UML 1.4 deployment drawing.
 
 [OMG UML 2.5.1 §11.3.3.1 and §11.3.4](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [PlantUML deployment ports](https://plantuml.com/deployment-diagram#76402ab93d6541bf)
+
+## Description link captions
+
+The first unquoted colon after a Description link target starts the
+caption. `Intake --> Review::ready` connects to `Review` and displays
+`:ready`, even with `set namespaceSeparator ::`. Write quoted endpoint
+names when the colon belongs to the name. A colon inside a written
+caption retains its text.
+
+```sh
+npm run examples -- description-colon-captions
+```
+
+[Runnable Component captions](../examples/description-colon-captions.ink) · [PlantUML Deployment, Declaring element and arrows](https://plantuml.com/deployment-diagram)

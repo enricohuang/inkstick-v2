@@ -324,6 +324,7 @@ const exampleEntries = [
   ['component', 'component.ink'],
   ['component-style-rules', 'component-style-rules.json'],
   ['component-source-stereotypes', 'component-source-stereotypes.ink'],
+  ['description-colon-captions', 'description-colon-captions.ink'],
   ['component-assembly', 'component-assembly.json'],
   ['component-interfaces', 'component-interfaces.json'],
   ['component-provided', 'component-provided.ink'],
