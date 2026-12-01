@@ -1249,7 +1249,7 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
       // SVG 2 §§13.4–13.5 separate the node's background from the
       // outline and the dividers drawn at the measured table positions.
       // https://www.w3.org/TR/SVG2/painting.html
-      const boxPaint = colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined
+      const boxPaint = colors || paint?.background !== undefined || paint?.fill !== undefined || paint?.color !== undefined || paint?.roughness !== undefined
         ? paint ?? {} : undefined;
       if (separate) {
         // UML 2.5.1 §9.2.4.1 supplies the first compartment's limits.
@@ -1311,9 +1311,12 @@ function drawClassifierNode(canvas: DrawingSurface, node: PlacedNode, colors?: F
     let y = node.y + node.headerHeight;
     const state = node.node.kind === 'state';
     const stateScope = state && (node.hasChildren || node.node.container);
-    // A classifier's authored outline color also carries the thinner
-    // compartment dividers. Theme color mapping keeps their ink consistent.
-    const divider = node.node.style?.color === undefined ? undefined : { color: colors?.[0] ?? node.node.style.color };
+    // The same explicit pen controls the outline and the thinner
+    // compartment dividers. Theme mapping keeps their ink consistent.
+    const { color, roughness } = node.node.style ?? {};
+    const divider = color === undefined && roughness === undefined ? undefined : {
+      ...(color !== undefined && { color: colors?.[0] ?? color }), ...(roughness !== undefined && { roughness }),
+    };
     if (node.compartmentViews?.length)
       canvas.line([{ x: node.x, y }, { x: node.x + bodyWidth, y }], node.node.id + ':header', false, divider);
     node.compartments.forEach((rows, index) => {

@@ -99,7 +99,12 @@ export class Canvas {
     return this.backend.appearance ? this.pageBackground ?? this.backend.appearance.background : defaultPageBackground;
   }
 
+  private get defaultRoughness(): number | undefined {
+    return this.backend.defaultRoughness ?? this.backend.appearance?.roughness;
+  }
+
   private options(key: string, geometry: PrimitiveGeometry, paint: Options = {}): Options {
+    const roughness = this.defaultRoughness;
     return this.backend.roughOptions({
       seed: seedHash(key, this.seed),
       stroke: this.backend.ink,
@@ -107,7 +112,7 @@ export class Canvas {
       // Sketch strokes must meet the exact attachment point at both ends.
       preserveVertices: true,
       ...paint,
-      ...(paint.roughness === undefined && this.backend.appearance && { roughness: this.backend.appearance.roughness }),
+      ...(paint.roughness === undefined && roughness !== undefined && { roughness }),
     }, geometry);
   }
 
@@ -251,7 +256,7 @@ export class Canvas {
     }
     const dash = pageBorderDash(style);
     const pen = this.options(key, geometry, {
-      stroke: stroke === undefined ? 'none' : this.paint(stroke), roughness: style.roughness ?? this.backend.appearance?.roughness ?? 1,
+      stroke: stroke === undefined ? 'none' : this.paint(stroke), roughness: style.roughness ?? this.defaultRoughness ?? 1,
       strokeWidth: style.width === 0 ? this.backend.strokeWidth : style.width ?? (style.line === 'bold' ? 4 : this.backend.strokeWidth),
       strokeLineDash: dash,
     });

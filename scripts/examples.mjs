@@ -429,6 +429,7 @@ const exampleEntries = [
   ['map-entry-source', 'map-entry-source.ink'],
   ['map-inline-edges', 'map-inline-edges.ink'],
   ['base-appearance', 'base-appearance.json'],
+  ['handwritten-class', 'handwritten-class.json'],
   ['base-theme-source', 'base-theme-source.ink'],
   ['dark-color-scheme', 'dark-color-scheme.json'],
   ['scheme-style-rules', 'scheme-style-rules.json'],

@@ -1,0 +1,11 @@
+{
+  "type": "class",
+  "theme": "clean",
+  "seed": 37,
+  "exportOptions": { "handwritten": true },
+  "nodes": [
+    { "id": "Cargo", "kind": "class", "label": "Cargo record" },
+    { "id": "Seal", "kind": "class", "label": "Customs seal", "style": { "roughness": 0 } }
+  ],
+  "edges": [{ "from": "Cargo", "to": "Seal", "kind": "association", "label": "records" }]
+}

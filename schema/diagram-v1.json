@@ -6695,6 +6695,9 @@
         "layoutTrace": {
           "type": "boolean"
         },
+        "handwritten": {
+          "type": "boolean"
+        },
         "scale": {
           "anyOf": [
             {

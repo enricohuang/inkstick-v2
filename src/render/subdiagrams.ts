@@ -32,6 +32,7 @@ const bundledFonts = [fontPath, excalifontPath, monoFontPath].map(path => fileUR
 
 function childAppearance(host: Diagram, child: Diagram): Diagram {
   const colorScheme = child.colorScheme ?? host.colorScheme;
+  const handwritten = child.exportOptions?.handwritten ?? host.exportOptions?.handwritten;
   const view = { ...child, colorScheme };
   // PlantUML “Sub-diagram”, Basic example. An independent page defaults
   // to white and can set its own paint, including a transparent fill.
@@ -40,7 +41,7 @@ function childAppearance(host: Diagram, child: Diagram): Diagram {
   return {
     ...view,
     pageStyle: { ...page, background: page.background ?? (colorScheme === 'dark' ? '#1b1b1b' : 'white') },
-    exportOptions: { ...child.exportOptions,
+    exportOptions: { ...child.exportOptions, ...(handwritten !== undefined && { handwritten }),
       svg: { ...child.exportOptions?.svg, interactive: false, responsiveColorScheme: false } },
   };
 }

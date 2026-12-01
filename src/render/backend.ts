@@ -42,6 +42,7 @@ export interface RenderingBackend {
   readonly ink: string;
   readonly strokeWidth: number;
   readonly appearance?: ReturnType<typeof baseAppearance>;
+  readonly defaultRoughness?: number;
   roughOptions(input: Options, geometry: PrimitiveGeometry): Options;
 }
 
@@ -51,9 +52,15 @@ export function getDiagramRenderingBackend(diagram: Diagram, options: RenderOpti
   };
   const backend = getRenderingBackend(options.renderer, diagram.textFormat, diagram.exportOptions?.svg?.textWidths,
     true, diagram.fonts, diagram.fontAliases, diagram.sprites, diagram.images, diagramSubdiagramResources(diagram));
-  if (diagram.theme === 'paper' && diagram.colorScheme !== 'dark') return backend;
-  const appearance = baseAppearance(diagram.theme, diagram.colorScheme);
-  return { ...backend, appearance, ink: appearance.contrastingInk ?? backend.ink };
+  const appearance = diagram.theme === 'paper' && diagram.colorScheme !== 'dark' ? undefined
+    : baseAppearance(diagram.theme, diagram.colorScheme);
+  const themed = appearance ? { ...backend, appearance, ink: appearance.contrastingInk ?? backend.ink } : backend;
+  // PlantUML “Handwritten diagram style”. Keep the default pen separate
+  // from theme selection, font metrics, and each figure's explicit pen.
+  // https://plantuml.com/handwritten
+  const handwritten = diagram.exportOptions?.handwritten;
+  return handwritten === undefined ? themed
+    : { ...themed, defaultRoughness: handwritten ? Math.max(1, appearance?.roughness ?? 1) : 0 };
 }
 
 export function getRenderingBackend(name: RendererName = 'inkstick', format: TextFormat = 'plain',
