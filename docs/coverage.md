@@ -326,6 +326,8 @@ show measured marks in participant headings and footboxes.
 connection points across the Use Case and Sequence views.
 [Compact Actor silhouettes](../examples/source-actor-silhouette.ink)
 apply the same choice to repeated headers and footboxes.
+[Relationship and message paint](edge-style-contract.md) exposes the shared
+schema and Graph endpoint paint.
 
 PNG is available for each family in the table. SVG is the source scene for PNG,
 and PNG scale changes the pixel dimensions of that scene.

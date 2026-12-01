@@ -1,0 +1,15 @@
+{
+  "type": "class",
+  "title": "Send an inventory update",
+  "nodes": [
+    { "id": "Loan", "kind": "class", "label": "Tool loan" },
+    { "id": "Stock", "kind": "class", "label": "Inventory record" }
+  ],
+  "edges": [
+    { "id": "Notification", "kind": "dependency", "from": "Loan", "to": "Stock", "label": "records a return",
+      "style": { "color": "navy", "headColor": "darkgreen", "parallel": { "gap": 5, "shafts": [
+        { "color": "navy", "width": 2, "headColor": "none" },
+        { "color": "darkgreen", "width": 2, "headColor": "navy", "dash": [4, 3] }
+      ] }, "text": { "font": "mono", "size": 17 } } }
+  ]
+}

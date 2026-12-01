@@ -212,6 +212,9 @@ relationships. Inline paint applies after the rule cascade.
 Run `npm run examples -- graph-relationship-style`.
 [Relationship stroke and caption example](../examples/graph-relationship-style.json)
 
+[Relationship and message paint](edge-style-contract.md) describes the
+shared `EdgeStyleSchema` and `GraphEdgeStyleSchema`.
+
 Use `style.strokeGradient` to paint a relationship shaft with two colors.
 The endpoint glyphs inherit the shaft gradient. Use `style.headGradient`
 for independent glyph paint or pass `null` to select the scalar color.

@@ -334,7 +334,7 @@ export const EdgeSchema = z.strictObject({
     kind: z.enum(['deployment', 'implementation', 'residence']),
     visibility: VisibilitySchema.optional(),
   }).optional(),
-  style: z.lazy(() => relationshipStroke).optional(),
+  style: z.lazy(() => GraphEdgeStyleSchema).optional(),
   linkNotation: z.enum(linkNotations).optional(),
   realizationType: z.enum(['generic', 'interface']).optional(),
   inheritanceGrouping: z.literal('separate').optional(),
@@ -519,10 +519,27 @@ export const ParallelArrowSchema = z.strictObject({
 }).meta({ id: 'ParallelArrow' });
 export type ParallelArrow = z.infer<typeof ParallelArrowSchema>;
 
-const relationshipStroke = ArrowShaftSchema.extend({
-  text: TextStyleSchema.optional(),
-  parallel: ParallelArrowSchema.optional(),
+/** SVG 2 §13.5 defines shaft paint and dashes. These appearance
+ * fields change neither the direction nor the UML relationship kind.
+ * https://www.w3.org/TR/SVG2/painting.html#StrokeProperties */
+export const EdgeStyleSchema = StyleSchema.omit({
+  conditionStyle: true, mergeStyle: true, cornerRadius: true, cornerCut: true,
+  shadow: true, padding: true, margin: true, minimumWidth: true,
+}).extend({
+  componentStyle: nodeStyle.shape.componentStyle,
+  messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
+  hidden: z.boolean().optional(),
+  /** Undefined inherits shaft paint. Null gives the endpoint scalar paint. */
+  headGradient: LinearGradientSchema.nullable().optional(),
 });
+export type EdgeStyle = z.infer<typeof EdgeStyleSchema>;
+
+/** Graph relationships may draw parallel shafts and paint the head
+ * separately. All shafts still represent one authored relationship. */
+export const GraphEdgeStyleSchema = EdgeStyleSchema.extend({
+  parallel: ParallelArrowSchema.optional(), headColor: ArrowHeadColorSchema.optional(),
+}).meta({ id: 'GraphEdgeStyle' });
+export type GraphEdgeStyle = z.infer<typeof GraphEdgeStyleSchema>;
 const sequenceMessageStyle = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
   /** A null head paint selects the scalar pen, independently of the shaft. */
@@ -616,7 +633,7 @@ export const StyleRuleSchema = z.union([
     .meta({ allOf: [{ properties: { style: { properties: { text: {} }, additionalProperties: false } } }] }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({
     target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
-  }), style: relationshipStroke.omit({ hidden: true, parallel: true }) })
+  }), style: ArrowShaftSchema.omit({ hidden: true }).extend({ text: TextStyleSchema.optional() }) })
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
@@ -905,7 +922,7 @@ export const MessageSchema = z.strictObject({
   /** Disable display-caption substitution while retaining the numbered prefix. */
   numberInterpolation: z.boolean().optional(),
   notation: SequenceArrowSchema.optional(),
-  style: sequenceMessageStyle.optional(),
+  style: EdgeStyleSchema.optional(),
 });
 export type Message = z.infer<typeof MessageSchema>;
 /** A presentation interval between two authored message sending rows. */
