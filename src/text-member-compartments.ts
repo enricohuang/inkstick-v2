@@ -39,13 +39,16 @@ export function lowerMemberCompartments(nodes: readonly DiagramNode[],
     const path = owner + '.memberCompartments';
     const locatedRow = (field: string, rowIndex: number, row: MemberCompartment['rows'][number]) => {
       const key = owner + '.' + field + '.' + rowIndex;
-      return { key, row, at: sourceMap[key]! };
+      return { key, row, rowIndex, at: sourceMap[key]! };
     };
     const events = [
       ...marks,
       ...node.attributes.map((member, i) => locatedRow('attributes', i, { kind: 'attribute', member })),
       ...node.operations.map((member, i) => locatedRow('operations', i, { kind: 'operation', member })),
-      ...node.body.map((member, i) => locatedRow('body', i, { kind: 'literal', member })),
+      ...node.body.map((member, i) => {
+        const presentation = node.bodyPresentations?.[i];
+        return locatedRow('body', i, { kind: 'literal', member, ...(presentation && { presentation }) });
+      }),
     ].sort((a, b) => a.at.line - b.at.line || a.at.column - b.at.column);
     const sections: MemberCompartment[] = [{ separator: 'none', rows: [] }];
     sourceMap[path] = sourceMap[path + '.0'] = sourceMap[owner]!;
@@ -60,6 +63,8 @@ export function lowerMemberCompartments(nodes: readonly DiagramNode[],
         const key = path + '.' + (sections.length - 1) + '.rows.' + rows.length;
         sourceMap[key] = sourceMap[key + '.kind'] = event.at;
         renamedRows.set(event.key, key + '.member');
+        if (event.row.kind === 'literal' && event.row.presentation)
+          renamedRows.set(`${owner}.bodyPresentations.${event.rowIndex}`, key + '.presentation');
         rows.push(event.row);
       }
     }
@@ -67,6 +72,7 @@ export function lowerMemberCompartments(nodes: readonly DiagramNode[],
     node.attributes = [];
     node.operations = [];
     node.body = [];
+    delete node.bodyPresentations;
   }
   if (!renamedRows.size) return;
   for (const [key, at] of Object.entries(sourceMap)) {

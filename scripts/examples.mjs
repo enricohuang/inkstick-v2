@@ -213,6 +213,7 @@ const exampleEntries = [
   ['source-classifier-clauses', 'source-classifier-clauses.ink'],
   ['source-classifier-visibility', 'source-classifier-visibility.ink'],
   ['source-visibility-settings', 'member-visibility-source.ink'],
+  ['source-mandatory-members', 'mandatory-member-source.ink'],
   ['source-leading-dash-names', 'source-leading-dash-names.ink'],
   ['source-compact-dotted-relationships', 'source-compact-dotted-relationships.ink'],
   ['source-whole-clause-suppliers', 'source-whole-clause-suppliers.ink'],

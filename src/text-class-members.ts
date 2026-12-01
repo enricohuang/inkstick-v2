@@ -1,4 +1,5 @@
 import type { Hyperlink, Member, Visibility } from './model.js';
+import { memberMandatory } from './members.js';
 import { maskDisplayPunctuation, matchDisplaySyntax } from './text-display.js';
 
 const visibility: Record<string, Visibility> = {
@@ -30,6 +31,12 @@ function parameters(value: string, preserveMalformed = false): string[] {
 type StructuredMember = Exclude<Member, string>;
 type MemberField = 'attributes' | 'operations';
 interface LoweredMember { field: MemberField; member: Member }
+interface MarkedMember extends LoweredMember {
+  member: StructuredMember;
+  markerOffset?: number;
+  caption: string;
+  displayKind: 'method' | 'field';
+}
 
 function memberParts(row: string, displayKinds = false) {
   const modifiers = new Set<string>();
@@ -80,6 +87,36 @@ export function lowerClassMember(row: string): LoweredMember {
   const { text, modifiers } = memberParts(row);
   const member = structuredMember(text, modifiers);
   return { field: member?.parameters === undefined ? 'attributes' : 'operations', member: member ?? row };
+}
+
+/** PlantUML Information Engineering “Entities” places the marker before
+ * the actual member spelling. Class modifier tokens can precede the
+ * marker and a later visibility-looking prefix is part of the caption.
+ * Keep the star column available before lowering the member signature.
+ * https://plantuml.com/ie-diagram
+ * https://plantuml.com/class-diagram */
+export function lowerMarkedMember(row: string, objectSlot: boolean, link?: Hyperlink): MarkedMember | undefined {
+  if (!row.includes('*')) return;
+  const { text, modifiers } = memberParts(row, true);
+  const mandatory = memberMandatory(text);
+  const leadingVisibility = visibility[text[0]!];
+  if (!mandatory && !(leadingVisibility && text.slice(1).trimStart().startsWith('*'))) return;
+  const caption = mandatory ? text.slice(1).trimStart() : text;
+  const literalPrefix = mandatory && Boolean(visibility[caption[0]!]);
+  const method = modifiers.has('method') || !modifiers.has('field') && maskDisplayPunctuation(caption).includes('(');
+  const displayKind = method ? 'method' : 'field';
+  const field = method && !objectSlot ? 'operations' : 'attributes';
+  const typed = mandatory && !literalPrefix ? structuredMember(caption, modifiers, Boolean(link)) : undefined;
+  let member: StructuredMember;
+  if (typed) {
+    const { parameters, ...signature } = typed;
+    member = objectSlot && method ? { ...signature, display: caption, displayKind }
+      : { ...signature, ...(parameters !== undefined && { parameters }) };
+  } else member = { name: caption, display: caption, ...modifierPresentation(modifiers),
+    ...(!mandatory && { visibility: leadingVisibility }), ...(literalPrefix && { literalPrefix: true }),
+    ...(objectSlot && method && { displayKind }) };
+  return { field, caption, displayKind, ...(mandatory && { markerOffset: row.indexOf('*') }),
+    member: { ...member, ...(mandatory && { mandatory: true }), ...(link && { link }) } };
 }
 
 /** Free-form rows still need a typed address for their own URL. Object

@@ -20,7 +20,7 @@ import { memberViewFamilyHint, readMemberView, type LocatedViewRule } from './te
 import { readDeclarationTags } from './text-view-tags.js';
 import { matchesNodeViewRule } from './view-selectors.js';
 import { finishGraphViews, readWholeElementView, selectsWholeElementView, structuralNamePath } from './text-element-views.js';
-import { lowerClassMember, lowerLinkedClassMember } from './text-class-members.js';
+import { lowerClassMember, lowerLinkedClassMember, lowerMarkedMember } from './text-class-members.js';
 import { lowerMemberCompartments, readMemberSeparator, type LocatedMemberSeparator } from './text-member-compartments.js';
 import { readQuotedTextTemplate, readTextTemplateLabels } from './text-template-labels.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
@@ -1260,7 +1260,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // PlantUML Object guide, “Adding fields”. Instance slots preserve
     // their display text instead of authoring Class property signatures.
     const node = nodes[index]!;
-    if (boxedClassifierKinds.some(kind => kind === node.kind)) {
+    const boxed = boxedClassifierKinds.some(kind => kind === node.kind);
+    if (boxed) {
       const mark = readMemberSeparator(value, location);
       if (mark) {
         const marks = memberSeparators.get(index) ?? [];
@@ -1274,20 +1275,33 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       node.body.push(value);
       return;
     }
-    if (node.kind === 'enumeration' && (value.includes('[[[') || lowerClassMember(value).field === 'attributes')) {
-      sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
-      node.body.push(value);
-      return;
-    }
     const linked = node.kind === 'enumeration' ? undefined
       : readMemberHyperlink(value, offset => ({ ...location, column: location.column + offset }));
     if (linked && 'issue' in linked) return linked;
-    const { field, member } = linked ? lowerLinkedClassMember(linked.text, linked.link, node.kind === 'object') : node.kind === 'object'
+    const marked = boxed ? lowerMarkedMember(linked?.text ?? value, node.kind === 'object', linked?.link) : undefined;
+    const marker = marked?.markerOffset === undefined ? undefined
+      : { ...location, column: location.column + marked.markerOffset };
+    if (node.kind === 'enumeration' && (marker || value.includes('[[[') || lowerClassMember(value).field === 'attributes')) {
+      const rowIndex = node.body.length;
+      sourceMap[`nodes.${index}.body.${rowIndex}`] = location;
+      node.body.push(value);
+      if (marker && marked) {
+        (node.bodyPresentations ??= {})[rowIndex] = { display: marked.caption, mandatory: true, displayKind: marked.displayKind,
+          ...(marked.member.literalPrefix && { literalPrefix: true }), ...(marked.member.static && { static: true }),
+          ...(marked.member.abstract && { abstract: true }) };
+        const path = `nodes.${index}.bodyPresentations.${rowIndex}`;
+        sourceMap[path] = location;
+        sourceMap[path + '.mandatory'] = marker;
+      }
+      return;
+    }
+    const { field, member } = marked ?? (linked ? lowerLinkedClassMember(linked.text, linked.link, node.kind === 'object') : node.kind === 'object'
       ? { field: 'attributes' as const, member: value }
-      : lowerClassMember(value);
+      : lowerClassMember(value));
     const rows = node[field];
     const key = `nodes.${index}.${field}.${rows.length}`;
     sourceMap[key] = location;
+    if (marker) sourceMap[key + '.mandatory'] = marker;
     if (typeof member !== 'string' && member.multiplicity) {
       const written = linked?.text ?? value;
       const bracket = written.lastIndexOf(`[${member.multiplicity}]`);
