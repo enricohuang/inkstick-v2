@@ -2616,32 +2616,33 @@ export class TextPageStyles {
    * https://plantuml.com/class-diagram */
   private assignClassifierHeadingCss(scopes: readonly string[], field: string, value: string,
     origin: SourceLocation, valueLocation: SourceLocation, dark: boolean): boolean {
-    if (this.options.sequence || this.options.timing || this.options.state || this.options.workflowMargin) return false;
     const boxPaint = field === 'linecolor' || field === 'linethickness' || field === 'linestyle';
     if (field !== 'backgroundcolor' && !boxPaint && !fontProperty(field)) return false;
     let diagramFamily: 'classdiagram' | 'objectdiagram' | undefined;
-    let owner: 'class' | 'object' | undefined;
+    let owner: 'class' | 'object' | 'map' | undefined;
     let heading = false;
     let stereotype: string | undefined;
     for (const scope of scopes) {
       const name = scope.toLowerCase();
       if (name === 'root' || name === 'element') continue;
       if ((name === 'classdiagram' || name === 'objectdiagram') && !diagramFamily && !owner && !heading) diagramFamily = name;
-      else if ((name === 'class' || name === 'object') && !owner && !heading) owner = name;
+      else if ((name === 'class' || name === 'object' || name === 'map') && !owner && !heading) owner = name;
       else if (name === 'header' && !heading) heading = true;
       else if (scope.startsWith('.') && stereotype === undefined) stereotype = scope.slice(1);
       else return false;
     }
+    if (!owner && !diagramFamily && (this.options.sequence || this.options.timing || this.options.state || this.options.workflowMargin))
+      return false;
     if (heading ? boxPaint : !owner || field !== 'backgroundcolor' && !boxPaint) return false;
     const families = diagramFamily ? diagramScopes[diagramFamily]! : [undefined];
-    const kinds = diagramFamily === 'objectdiagram' || owner === 'object' ? ['object'] as const
+    const kinds = diagramFamily === 'objectdiagram' || owner === 'object' || owner === 'map' ? ['object'] as const
       : owner === 'class' || diagramFamily === 'classdiagram' ? boxedClassifierKinds.filter(kind => kind !== 'object') : boxedClassifierKinds;
     const qualified = Boolean(diagramFamily || owner || stereotype);
     const style = field === 'backgroundcolor' || boxPaint ? this.parseFramePaint(field, value, valueLocation)?.style
       : this.readTypography(field, value, origin, false);
     if (style) for (const diagram of families) for (const kind of kinds) {
       const selector = {
-        kind, ...(kind !== 'object' && { notation: 'classifier-box' as const }),
+        kind, ...(owner === 'map' ? { notation: 'object-map' as const } : kind !== 'object' && { notation: 'classifier-box' as const }),
         ...(diagram && { diagram }), cascade: 'source-order' as const,
         ...(stereotype && { stereotype, stereotypePriority: 'first' as const,
           excludeKinds: ['initial', 'final', 'choice'] }),
@@ -2665,6 +2666,63 @@ export class TextPageStyles {
       }
     }
     return qualified || !heading;
+  }
+
+  /** PlantUML Style Evolution identifies roles by their surface, and
+   * Sequence and Deployment share several shape names. Keep their
+   * canonical selectors distinct so a qualified participant pen does
+   * not alter a Description stencil with the same role.
+   * https://plantuml.com/style-evolution
+   * https://plantuml.com/sequence-diagram#declaring-participant
+   * https://plantuml.com/deployment-diagram */
+  private assignStencilCss(scopes: readonly string[], names: readonly string[], field: string, value: string,
+    origin: SourceLocation, valueAt: SourceLocation): boolean {
+    if (!fontProperty(field) && !['backgroundcolor', 'linecolor', 'linethickness', 'linestyle', 'roundcorner', 'shadowing'].includes(field))
+      return false;
+    const shape = descriptionShapes.find(name => names.includes(name));
+    const part = shape ?? ['participant', 'state', 'activity', 'diamond', 'partition', 'map'].find(name => names.includes(name));
+    if (!part) return false;
+    const scope = cssPartScope(scopes, part);
+    if (!scope?.explicit || scope.mixed && !scope.stereotypes?.length) return false;
+
+    const font = fontProperty(field) ? this.readTypography(field, value, origin, false) : undefined;
+    const cornerRadius = field === 'roundcorner' ? this.readRoundedCorner(value, valueAt) : undefined;
+    const shadow = field === 'shadowing' ? this.readShapeShadow(value, valueAt) : undefined;
+    const geometry = field === 'roundcorner' ? { cornerRadius } : field === 'shadowing' ? { shadow } : undefined;
+    const style = fontProperty(field) ? font && { text: font.text }
+      : geometry ?? this.parseFramePaint(field, value, valueAt)?.style;
+    if (!style) return true;
+
+    const rules: StyleRule[] = [];
+    for (const diagram of scope.families ?? [undefined]) for (const stereotype of scope.stereotypes ?? [undefined]) {
+      const common = {
+        cascade: 'source-order' as const, ...(diagram && { diagram }),
+        ...(stereotype !== undefined && { stereotype, stereotypePriority: 'first' as const }),
+      };
+      const participant = participantKinds.find(kind => kind === part);
+      if (participant && (!diagram || diagram === 'sequence')) rules.push(this.recordRoleStyle({
+        selector: { target: 'participant', kind: participant, ...common }, style,
+      }, origin, valueAt));
+      if (diagram === 'sequence' || part === 'participant') continue;
+      const targets = shape ? [{ descriptionShape: shape }] : part === 'map'
+        ? [{ kind: 'object', notation: 'object-map' as const }] : part === 'partition'
+          ? [{ kind: 'group', workflowScope: 'partition' as const }] : part === 'diamond'
+            ? [{ kind: 'decision' }, { kind: 'merge' }] : [{ kind: part === 'activity' ? 'action' : 'state' }];
+      for (const target of targets) {
+        if (!font) {
+          rules.push(this.recordRoleStyle({ selector: { ...common, ...target, target: 'node' }, style }, origin, valueAt));
+          continue;
+        }
+        for (const textPart of ['node-header', 'node-member'] as const) {
+          const rule = this.recordRoleStyle({ selector: { ...common, ...target, target: textPart },
+            style: { text: font.text } }, origin, valueAt);
+          rules.push(rule);
+          if (shape) this.descriptionFontRules.add(rule);
+        }
+      }
+    }
+    if (font?.overflow) this.overflowingFontSizes.set(origin, rules);
+    return true;
   }
 
   private property(token: string, location: SourceLocation, scopes: readonly string[], declarationColumn: number,
@@ -2709,7 +2767,7 @@ export class TextPageStyles {
         scope ? [scope] : undefined, paint.stopOffsets);
       return;
     }
-    if (this.options.timing && this.assignTimingSignalCss(scopes, names, field, key, value,
+    if ((this.options.timing || names.includes('timingdiagram')) && this.assignTimingSignalCss(scopes, names, field, key, value,
       { ...location, column: declarationColumn }, valueLocation)) return;
     const iconRole = names.findIndex(scope => /^visibilityicon(?:\.|$)/.test(scope));
     if (iconRole >= 0) {
@@ -2819,6 +2877,7 @@ export class TextPageStyles {
         : 'These distinct descendant roles have no joint native UML style signature.', origin);
       return;
     }
+    if (this.assignStencilCss(scopes, names, field, value, { ...location, column: declarationColumn }, valueLocation)) return;
     const sequenceRole = names.find((name): name is SequenceCssRole => sequenceCssRoles.some(role => role === name));
     const sequenceScope = sequenceRole && cssPartScope(scopes, sequenceRole);
     if (sequenceRole && sequenceScope && sequenceScope.explicit) {
@@ -2874,8 +2933,7 @@ export class TextPageStyles {
     // https://plantuml.com/state-diagram
     // https://plantuml.com/style-evolution
     const stateBodyFont = this.options.state && (role === 'root' || role === 'element') && fontProperty(field);
-    const boxBodyFont = fontProperty(field) && names.some(name => name === 'class' || name === 'object') &&
-      !this.options.sequence && !this.options.timing && !this.options.state && !this.options.workflowMargin;
+    const boxBodyFont = fontProperty(field) && names.some(name => name === 'class' || name === 'object');
     const declaration = field === 'fontname' || stateBodyFont || boxBodyFont
       ? { ...location, column: declarationColumn } : location;
     const body = field === 'fontname' || stateBodyFont || boxBodyFont ? graphCssFontScope(scopes, diagramScopes) : undefined;
@@ -2886,6 +2944,11 @@ export class TextPageStyles {
       const rules = graphCssTextRules(parsed.text, body);
       if (this.options.state) for (const { selector } of rules) {
         if (selector.target === 'edge') selector.labelPlacement = 'adjacent';
+        else if (stateBodyFont && (selector.target === 'node-header' || selector.target === 'node-member'))
+          selector.excludeKinds = ['note'];
+      }
+      if (stateBodyFont) for (const diagram of body.family ?? ['state' as const]) {
+        rules.push({ selector: { target: 'note', diagram, cascade: 'source-order' }, style: { text: parsed.text } });
       }
       this.recordGraphText(rules, declaration, valueLocation);
       if (parsed.overflow) this.overflowingFontSizes.set(declaration, [...metadata, ...rules]);
@@ -2948,7 +3011,20 @@ export class TextPageStyles {
         this.warning(`Style ${scopes.join(' ')} ${key} has no metadata effect in this scope.`, location);
         return;
       }
-      if (field === 'hyperlinkcolor') {
+      if (role === 'root' && ['roundcorner', 'diagonalcorner', 'shadowing'].includes(field)) {
+        const distance = field === 'shadowing' ? this.readShapeShadow(value, valueLocation) : this.readRoundedCorner(value, valueLocation);
+        if (distance !== undefined) {
+          const style = field === 'shadowing' ? { shadow: distance } : field === 'roundcorner'
+            ? { cornerRadius: distance } : { cornerCut: distance * 2 };
+          for (const diagram of (family ?? [...graphTypes, 'sequence'] as const).filter(type => type !== 'timing')) this.recordRoleStyle({
+            selector: { target: 'element', cascade: 'source-order', diagram }, style,
+          }, declaration, valueLocation);
+        }
+      } else if (annotationRole(role) && field === 'roundcorner') {
+        const cornerRadius = this.readRoundedCorner(value, valueLocation);
+        if (cornerRadius !== undefined) for (const diagram of family ?? [undefined])
+          this.recordFrame(role, { cornerRadius }, declaration, valueLocation, diagram ? { diagram } : {});
+      } else if (field === 'hyperlinkcolor') {
         const origin = { ...location, column: declarationColumn };
         const text = this.readHyperlinkText(value, origin, 'css');
         if (text) this.recordAnnotationText(role, text, origin, valueLocation, family);
@@ -3939,6 +4015,10 @@ export class TextPageStyles {
       const parsed = this.readTypography(field, value, origin, false);
       if (!parsed) return;
       style = { text: parsed.text };
+    } else if (field === 'roundcorner') {
+      const cornerRadius = this.readRoundedCorner(value, valueLocation);
+      if (cornerRadius === undefined) return;
+      style = { cornerRadius };
     } else {
       const parsed = this.parseFramePaint(field, value, valueLocation);
       if (!parsed) {

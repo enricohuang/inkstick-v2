@@ -342,6 +342,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       mainframes: textCapabilities.mainframes,
       pageBorders: textCapabilities.pageBorders,
       responsiveColors: textCapabilities.responsiveColors,
+      namedSkins: textCapabilities.namedSkins,
       colorModes: textCapabilities.colorModes,
       sequenceExecutions: textCapabilities.sequenceExecutions,
       sequenceFragmentViews: textCapabilities.sequenceFragmentViews,

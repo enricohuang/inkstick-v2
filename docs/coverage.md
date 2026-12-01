@@ -1003,3 +1003,4 @@ headings, lists, trees, fenced code, rule labels and table cells.
 around the family drawing with body-local coordinates.
 
 [Source catalogs and themes](source-catalogs.md) support supplied theme modules, 44 stock names and theme discovery.
+[Named skins](skins.md) support four bundled palettes, complete local defaults, passive stylesheet fragments, and stylesheet variables.

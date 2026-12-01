@@ -2,6 +2,7 @@ import { componentStyles, styleTargets, timingModes, VisibilitySchema, type Memb
 import { classifierNotations } from './classifier-notations.js';
 import { classifierSymbols, nodeNotations } from './classifier-symbols.js';
 import { preprocessingCapabilities } from './preprocess/index.js';
+import { stockSkinNames } from './preprocess/stock-skins.js';
 import { boundaryPortOwnerShapes } from './registry.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
 import { captionCapabilities } from './text-caption-capabilities.js';
@@ -120,6 +121,14 @@ export const textCapabilities = Object.freeze({
     reference: 'docs/source-configurations.md',
   },
   preprocessing: preprocessingCapabilities,
+  namedSkins: {
+    names: stockSkinNames,
+    syntax: 'skin NAME; <style file="paint.css">',
+    resources: 'Existing include/catalog/library capabilities; passive CSS; optional implicitSkin lookup; local files override bundled names.',
+    variables: 'Case-sensitive --name definitions, var(--name), one immediate expansion within a style element.',
+    canonical: 'Ordinary version-1 style rules, independent of UML profiles and renderers.',
+    reference: 'docs/skins.md',
+  },
   examples,
   structural: [
     'aliases', 'quoted names', 'namespace/package scopes and reopening', 'association end captions and qualifiers',

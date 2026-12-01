@@ -30,3 +30,20 @@ Both drawing styles consume the resulting version-1 style rules.
 [Intake example](../examples/source-styles/intake.ink) ·
 [Studio stylesheet](../examples/source-styles/studio.skin) ·
 [PlantUML Style Evolution](https://plantuml.com/style-evolution)
+
+## Try the four built-in palettes
+
+Write `skin plantuml`, `skin rose`, `skin debug`, or
+`skin sonyxperiadev`. The local `NAME.skin` resource wins when one is
+supplied. The bundled palettes retain measured role colors and
+typography. `plantuml` and `sonyxperiadev` include dark variants.
+Use `skinparam style strictuml` for the strict UML switch.
+
+```sh
+npm run examples -- named-skin-plantuml named-skin-rose named-skin-debug named-skin-sonyxperiadev
+node dist/cli.js render examples/named-skin-sequence.ink --renderer excalidraw -o output/skin-sequence.svg
+```
+
+[Sequence example](../examples/named-skin-sequence.ink) ·
+[PlantUML Style Evolution](https://plantuml.com/style-evolution) ·
+[PlantUML 1.2026.8](https://github.com/plantuml/plantuml/releases/tag/v1.2026.8)

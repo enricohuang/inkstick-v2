@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { createFileImageResolver, createFileIncludeResolver, parseText, render, rendererNames, svgToPng } from '@inkstick/core';
+import { createFileImageResolver, createFileIncludeResolver, parseText, render, rendererNames, svgToPng, textCapabilities } from '@inkstick/core';
 import {
   registeredClassExample, registeredClassifierExample, registeredClassifierSourceExample, registeredClassifierStyleExample,
   registeredDocumentExample, registeredInlineExample, registeredPortExample, registeredQualifierExample, registeredRelationshipExample,
@@ -425,6 +425,10 @@ const exampleEntries = [
     const file = new URL('../examples/source-styles/intake.ink', import.meta.url);
     return parseText(await readFile(file, 'utf8'), { sourceName: fileURLToPath(file), include: createFileIncludeResolver() });
   }],
+  ...textCapabilities.namedSkins.names.map(name => [`named-skin-${name}`, async () => {
+    const source = await readFile(new URL('../examples/named-skin-sequence.ink', import.meta.url), 'utf8');
+    return parseText(source.replace(/^skin rose$/m, `skin ${name}`));
+  }]),
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

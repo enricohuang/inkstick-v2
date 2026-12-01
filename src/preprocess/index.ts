@@ -18,6 +18,7 @@ import { ArchiveError, archiveLimits } from '../archive.js';
 import { CatalogError, catalogLimits, combineSourceCatalogs, type SourceCatalog } from './catalog.js';
 import { themeTarget } from './theme-target.js';
 import { builtinThemeCatalog, builtinThemeNames } from './stock-themes.js';
+import { bundledSkin, stockSkinNames } from './stock-skins.js';
 import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegistryBytes } from '../fonts.js';
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
@@ -295,11 +296,14 @@ function* expand(
           location, trace, 'text-unsupported', 'Provide the resource through the configured include resolver, catalog or imported library.');
       }
       const implicit = index < 0;
+      const bundled = !resource && !implicit && kind === 'skin' ? bundledSkin(target.slice(0, -5)) : undefined;
+      resource ??= bundled;
       if (!resource) {
         if (implicit) continue;
         failure(`Style ${target} was not found.`, location, trace,
           kind === 'skin' || options.include || options.catalog || libraries.hasLibraries ? 'text-syntax' : 'text-unsupported',
           target === 'strictuml.skin' ? 'Use skinparam style strictuml for strict UML notation, or provide a complete local strictuml.skin.'
+            : kind === 'skin' ? `Built-in skins: ${stockSkinNames.join(', ')}. Names are case-sensitive. Supply custom skins through an include resolver.`
             : 'Provide the stylesheet through a source catalog, include resolver or imported archive.');
       }
       if (!Object.hasOwn(sources, resource.id)) inputSize += resource.source.length;
@@ -314,7 +318,7 @@ function* expand(
         /^\s*(?:!|@(?:start|end)uml\b)/i.test(line.raw) || kind === 'skin' && /^\s*<\/?style\b/i.test(line.raw));
       if (illegal) failure('A style file must contain raw CSS declarations.', illegal.location, [],
         'text-syntax', 'Remove diagram wrappers and preprocessing directives. Supply variables through CSS --name declarations.');
-      if (kind === 'skin') {
+      if (kind === 'skin' && !bundled) {
         const missing = missingSkinDefaults(resource.source);
         if (missing.length) failure(`A named skin needs complete root defaults: missing ${missing.join(', ')}.`, location, trace,
           'text-syntax', 'Define these root properties, or load a partial stylesheet with <style file="...">.');
