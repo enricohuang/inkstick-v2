@@ -51,3 +51,18 @@ npm run examples -- object-default-font-size
 ```
 
 [Runnable Object caption sizes](../examples/object-default-font-size.ink) · [PlantUML Object, Map table](https://plantuml.com/object-diagram)
+
+## Set Description and Package caption sizes
+
+`DefaultFontSize` sets ordinary captions in Component, Deployment, Use
+Case and Package source. The ordinary numeric size also supplies
+Description and Package stereotype captions. A qualified
+`DefaultFontSize<<Checked>>` affects the matching stencil name and its
+stereotype. When a Class sheet mixes boxed classifiers and Description
+stencils, each element uses the fallback for its own notation.
+
+```sh
+npm run examples -- description-default-font-size
+```
+
+[Runnable Deployment caption sizes](../examples/description-default-font-size.ink) · [PlantUML Deployment, Declaring element](https://plantuml.com/deployment-diagram)

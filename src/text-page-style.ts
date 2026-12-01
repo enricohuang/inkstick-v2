@@ -129,7 +129,7 @@ const legacyClassSizeName = 'class(?:attribute|stereotype)?fontsize';
 const legacyClassSizeKey = new RegExp(`^${legacyClassSizeName}$`);
 const flatLegacyClassSize = new RegExp(String.raw`^skinparam(?:locked)?\s+(${legacyClassSizeName})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const workflowDefaultSizeParts = ['node-header', 'node-member', 'node-stereotype', 'edge', 'note'] as const;
-type GraphSizeFamily = 'class' | 'object';
+type GraphSizeFamily = 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case';
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
 const isSwimlaneSizing = (key: string): key is SwimlaneSizingKey => key === 'swimlanewidth' || key === 'swimlanewraptitlewidth';
@@ -3742,6 +3742,15 @@ export class TextPageStyles {
       ...(stereotype !== undefined && { stereotype, stereotypeCase: 'insensitive' as const }) };
     const rules = (['node-header', 'node-member', 'qualifier', 'edge', 'port', 'note'] as const).map(target =>
       this.recordRoleStyle({ selector: { target, ...scope }, style: { text: parsed.text } } as StyleRule, origin, valueLocation));
+    // Description stencils use the ordinary normalized size for their
+    // stereotype as well as the name. A mixed sheet can have this
+    // consumer and the raw boxed-classifier fallback on the same line.
+    // PlantUML 1.2026.8, “Declaring element” in Deployment.
+    // https://plantuml.com/deployment-diagram
+    rules.push(this.recordRoleStyle({
+      selector: { target: 'node-stereotype', excludeKinds: [...boxedClassifierKinds], ...scope },
+      style: { text: parsed.text },
+    }, origin, valueLocation));
     if (stereotype === undefined) {
       // PlantUML Skinparam, “Font color, name and size”. In 1.2026.8 the
       // classifier stereotype reads the raw unsigned value. Ordinary
