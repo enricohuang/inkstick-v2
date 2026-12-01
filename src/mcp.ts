@@ -324,6 +324,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         reference: 'docs/document-sets.md',
       },
       graphNotation: umlVersion ? selectedGraph : notation,
+      fontSizes: textCapabilities.fontSizes,
+      fontConsumers: textCapabilities.fontConsumers,
       associationQualifiers: textCapabilities.associationQualifiers,
       graph: {
         classifierNotation: textCapabilities.classifierNotations,

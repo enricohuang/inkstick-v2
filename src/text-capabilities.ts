@@ -186,6 +186,23 @@ export const textCapabilities = Object.freeze({
     reference: 'docs/graph-layout-options.md#share-measured-classifier-body-widths',
     evidence: 'examples/source-uniform-classifier-width.ink',
   },
+  fontSizes: {
+    canonical: 'TextStyle.size is a finite nonnegative logical-pixel number through 2147483647. Fractional sizes retain their precision. Zero retains caption data and suppresses the glyph ink.',
+    source: 'Ordinary FontSize reads the ASCII digits together and uses 14 without digits. Legacy DefaultFontSize supplies boxed classifier stereotypes from raw unsigned text or uses 12. Stencil stereotypes use ordinary normalized values. Document captions retain their own sizes.',
+    inline: 'Use unsigned integers in <size:N> and <font size="N">. An unsupported <size:…> token is literal. An unsupported font size attribute leaves the caption at its inherited size.',
+    diagnostics: 'The renderer consumes winning font sizes on their caption roles. Active compact overflows produce located syntax diagnostics. Unconsumed or replaced declarations warn. Export geometry budgets also apply.',
+    reference: 'docs/font-sizes.md',
+  },
+  fontConsumers: {
+    aliases: ['ObjectAttributeFont*', 'ActivityDiamondFont*', 'PartitionFont*', 'SwimlaneTitleFont*', 'SequenceStereotypeFont*'],
+    properties: ['Color', 'Name', 'Size', 'Style'],
+    canonical: 'Ordered style rules select existing headerTextStyle, memberTextStyle and stereotype caption roles. Workflow selectors can distinguish lane and partition headings.',
+    workflowScope: ['lane', 'partition'],
+    source: 'Object attributes and headings share their font aliases. Activity diamond settings select modern predicates. Partition and SwimlaneTitle choose local and arranged headings. SequenceStereotype selects participant stereotype captions.',
+    css: 'The workflow partition and swimlane roles select their own heading and container. Ordered style rules keep caption styles independent from the node and connector semantics.',
+    reference: 'docs/font-consumers.md',
+    evidence: 'examples/workflow-boundary-fonts.ink',
+  },
   anonymousInterfaces: {
     fields: ['interfaceNotation', 'labelPresentation'],
     source: ['Reader ()- Owner', 'Owner -() Reader'],

@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { classifierNotations, classifierSymbols, compileText, MemberPresentationSchema, MemberSchema, nodeNotations, parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
+import { classifierNotations, classifierSymbols, compileText, MemberPresentationSchema, MemberSchema, nodeNotations, parseRichText, parseText, sourceLanguage, textCapabilities, textDiagramTypes, validate } from '@inkstick/core';
 
 const entry = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
 const client = new Client({ name: 'text-capability-inventory', version: '1.0.0' });
@@ -166,4 +166,31 @@ test('member glyph, reception and end caption capabilities reach both live disco
   const qualified = await example('association-qualifiers.ink');
   assert.deepEqual([qualified.edges[0].sourceQualifierLabel, qualified.edges[0].targetQualifierLabel],
     ['bay: BayCode', 'dispatch window']);
+});
+
+test('font size and consumer discovery matches the schema, inline reader and examples', async () => {
+  const { fontSizes, fontConsumers } = textCapabilities;
+  assert.deepEqual(fontConsumers.properties, ['Color', 'Name', 'Size', 'Style']);
+  assert.deepEqual(fontConsumers.workflowScope, ['lane', 'partition']);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const field of ['fontSizes', 'fontConsumers']) {
+      assert.deepEqual(structuredContent[field], textCapabilities[field]);
+      assert.deepEqual(structuredContent.text[field], textCapabilities[field]);
+    }
+  }
+  for (const topic of [fontSizes, fontConsumers]) await access(new URL('../' + topic.reference, import.meta.url));
+  for (const [size, accepted] of [[0, true], [23.5, true], [2147483647, true], [2147483648, false]]) {
+    assert.equal(validate({ type: 'class', nodes: [{ id: 'Parcel', kind: 'class', style: { text: { size } } }] }).ok, accepted);
+  }
+  assert.equal(parseRichText('<size:23>Parcel</size>').runs[0].style.size, 23);
+  assert.equal(parseRichText('<size:23.5>Parcel</size>').runs[0].text, '<size:23.5>Parcel</size>');
+  for (const [name, target] of [
+    ['workflow-boundary-fonts.ink', 'node-header'], ['source-activity-diamond-font.ink', 'node-header'],
+    ['object-caption-fonts.ink', 'node-member'], ['source-sequence-stereotype-fonts.ink', 'participant-stereotype'],
+  ]) {
+    const source = await readFile(new URL('../examples/' + name, import.meta.url), 'utf8');
+    const diagram = parseText(source);
+    assert.ok(diagram.styleRules.some(rule => rule.selector.target === target && rule.style.text));
+  }
 });
