@@ -1,5 +1,6 @@
 import { componentStyles, styleTargets, timingModes } from './model.js';
 import { preprocessingCapabilities } from './preprocess/index.js';
+import { boundaryPortOwnerShapes } from './registry.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
 
 const examples = {
@@ -95,13 +96,22 @@ export const textCapabilities = Object.freeze({
   structural: [
     'aliases', 'quoted names', 'namespace/package scopes and reopening', 'association end captions and qualifiers',
     'classifier members and visibility', 'Object slots, ordered map entries and JSON panels', 'interface circles and association diamonds',
-    'port declarations and owned connector ends', 'stereotype labels and spots',
+    'port declarations and owned connector ends', 'visual boundary anchors and routes', 'stereotype labels and spots',
     'Class and description links', 'stereotype-qualified and named appearance rules',
   ],
   associationAttachments: {
     source: '(Sender, Receiver) .. Box : optional caption',
     canonical: 'associationAttachment refers to the displayed box. A formal association-class may also bind to the path.',
     reference: 'docs/association-boxes.md',
+  },
+  boundaryPorts: {
+    owners: boundaryPortOwnerShapes,
+    source: 'Use port, portin or portout inside a supported container. Use the alias in an arrow or note. With a namespace separator, use the full owner path and quote doubled-colon operands.',
+    canonical: 'ports[].notation: boundary selects a presentation anchor. Use owner.port in a view-connection or annotation. UML Ports retain their own owner and edition rules.',
+    contexts: 'Native Class, Object and State sources require allowmixing before the first relevant description or port declaration. Class and Object member rows can contain literal port declarations. Explicit diagram headers select their canonical view.',
+    rendering: 'Both backends measure captions, align squares to the drawn boundaries and use the inner face for contained elements. Hidden Package frames preserve the anchors and their routing.',
+    gaps: ['typed formal Ports and resolved ConnectorEnds in compact source', 'additional source-family combinations', 'native pixel equivalence'],
+    reference: 'docs/boundary-ports.md',
   },
   state: [
     'scoped initial/final/history symbols', 'composite states', 'trigger/guard/effect transitions',

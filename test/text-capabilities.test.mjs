@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
@@ -51,4 +51,22 @@ test('the SDK and live MCP discover source defaults and use documented empty and
   assert.deepEqual(live.input.diagnosticView, { kind: result.diagnosticViews.kind });
   assert.equal(live.input.emptyView, true);
   assert.equal(compileText('testdot invalid').ok, false);
+});
+
+test('boundary anchor discovery remains available in legacy and modern profiles', async () => {
+  const descriptor = textCapabilities.boundaryPorts;
+  await access(new URL('../' + descriptor.reference, import.meta.url));
+  const source = await readFile(new URL('../examples/boundary-intake-review.ink', import.meta.url), 'utf8');
+  for (const umlVersion of ['1.4', '1.5', '2.5.1']) {
+    const { text } = (await notations({ umlVersion })).structuredContent;
+    assert.deepEqual(text.boundaryPorts, descriptor);
+    assert.ok(text.structural.includes('visual boundary anchors and routes'));
+    assert.equal(text.structural.includes('port declarations and owned connector ends'), umlVersion === '2.5.1');
+    const model = parseText(source.replace('@startuml', `@startuml\numl ${umlVersion}`));
+    assert.equal(model.umlVersion, umlVersion);
+    const owner = model.nodes.find(node => node.id === 'ReviewArea');
+    assert.ok(descriptor.owners.includes(owner.descriptionShape));
+    assert.equal(owner.ports[0].notation, 'boundary');
+    assert.equal(model.edges[0].kind, 'view-connection');
+  }
 });

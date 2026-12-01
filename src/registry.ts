@@ -14,15 +14,16 @@ export function isWorkflowFlow(kind: RelationKind): kind is typeof activityFlows
 }
 export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'database', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
-const boundaryPortShapes: ReadonlySet<NonNullable<DiagramNode['descriptionShape']>> = new Set([
-  'action', 'artifact', 'card', 'cloud', 'database', 'file', 'folder', 'frame',
-  'hexagon', 'package', 'process', 'queue', 'rectangle', 'stack', 'storage',
-]);
+export const boundaryPortOwnerShapes = Object.freeze([
+  'package', 'rectangle', 'cloud', 'folder', 'card', 'database', 'artifact', 'frame',
+  'file', 'queue', 'storage', 'stack', 'hexagon', 'action', 'process',
+] as const satisfies readonly NonNullable<DiagramNode['descriptionShape']>[]);
+const boundaryPortShapes: ReadonlySet<NonNullable<DiagramNode['descriptionShape']>> = new Set(boundaryPortOwnerShapes);
 
 /** PlantUML Deployment, “Port [port, portin, portout]”. The named
  * attachment points extend to visual stencils. Shape registration
  * determines which owners have a presentation boundary.
- * https://plantuml.com/deployment-diagram */
+ * https://plantuml.com/deployment-diagram#76402ab93d6541bf */
 export function isBoundaryPortOwner({ kind, descriptionShape }: Pick<DiagramNode, 'kind' | 'descriptionShape'>): boolean {
   return kind === 'package' || kind === 'artifact' || descriptionShape !== undefined && boundaryPortShapes.has(descriptionShape);
 }
