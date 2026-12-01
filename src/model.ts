@@ -65,6 +65,9 @@ export type Visibility = z.infer<typeof VisibilitySchema>;
 const visibilityIconPaint = z.lazy(() => FrameStyleSchema).optional();
 
 export const MemberPresentationSchema = z.strictObject({
+  /** Information Engineering marker printed beside a member row. */
+  mandatory: z.boolean().optional(),
+  mandatoryIconStyle: visibilityIconPaint,
   display: text.optional(),
   literalPrefix: z.boolean().optional(),
   displayKind: z.enum(['field', 'method']).optional(),

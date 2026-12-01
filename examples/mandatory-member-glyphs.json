@@ -1,0 +1,21 @@
+{
+  "type": "class",
+  "title": "Receiving seal register",
+  "visibilityIcons": { "size": 16, "styles": { "mandatory": { "background": "plum" } } },
+  "nodes": [
+    {
+      "id": "Register", "kind": "class", "classifierNotation": "entity",
+      "link": { "href": "https://example.org/receiving" },
+      "attributes": [
+        { "name": "sealNumber", "type": "String", "mandatory": true, "multiplicity": "1" },
+        { "name": "warehouse", "visibility": "protected", "mandatory": true, "mandatoryIconStyle": { "color": "navy", "width": 3 } },
+        { "name": "deliveryNote", "visibility": "public" }
+      ]
+    },
+    {
+      "id": "Log", "kind": "class", "visibilityIcons": { "size": 0 },
+      "attributes": [{ "name": "entry", "mandatory": true }]
+    }
+  ],
+  "edges": [{ "from": "Register", "to": "Log", "kind": "dependency", "label": "record seal" }]
+}

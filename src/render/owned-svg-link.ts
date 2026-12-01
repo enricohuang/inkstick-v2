@@ -16,7 +16,8 @@ export function linkOwnedSvg(body: string, { href, tooltip }: Hyperlink, target 
     if (element.localName === 'a' || element.getAttribute('data-inline-tooltip') === 'true') return;
     // A visibility glyph is a single paint surface. Keep its metadata and
     // all of its fill and outline primitives under the same owner anchor.
-    const visibilityGlyph = element.localName === 'g' && element.hasAttribute('data-visibility-icon');
+    const visibilityGlyph = element.localName === 'g' &&
+      (element.hasAttribute('data-visibility-icon') || element.hasAttribute('data-mandatory-icon'));
     if (!visibilityGlyph && !linkable.has(element.localName ?? '')) {
       for (const child of children(element)) visit(child);
       return;

@@ -10,6 +10,16 @@ export function memberVisibility(member: Member): Visibility | undefined {
   return typeof member === 'string' ? visibilityPrefixes.get(member[0] ?? '') : member.visibility;
 }
 
+/** PlantUML Information Engineering “Entities” uses a single leading
+ * star on a mandatory row. A double star can start a Creole caption.
+ * The drawing flag is separate from UML Property multiplicity.
+ * https://plantuml.com/ie-diagram */
+export function memberMandatory(member: Member): boolean {
+  return typeof member === 'string'
+    ? member.startsWith('*') && !member.startsWith('**') && Boolean(member.slice(1).trim())
+    : member.mandatory === true;
+}
+
 /** An Object slot can look like a method while retaining its Property
  * or Slot identity. UML 2.5.1 §§9.2.4.1 and 9.9.20 describe the separate
  * classifier compartments and the connection to the defining feature.

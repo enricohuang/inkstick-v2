@@ -1,13 +1,13 @@
 import { hasRichBlock } from '../rich-blocks.js';
 import { withTextAppearance } from '../text-appearance.js';
-import { compartmentMemberEntries, displayedBodyMember, memberDisplaysMethod, memberLine, memberVisibility, visibilitySymbols } from '../members.js';
+import { compartmentMemberEntries, displayedBodyMember, memberDisplaysMethod, memberLine, memberMandatory, memberSelectorOwner, memberVisibility, visibilitySymbols } from '../members.js';
 import type { DiagramNode, GraphDiagram, Hyperlink, Member, MemberCompartment, TextStyle, Visibility } from '../model.js';
 import { escapeRichLiteral } from '../rich-text.js';
 import type { DrawingSurface } from './canvas.js';
 import { LINE_HEIGHT, measureCaptionRows, type TextMetrics } from './text.js';
 import { visibleMember, type ClassifierView } from './classifier-view.js';
 import { measureStyledCaption, type StyledCaptionRow } from './styled-caption.js';
-import { drawVisibilityGlyph, visibilityGlyph, type VisibilityGlyph } from './visibility-glyph.js';
+import { drawVisibilityGlyph, mandatoryGlyph, visibilityGlyph, type VisibilityGlyph } from './visibility-glyph.js';
 
 export interface MeasuredMember extends StyledCaptionRow {
   key: string;
@@ -32,6 +32,7 @@ interface MemberCompartments {
 export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, text: TextMetrics, typography?: TextStyle,
   view?: ClassifierView): MemberCompartments {
   const iconSize = node.visibilityIcons?.size ?? diagram.visibilityIcons?.size ?? (text.terminal ? 6 : 10);
+  const allowsMandatory = memberSelectorOwner(node);
   const measure = (member: Member, key: string, operation: boolean, localStyle?: TextStyle): MeasuredMember[] => {
     const line = memberLine(member, operation);
     const authored = typeof member === 'object' ? member : undefined;
@@ -42,16 +43,21 @@ export function measureCompartments(node: DiagramNode, diagram: GraphDiagram, te
     // display row consumes its marker as caption syntax instead.
     const visibility = blockSource && !authored ? undefined : memberVisibility(member);
     const method = memberDisplaysMethod(member, operation, node);
-    const glyph = visibility && !text.terminal ? visibilityGlyph(visibility, method, {
-      'data-member-kind': method ? 'operation' : 'attribute', 'data-member-owner': node.id, 'data-member-key': key,
-    }, diagram.visibilityIcons, node.visibilityIcons, authored?.visibilityIconStyle) : undefined;
-    const terminalIcon = visibility && text.terminal && iconSize ? { visibility, size: iconSize } : undefined;
+    const mandatory = allowsMandatory && memberMandatory(member);
+    const glyphAddress = { 'data-member-kind': method ? 'operation' : 'attribute', 'data-member-owner': node.id, 'data-member-key': key };
+    const glyph = text.terminal ? undefined : mandatory ? mandatoryGlyph(iconSize, glyphAddress,
+      diagram.visibilityIcons?.styles?.mandatory, node.visibilityIcons?.styles?.mandatory, authored?.mandatoryIconStyle)
+      : visibility ? visibilityGlyph(visibility, method, glyphAddress, diagram.visibilityIcons, node.visibilityIcons, authored?.visibilityIconStyle) : undefined;
+    const terminalIcon = !mandatory && visibility && text.terminal && iconSize ? { visibility, size: iconSize } : undefined;
     const symbol = visibility && visibilitySymbols[visibility];
     const hasSymbol = symbol && (line.text.startsWith(symbol) || visibility === 'private' && line.text.startsWith('−'));
-    let label = line.text;
-    if (!literalPrefix && hasSymbol && (glyph || terminalIcon)) label = line.text.slice(1).trimStart();
-    else if (hasSymbol && visibility === 'private' && authored && authored.display === undefined && !text.terminal) label = '−' + line.text.slice(1);
-    else if (diagram.textFormat === 'creole' && (literalPrefix || visibility) && /^[#~]/.test(label))
+    const printMinus = hasSymbol && visibility === 'private' && authored && authored.display === undefined && !text.terminal;
+    let label = printMinus ? '−' + line.text.slice(1) : line.text;
+    if (mandatory) {
+      if (!authored) label = label.slice(1).trimStart();
+      if (!glyph) label = (diagram.textFormat === 'creole' ? escapeRichLiteral('*') : '*') + label;
+    } else if (!literalPrefix && hasSymbol && (glyph || terminalIcon)) label = line.text.slice(1).trimStart();
+    if (diagram.textFormat === 'creole' && (literalPrefix || visibility) && /^[#~]/.test(label))
       label = escapeRichLiteral(label[0]!) + label.slice(1);
     const emphasis = { italic: line.italic, underline: line.underline };
     const style = localStyle && !text.terminal ? withTextAppearance(typography, localStyle) : typography;

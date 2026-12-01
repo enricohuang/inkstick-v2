@@ -11,6 +11,9 @@ prints the visibility symbol. Set `visibilityIconStyle` on an individual
 row for a custom outline or fill. A wrapped row shows its glyph once.
 Member notes and relationships use the measured row height.
 
+[Mandatory member markers](mandatory-member-glyphs.md) use the same
+row geometry with a separate dot and palette.
+
 ```sh
 npm run examples -- member-visibility-glyphs
 ```

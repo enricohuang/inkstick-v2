@@ -1,7 +1,7 @@
 import { nodeNotation } from './classifier-symbols.js';
 import { descriptionShapeOf } from './description-shapes.js';
 import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, VisibilityIcons } from './model.js';
-import { visibilitySymbols } from './members.js';
+import { memberEntries, memberMandatory, memberSelectorOwner, visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
 import { mergeStyles } from './style-merge.js';
@@ -103,7 +103,7 @@ const visibilityKinds = Object.keys(visibilitySymbols) as (keyof typeof visibili
  * https://www.omg.org/spec/UML/2.5.1/PDF
  * https://plantuml.com/style-evolution */
 export function resolveVisibilityIcons(diagram: StyleEnvironment, subject: Omit<StyleSubject, 'target' | 'visibility'>,
-  iconRules: readonly StyleRule[], defaults?: VisibilityIcons, local?: VisibilityIcons): VisibilityIcons | undefined {
+  iconRules: readonly StyleRule[], defaults?: VisibilityIcons, local?: VisibilityIcons, mandatory = false): VisibilityIcons | undefined {
   if (!iconRules.length && !defaults && !local) return;
   const styles: NonNullable<VisibilityIcons['styles']> = { ...defaults?.styles, ...local?.styles };
   for (const visibility of visibilityKinds) {
@@ -111,6 +111,14 @@ export function resolveVisibilityIcons(diagram: StyleEnvironment, subject: Omit<
     recordStyleSelection(diagram, { ...subject, visibility, target: 'visibility-icon' }, rules);
     const paint = mergeStyles([defaults?.styles?.[visibility], ...rules.map(rule => rule.style), local?.styles?.[visibility]]);
     if (paint) styles[visibility] = paint;
+  }
+  if (mandatory || styles.mandatory) {
+    // General icon paints can affect the IE dot. A UML visibility
+    // selector continues to match its named visibility glyph alone.
+    const rules = matchingStyleRules(iconRules, subject);
+    recordStyleSelection(diagram, { ...subject, target: 'visibility-icon' }, rules);
+    const paint = mergeStyles([defaults?.styles?.mandatory, ...rules.map(rule => rule.style), local?.styles?.mandatory]);
+    if (paint) styles.mandatory = paint;
   }
   return { ...defaults, ...local, ...(Object.keys(styles).length && { styles }) };
 }
@@ -128,6 +136,7 @@ export function styleMemberVisibility(diagram: GraphDiagram, node: DiagramNode, 
   const subject = { id: node.id, kind: node.kind, descriptionShape: descriptionShapeOf(node),
     notation: notation === 'classifier-box' || notation === 'object-map' ? notation : undefined,
     stereotype: stereotypes, stereotypeOrder: stereotypes, styleClasses: node.styleClasses } as const;
-  const icons = resolveVisibilityIcons(diagram, subject, iconRules, diagram.visibilityIcons, node.visibilityIcons);
+  const mandatory = memberSelectorOwner(node) && memberEntries(node).some(({ member }) => memberMandatory(member));
+  const icons = resolveVisibilityIcons(diagram, subject, iconRules, diagram.visibilityIcons, node.visibilityIcons, mandatory);
   return icons ? { ...node, visibilityIcons: icons } : node;
 }

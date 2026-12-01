@@ -1106,6 +1106,12 @@
                     {
                       "type": "object",
                       "properties": {
+                        "mandatory": {
+                          "type": "boolean"
+                        },
+                        "mandatoryIconStyle": {
+                          "$ref": "#/$defs/FrameStyle"
+                        },
                         "display": {
                           "type": "string",
                           "maxLength": 8000
@@ -1186,6 +1192,12 @@
                     {
                       "type": "object",
                       "properties": {
+                        "mandatory": {
+                          "type": "boolean"
+                        },
+                        "mandatoryIconStyle": {
+                          "$ref": "#/$defs/FrameStyle"
+                        },
                         "display": {
                           "type": "string",
                           "maxLength": 8000
@@ -1278,6 +1290,12 @@
                 "additionalProperties": {
                   "type": "object",
                   "properties": {
+                    "mandatory": {
+                      "type": "boolean"
+                    },
+                    "mandatoryIconStyle": {
+                      "$ref": "#/$defs/FrameStyle"
+                    },
                     "display": {
                       "type": "string",
                       "maxLength": 8000
@@ -12982,6 +13000,12 @@
                       {
                         "type": "object",
                         "properties": {
+                          "mandatory": {
+                            "type": "boolean"
+                          },
+                          "mandatoryIconStyle": {
+                            "$ref": "#/$defs/FrameStyle"
+                          },
                           "display": {
                             "type": "string",
                             "maxLength": 8000
@@ -13072,6 +13096,12 @@
                       {
                         "type": "object",
                         "properties": {
+                          "mandatory": {
+                            "type": "boolean"
+                          },
+                          "mandatoryIconStyle": {
+                            "$ref": "#/$defs/FrameStyle"
+                          },
                           "display": {
                             "type": "string",
                             "maxLength": 8000
@@ -13163,6 +13193,12 @@
                   "presentation": {
                     "type": "object",
                     "properties": {
+                      "mandatory": {
+                        "type": "boolean"
+                      },
+                      "mandatoryIconStyle": {
+                        "$ref": "#/$defs/FrameStyle"
+                      },
                       "display": {
                         "type": "string",
                         "maxLength": 8000

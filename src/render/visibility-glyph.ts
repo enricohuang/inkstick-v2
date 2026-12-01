@@ -36,6 +36,18 @@ export function visibilityGlyph(visibility: Visibility, filled: boolean, metadat
     metadata: { 'data-visibility-icon': visibility, ...metadata } };
 }
 
+/** PlantUML Information Engineering, “Entities”, puts the mandatory
+ * dot in the same measured row gutter as member visibility artwork.
+ * https://plantuml.com/ie-diagram */
+export function mandatoryGlyph(size: number, metadata: VisibilityGlyph['metadata'], defaults?: FrameStyle, local?: FrameStyle,
+  paint?: FrameStyle): VisibilityGlyph | undefined {
+  if (size === 0) return;
+  const diameter = Math.max(1, size - 4);
+  const style = mergeStyles([{ color: '#000000', background: '#000000', fill: 'solid', width: 1, roughness: .35 }, defaults, local, paint])!;
+  return { shape: 'circle', width: diameter, height: diameter, envelope: Math.max(size, diameter) + (style.width ?? 1), style,
+    metadata: { 'data-mandatory-icon': 'true', ...metadata } };
+}
+
 export function drawVisibilityGlyph(canvas: DrawingSurface, glyph: VisibilityGlyph, x: number, centerY: number, key: string): void {
   const { shape, width, height, envelope, style, metadata } = glyph;
   const centerX = x + envelope / 2;
