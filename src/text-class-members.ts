@@ -38,7 +38,7 @@ interface MarkedMember extends LoweredMember {
   displayKind: 'method' | 'field';
 }
 
-function memberParts(row: string, displayKinds = false) {
+function memberParts(row: string, displayKinds: false | 'any-case' | 'lowercase' = false) {
   const modifiers = new Set<string>();
   // Public PlantUML Class guide, “Static and abstract”. These modifiers affect
   // the authored member row; the renderer receives parsed presentation flags.
@@ -49,9 +49,13 @@ function memberParts(row: string, displayKinds = false) {
   const parts: string[] = [];
   let from = 0;
   for (const match of maskDisplayPunctuation(row).matchAll(tokens)) {
+    const authored = match[1]!;
+    const lower = authored.toLowerCase();
+    if (displayKinds === 'lowercase' && (lower === 'field' || lower === 'method') && authored !== lower) continue;
     parts.push(row.slice(from, match.index));
     from = match.index + match[0].length;
-    modifiers.add(match[1]!.toLowerCase());
+    if (displayKinds === 'lowercase') from += /^\s*/.exec(row.slice(from))![0].length;
+    modifiers.add(lower);
   }
   const text = (parts.join('') + row.slice(from)).trim();
   return { text, modifiers };
@@ -89,6 +93,40 @@ export function lowerClassMember(row: string): LoweredMember {
   return { field: member?.parameters === undefined ? 'attributes' : 'operations', member: member ?? row };
 }
 
+/** PlantUML Class “Defining fields and methods” gives the lowercase
+ * method modifier priority. Object “Adding fields” keeps the caption
+ * in a slot even when it uses a method glyph. UML 2.5.1 §9.9.20
+ * distinguishes the slot from its defining feature.
+ * https://plantuml.com/class-diagram
+ * https://plantuml.com/object-diagram
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function lowerExplicitMember(row: string, objectSlot: boolean): MarkedMember | undefined {
+  if (!row.includes('{field}') && !row.includes('{method}')) return;
+  const { text, modifiers } = memberParts(row, 'lowercase');
+  const asField = modifiers.has('field'), method = modifiers.has('method');
+  if ((!asField && !method) || !text || memberMandatory(text)) return;
+  const displayKind = method ? 'method' : 'field';
+  const field = method && !objectSlot ? 'operations' : 'attributes';
+  const typed = structuredMember(text, modifiers);
+  const hasSignature = maskDisplayPunctuation(text).includes('(');
+  const parsedVisibility = visibility[text[0]!];
+  let member: StructuredMember;
+  if (!typed || !method && typed.parameters !== undefined) {
+    member = { name: text, display: text, ...(parsedVisibility && { visibility: parsedVisibility }), ...modifierPresentation(modifiers) };
+  } else {
+    const { parameters, ...slot } = typed;
+    member = field === 'operations' ? {
+      ...slot, parameters: parameters ?? [], ...(parameters === undefined && { display: text }),
+    } : slot;
+  }
+  if (objectSlot) {
+    member.display = text;
+    member.displayKind = displayKind;
+    if (method && (asField || !hasSignature)) member.filterAsField = true;
+  }
+  return { field, member, caption: text, displayKind };
+}
+
 /** PlantUML Information Engineering “Entities” places the marker before
  * the actual member spelling. Class modifier tokens can precede the
  * marker and a later visibility-looking prefix is part of the caption.
@@ -97,7 +135,7 @@ export function lowerClassMember(row: string): LoweredMember {
  * https://plantuml.com/class-diagram */
 export function lowerMarkedMember(row: string, objectSlot: boolean, link?: Hyperlink): MarkedMember | undefined {
   if (!row.includes('*')) return;
-  const { text, modifiers } = memberParts(row, true);
+  const { text, modifiers } = memberParts(row, 'any-case');
   const mandatory = memberMandatory(text);
   const leadingVisibility = visibility[text[0]!];
   if (!mandatory && !(leadingVisibility && text.slice(1).trimStart().startsWith('*'))) return;
@@ -125,7 +163,7 @@ export function lowerMarkedMember(row: string, objectSlot: boolean, link?: Hyper
  * "Adding fields". https://plantuml.com/class-diagram
  * https://plantuml.com/object-diagram */
 export function lowerLinkedClassMember(row: string, link: Hyperlink, objectSlot: boolean): LoweredMember {
-  const { text, modifiers } = memberParts(row, true);
+  const { text, modifiers } = memberParts(row, 'any-case');
   const display = text || row;
   const member = structuredMember(text, modifiers, true);
   const method = modifiers.has('method') || (!modifiers.has('field') && maskDisplayPunctuation(text).includes('('));

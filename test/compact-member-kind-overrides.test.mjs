@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { compileText, parseText, render, rendererNames } from '@inkstick/core';
+
+test('lowercase kind modifiers preserve the written caption and choose its compartment', () => {
+  for (const kind of ['class', 'interface']) {
+    const model = parseText(`${kind} Station {\n  {field} +onReceipt()\n  {method} -prepare\n  {method}{field} #validate()\n}`);
+    const [node] = model.nodes;
+    assert.deepEqual(node.attributes, [{ name: '+onReceipt()', display: '+onReceipt()', visibility: 'public' }]);
+    assert.deepEqual(node.operations, [
+      { name: 'prepare', display: '-prepare', visibility: 'private', parameters: [] },
+      { name: 'validate', visibility: 'protected', parameters: [] },
+    ]);
+  }
+});
+
+test('enumeration literals retain raw source and structured display roles; custom sections retain addresses', () => {
+  const model = parseText('enum Phase {\n  {field} +running()\n  {field}{method} #stopped\n}');
+  assert.deepEqual(model.nodes[0].body, ['{field} +running()', '{field}{method} #stopped']);
+  assert.deepEqual(model.nodes[0].bodyPresentations, {
+    0: { display: '+running()', displayKind: 'field', visibility: 'public' },
+    1: { display: '#stopped', displayKind: 'method', visibility: 'protected' },
+  });
+  const scoped = compileText('enum Phase {\n-- Values --\n  {method} running\n}');
+  assert.equal(scoped.input.nodes[0].memberCompartments[1].rows[0].presentation.displayKind, 'method');
+  assert.equal(scoped.sourceMap['nodes.0.memberCompartments.1.rows.0.presentation'].line, 3);
+});
+
+test('the compact Object example preserves slots and filters the overlapping field roles', async () => {
+  const source = await readFile(new URL('../examples/compact-member-kind-overrides.ink', import.meta.url), 'utf8');
+  const parsed = compileText(source);
+  assert.equal(parsed.ok, true);
+  const [node] = parsed.input.nodes;
+  assert.equal(node.operations.length, 0);
+  for (const index of [0, 1]) {
+    assert.equal(node.attributes[index].displayKind, 'method');
+    assert.equal(node.attributes[index].filterAsField, true);
+    assert.equal(parsed.sourceMap[`nodes.0.attributes.${index}.filterAsField`].line, 4 + index);
+  }
+  for (const renderer of rendererNames) {
+    const { layout } = await render(parsed.input, { renderer });
+    assert.deepEqual(layout.nodes[0].compartments.flat().map(row => row.text), ['flush()']);
+  }
+});

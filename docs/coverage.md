@@ -315,6 +315,8 @@ show reserved header geometry and independently authored ring and glyph paint.
 show ordered heading and compartment controls with stable member addresses.
 [Compact Class member controls](../examples/classifier-member-source.ink)
 show source-ordered filters by visibility, quoted identity, and stereotype.
+[Compact member kind overrides](compact-member-presentation.md)
+show explicit display roles and overlapping Object slot filters.
 [Whole graph element views](../examples/graph-element-views.json)
 show hidden placement and removed relationships with shared semantic data.
 [Compact whole-element controls](../examples/graph-element-source.ink)
