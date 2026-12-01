@@ -119,6 +119,11 @@ For compact Class text, start with [the equivalent source](../examples/class.ink
 Use `class ID` for a declaration and `Specific --|> General` for a
 generalization. Assign a separate display label with `class "Display" as ID`.
 
+After a Class or Object owner has appeared, write `Reader ()- Owner`
+or `Owner --() Reader` for a separate Interface occurrence. Use a
+named `circle` when other relationships need to share the identity.
+[Anonymous Interface stems](lollipop-reading.md) · [PlantUML Class, Lollipop interface](https://plantuml.com/class-diagram)
+
 Keep member rows in written order with compact section separators or the
 canonical `memberCompartments` field. A note can select a field or overload
 with `attachment.member`. A relationship can select a displayed row with

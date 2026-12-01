@@ -329,6 +329,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
           'display', 'literalPrefix', 'filterAsField', 'displayKind', 'textStyle', 'visibilityIconStyle', 'mandatoryIconStyle',
           'link'] as const satisfies readonly (keyof Exclude<Member, string>)[],
         memberPresentation: textCapabilities.memberPresentation,
+        interfaceNotation: 'A Class Interface with circle notation uses a measured lollipop. A named compact classifier symbol retains its ordinary relationship markers. An anonymous source stem creates a distinct Interface occurrence.',
+        anonymousInterfaces: textCapabilities.anonymousInterfaces,
       },
       text: {
         ...textCapabilities,

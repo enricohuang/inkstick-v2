@@ -452,7 +452,7 @@ the circle or socket and reserve space for its label. See the
 [component interfaces example](../examples/component-interfaces.json).
 Compact text accepts `interface` and `()` declarations for provided
 interfaces. Try the [invoice service](../examples/component-provided.ink).
-Class source can also place a [separate anonymous interface](anonymous-class-interfaces.md)
+Class source can also place a [separate anonymous interface](lollipop-reading.md)
 with a plain stem at an existing owner.
 
 Composite Structure JSON and builders support nested Class, Component and

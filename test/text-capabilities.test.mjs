@@ -84,3 +84,21 @@ test('member presentation discovery connects the SDK schema and live MCP graph c
   assert.ok(model.nodes[0].attributes[0].filterAsField);
   assert.ok(!model.nodes[0].operations.length);
 });
+
+test('anonymous Class interface discovery reports runnable stems in SDK and live MCP', async () => {
+  const descriptor = textCapabilities.anonymousInterfaces;
+  await access(new URL('../' + descriptor.reference, import.meta.url));
+  assert.deepEqual(descriptor.fields, ['interfaceNotation', 'labelPresentation']);
+  for (const umlVersion of ['1.4', '2.5.1']) {
+    const { text, graph } = (await notations({ umlVersion })).structuredContent;
+    assert.deepEqual(text.anonymousInterfaces, descriptor);
+    assert.deepEqual(graph.anonymousInterfaces, descriptor);
+    assert.match(graph.interfaceNotation, /measured lollipop/);
+    for (const stem of descriptor.source) {
+      const model = parseText(`uml ${umlVersion}\nclass Owner\n${stem} : +read`);
+      assert.equal(model.nodes.find(node => node.kind === 'interface').interfaceNotation, 'circle');
+      assert.equal(model.edges[0].kind, 'realization');
+      assert.deepEqual(model.edges[0].labelPresentation, { visibility: 'public' });
+    }
+  }
+});

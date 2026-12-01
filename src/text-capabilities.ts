@@ -96,6 +96,7 @@ export const textCapabilities = Object.freeze({
   structural: [
     'aliases', 'quoted names', 'namespace/package scopes and reopening', 'association end captions and qualifiers',
     'classifier members and visibility', 'Object slots, ordered map entries and JSON panels', 'interface circles and association diamonds',
+    'anonymous class lollipop declarations',
     'port declarations and owned connector ends', 'visual boundary anchors and routes', 'stereotype labels and spots',
     'Class and description links', 'stereotype-qualified and named appearance rules',
   ],
@@ -110,6 +111,14 @@ export const textCapabilities = Object.freeze({
     canonical: 'Use the same presentation fields on member rows, bodyPresentations and literal compartments. Object slots keep their identity. Their glyphs and per-visibility filters can use different roles.',
     source: 'Lowercase {method} takes priority over {field}. Other kind-marker casing leaves parentheses-based inference active and emits a located warning. Escaped visibility signs stay in the caption.',
     reference: 'docs/member-presentation.md',
+  },
+  anonymousInterfaces: {
+    fields: ['interfaceNotation', 'labelPresentation'],
+    source: ['Reader ()- Owner', 'Owner -() Reader'],
+    owners: 'An earlier whole element supplies the client and visual parent. An Object or Map keeps its instance kind. The generated Interface has its own ID for every stem.',
+    captions: 'Written quote marks can appear in the Interface name. Numeric end captions are roles. Visibility prefixes use measured glyphs and separated angle signs stay literal. A single endpoint stereotype is read as a no-op.',
+    boundaries: 'Use plain attached stems in Class views. The reader checks earlier owners and reports disallowed keyword directions, shaft styles, trailing paint and whole-link URLs at their source tokens.',
+    reference: 'docs/lollipop-reading.md',
   },
   boundaryPorts: {
     owners: boundaryPortOwnerShapes,
