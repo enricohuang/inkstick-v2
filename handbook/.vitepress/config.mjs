@@ -1,0 +1,54 @@
+import { defineConfig } from 'vitepress';
+
+const pagesPath = process.env.PAGES_BASE_PATH?.replace(/\/$/, '') ?? '';
+const repository = 'https://github.com/enricohuang/inkstick-v2';
+
+export default defineConfig({
+  title: 'Inkstick',
+  description: 'Learn to author, validate, and render UML diagrams and flowcharts with Inkstick.',
+  base: `${pagesPath}/`,
+  lastUpdated: true,
+  themeConfig: {
+    nav: [
+      { text: 'Quickstart', link: '/quickstart' },
+      { text: 'Diagram coverage', link: '/coverage' },
+    ],
+    sidebar: [
+      {
+        text: 'Get started',
+        items: [
+          { text: 'Handbook', link: '/' },
+          { text: 'Quickstart', link: '/quickstart' },
+          { text: 'Core concepts', link: '/concepts' },
+        ],
+      },
+      {
+        text: 'Write diagrams',
+        items: [
+          { text: 'Text, JSON, and JavaScript', link: '/authoring' },
+          { text: 'Sequence tutorial', link: '/sequence' },
+          { text: 'Diagram coverage', link: '/coverage' },
+        ],
+      },
+      {
+        text: 'Use diagrams',
+        items: [
+          { text: 'Rendering and exports', link: '/exports' },
+          { text: 'CLI, SDK, and MCP', link: '/tools' },
+        ],
+      },
+    ],
+    outline: [2, 3],
+    search: { provider: 'local' },
+    socialLinks: [{ icon: 'github', link: repository }],
+    editLink: {
+      pattern: `${repository}/edit/main/handbook/:path`,
+      text: 'Edit this page on GitHub',
+    },
+    footer: {
+      message: `<a href="${repository}/blob/main/docs/attribution.md">Attribution</a>
+        · <a href="${repository}/blob/main/THIRD_PARTY_NOTICES.md">Third-party notices</a>
+        · <a href="${pagesPath}/site-licenses.txt">Handbook site licenses</a>`,
+    },
+  },
+});

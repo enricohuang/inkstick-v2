@@ -1,0 +1,45 @@
+:root {
+  --vp-c-brand-1: #14665a;
+  --vp-c-brand-2: #0f5b50;
+  --vp-c-brand-3: #104f46;
+  --vp-c-brand-soft: #14665a1a;
+  --vp-home-hero-name-color: var(--vp-c-brand-1);
+}
+
+.dark {
+  --vp-c-brand-1: #7cd3bd;
+  --vp-c-brand-2: #62bca5;
+  --vp-c-brand-3: #115d51;
+  --vp-c-brand-soft: #7cd3bd26;
+}
+
+.VPHome .VPHero {
+  padding-bottom: 24px;
+}
+
+.VPHome .VPHero .main {
+  margin-inline: auto;
+  text-align: center;
+}
+
+.VPHome .VPHero :is(.name, .text, .tagline) {
+  margin-inline: auto;
+}
+
+.VPHome .VPHero .actions {
+  justify-content: center;
+}
+
+.vp-doc .handbook-diagram {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.5rem auto;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+
+.vp-doc .handbook-home {
+  max-width: 720px;
+  margin: 0 auto;
+}

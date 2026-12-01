@@ -3,7 +3,7 @@
 Inkstick is a TypeScript toolkit for authoring UML diagrams and flowcharts
 from compact text, JSON, or JavaScript.
 
-[Browse rendered examples](docs/examples.md) with runnable sources.
+[Read the handbook](https://enricohuang.github.io/inkstick-v2/) · [Browse rendered examples](docs/examples.md)
 
 [<img src="docs/previews/sequence-parcel-pickup.png" alt="Parcel pickup Sequence diagram with four lifelines, numbered messages, a service activation, and branches for approved and expired codes" width="720">](docs/previews/sequence-parcel-pickup.png)
 
@@ -20,6 +20,9 @@ npm ci
 npm run build
 npm test
 ```
+
+To work on the [handbook](handbook/index.md), run `npm --prefix handbook ci`
+and `npm --prefix handbook run dev`.
 
 ## Class diagrams from JSON
 
