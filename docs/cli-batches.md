@@ -36,3 +36,24 @@ input is still processed. Use `--json` to recover the failing input and
 its diagnostics from the error stream.
 
 [PlantUML Command line, Wildcards and Excluded files](https://plantuml.com/command-line)
+
+## Stdin transport
+
+Use `render -` for input from a pipe. A row such as `@@@format svg`
+chooses the output format before the source is compiled. Use `png`,
+`svg`, `atxt`, or `utxt`. The final format row takes precedence
+over `--format`. Embedded source metadata still includes the
+authored transport row.
+
+```sh
+printf '%s\n' '@@@format svg' '@startuml' 'class Parcel' '@enduml' |
+  node dist/cli.js render - --metadata > output/parcel.svg
+```
+
+Use `--pipe-delimiter TEXT` to separate complete stdout artifacts,
+including when the source has several named diagrams. Choose a delimiter
+appropriate for the carrier you read. Use `--pipe-no-stderr` to silence
+the error stream while retaining the exit code. The legacy spellings
+`-pipedelimitor` and `-pipeNoStderr` are equivalent.
+
+[PlantUML Command line, Standard Input & Output](https://plantuml.com/command-line)

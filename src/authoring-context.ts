@@ -33,6 +33,13 @@ export function transferAuthoring(input: unknown, output: object): void {
   if (context) contexts.set(output, context);
 }
 
+/** Attach the transport's raw bytes to an already lowered text model.
+ * The reader's expanded scope and physical source locations still apply. */
+export function replaceAuthoringSource(model: object, source: string): void {
+  const context = contexts.get(model);
+  if (context) contexts.set(model, { ...context, source });
+}
+
 export function forgetAuthoringDocument(model: object): void {
   const context = contexts.get(model);
   if (context?.document) contexts.set(model, { ...context, document: undefined });

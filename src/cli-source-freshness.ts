@@ -17,6 +17,7 @@ interface FreshFileOptions extends DocumentExportOptions {
   outputDirectory?: string;
   collection: boolean;
   explicitOutput: boolean;
+  stdoutMultiplex?: boolean;
 }
 
 async function existingFresh(target: string, fingerprint: RenderFingerprint): Promise<boolean> {
@@ -45,7 +46,7 @@ export async function renderFreshFiles(
     baseName: path ? basename(path, extname(path)) : options.baseName ?? 'diagram',
     overrideNames: collection ? explicitOutput : true,
   }, collection);
-  if (plan.count > 1 && options.page === undefined && outputDirectory === undefined)
+  if (plan.count > 1 && options.page === undefined && outputDirectory === undefined && !options.stdoutMultiplex)
     throw new Error('Multiple document/page outputs need -o PATH or --output-dir PATH; select one page or --pages whole for stdout.');
 
   let measured: RenderResult | undefined;

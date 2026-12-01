@@ -17,6 +17,7 @@ import { DiagramThemeSchema, diagramThemeNames, diagramTypes } from './model.js'
 import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
 import { selectCliInputs } from './cli-input-selection.js';
+import { readCliPipeSource } from './cli-pipe-source.js';
 import type { Diagnostic } from './diagnostics.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
@@ -66,7 +67,7 @@ import { configurationLimits } from './preprocess/configurations.js';
 import { validateAutomaticTextAsync } from './text-auto.js';
 import { renderFreshFiles } from './cli-source-freshness.js';
 import { braillePngOption } from './render/png-presentation.js';
-import { transferAuthoring } from './authoring-context.js';
+import { replaceAuthoringSource, transferAuthoring } from './authoring-context.js';
 import { fontFamily, FontNameSchema, FontsSchema, maxFontFaceBytes, maxFontRegistryBytes, type FontFamily, type Fonts } from './fonts.js';
 
 const usage = `Inkstick — declarative UML diagrams
@@ -131,6 +132,8 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
   inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
+    For render -, @@@format can select PNG, SVG, ATXT or UTXT.
+    --pipe-delimiter TEXT separates complete stdout artifacts. --pipe-no-stderr keeps errors quiet.
     Use --json for structured source diagnostics from compile or render.
     Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
     Use --responsive-colors to let the SVG switch between measured light/dark appearances.
@@ -143,11 +146,14 @@ const usage = `Inkstick — declarative UML diagrams
       --output-dir PATH and --collisions number|error|overwrite.
 `;
 
+let quietPipe = false;
+const stderr = (message: string): void => { if (!quietPipe) process.stderr.write(message); };
+
 function writeSourceLogs(logs: SourceLog[] | undefined, verbose: boolean, preprocessingCommand = false): void {
   for (const entry of logs ?? []) {
     if (entry.kind === 'memory-dump' && !verbose) continue;
     const file = entry.location.file ?? (preprocessingCommand ? '<input>' : undefined);
-    process.stderr.write(`preprocess: ${file ? file + ':' : ''}${entry.location.line}: ${entry.text}\n`);
+    stderr(`preprocess: ${file ? file + ':' : ''}${entry.location.line}: ${entry.text}\n`);
   }
 }
 
@@ -369,6 +375,7 @@ async function main(): Promise<void> {
     ['-testdot', 'check-graphviz'], ['--check-graphviz', 'check-graphviz'],
     ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
     ['--version', 'version'], ['--author', 'about'],
+    ['-pipedelimitor', '--pipe-delimiter'], ['-pipeNoStderr', '--pipe-no-stderr'],
   ]);
   const args = argv.flatMap((token, index) => {
     if (positionalOnly !== -1 && index >= positionalOnly) return [token];
@@ -388,6 +395,8 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       exclude: { type: 'string', short: 'x', multiple: true },
       recursive: { type: 'boolean' },
+      'pipe-delimiter': { type: 'string' },
+      'pipe-no-stderr': { type: 'boolean' },
       output: { type: 'string', short: 'o' },
       encoding: { type: 'string' },
       levels: { type: 'string' },
@@ -527,6 +536,14 @@ async function main(): Promise<void> {
     return;
   }
   const batchCommand = command === 'render' || command === 'validate';
+  const delimiter = values['pipe-delimiter'];
+  if (delimiter !== undefined || values['pipe-no-stderr']) {
+    if (command !== 'render' || input !== '-' || positionals.length !== 2 || values.output !== undefined || values['output-dir'] !== undefined)
+      throw new Error('--pipe-delimiter and --pipe-no-stderr require render - without output paths.');
+    if (delimiter !== undefined && (delimiter.length === 0 || delimiter.length > 8000))
+      throw new Error('--pipe-delimiter needs 1–8000 characters.');
+    quietPipe = Boolean(values['pipe-no-stderr']);
+  }
   if ((values.exclude || values.recursive) && !batchCommand)
     throw new Error('--exclude and --recursive apply to render or validate.');
   if (values.braille && command !== 'render') throw new Error('--braille applies to render.');
@@ -630,7 +647,7 @@ async function main(): Promise<void> {
         ? libraries.map(library => [library.name, library.version && 'Version ' + library.version,
           library.source && 'Source ' + library.source].filter(Boolean).join('\n')).join('\n\n') + '\n'
         : 'No installed standard libraries. Use --stdlib-path DIR to supply compatible source modules.\n');
-      if (extraction) process.stderr.write(`Extracted ${extraction.files} source modules → ${extraction.directory}\n`);
+      if (extraction) stderr(`Extracted ${extraction.files} source modules → ${extraction.directory}\n`);
     }
     return;
   }
@@ -1040,25 +1057,21 @@ async function main(): Promise<void> {
   }
 
   const extension = values.output ? extname(values.output).slice(1) : 'svg';
-  const requestedFormat = values.format ?? (values.braille ? 'png' : extension === 'tex' ? 'latex' : extension);
-  // PlantUML 1.2026.8 accepts -tbraille. Keep PNG as the artifact
-  // format so aliases share normal pagination, filenames and raster scale.
-  // https://plantuml.com/command-line
-  const format = requestedFormat === 'braille' ? 'png' : requestedFormat;
-  const pngPresentation = braillePngOption(format, Boolean(values.braille) || requestedFormat === 'braille');
+  const defaultFormat = values.format ?? (values.braille ? 'png' : extension === 'tex' ? 'latex' : extension);
+  let stdoutFrames = 0;
+  const writeFrame = async (data: string | Uint8Array, file?: string) => {
+    if (file === undefined && delimiter !== undefined && stdoutFrames++ > 0) process.stdout.write(delimiter);
+    await writeOutput(data, file, values.overwrite);
+  };
   const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
-    writeRenderArtifact(artifact, target, (data, path) => writeOutput(data, path, values.overwrite));
+    writeRenderArtifact(artifact, target, writeFrame);
   const writeTrace = async (trace: LayoutTrace | undefined, output?: string) => {
     if (!trace) return;
     const directory = resolve(output === undefined ? 'inkstick.trace' : output + '.trace');
     for (const artifact of trace.artifacts) await writeOutput(artifact.text,resolve(directory,artifact.fileName),values.overwrite);
     await writeOutput(JSON.stringify(describeLayoutTrace(trace),null,2)+'\n',resolve(directory,'trace.json'),values.overwrite);
-    process.stderr.write(`Layout trace → ${directory}\n`);
+    stderr(`Layout trace → ${directory}\n`);
   };
-  const scxml = command === 'render' && format === 'scxml';
-  const xmi = command === 'render' && format === 'xmi';
-  const html = command === 'render' && format === 'html';
-  const terminal = isTextExportFormat(format);
   const collectionFlags = [values.document, values.page, values.pages, values.collisions, values['output-dir']];
   const selected = collectionFlags.some(value => value !== undefined);
   const freshness = Boolean(values['skip-fresh'] || values.checkmetadata);
@@ -1076,7 +1089,21 @@ async function main(): Promise<void> {
       : undefined;
   type Validation = { kind: string; ok: boolean; diagnostics: Diagnostic[] };
   const runInput = async (input: string, outputDirectory = values['output-dir']): Promise<Validation | undefined> => {
-    const rawSource = await readSource(input, sourceDecoder);
+    const supplied = await readSource(input, sourceDecoder);
+    const fromPipe = command === 'render' && input === '-';
+    const transport = fromPipe && typeof supplied === 'string' ? readCliPipeSource(supplied) : undefined;
+    if (transport?.diagnostics.length) throw new DiagramError(transport.diagnostics);
+    const rawSource = transport?.source ?? supplied;
+    const requestedFormat = transport?.format ?? defaultFormat;
+    // PlantUML 1.2026.8 accepts -tbraille. PNG carries the Braille
+    // presentation through the normal raster and paging pipeline.
+    // https://plantuml.com/command-line
+    const format = requestedFormat === 'braille' ? 'png' : requestedFormat;
+    const pngPresentation = braillePngOption(format, Boolean(values.braille) || requestedFormat === 'braille');
+    const scxml = command === 'render' && format === 'scxml';
+    const xmi = command === 'render' && format === 'xmi';
+    const html = command === 'render' && format === 'html';
+    const terminal = isTextExportFormat(format);
     const appeared = overrideAppearance && typeof rawSource !== 'string' ? applyInputAppearance(rawSource, overrideAppearance) : rawSource;
     const source = selectGraphviz && typeof appeared !== 'string' ? applyDefaultGraphviz(appeared) : appeared;
     if (localPreprocess && typeof source !== 'string')
@@ -1091,10 +1118,14 @@ async function main(): Promise<void> {
     // Plain compact input may refer to a local image without any
     // preprocessing directive. Use the same capture path as includes.
     const automatic = typeof source === 'string' &&
-      (command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
+      (fromPipe || command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
       ? await validateAutomaticTextAsync(source, await authoringOptions(input), requestedPacket,
         overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
       : undefined;
+    if (transport?.format && typeof supplied === 'string') {
+      for (const { diagram } of automatic?.documentSet?.documents ?? []) replaceAuthoringSource(diagram, supplied);
+      if (automatic?.diagram) replaceAuthoringSource(automatic.diagram, supplied);
+    }
     if (command === 'obfuscate') {
       if (automatic && !automatic.ok) throw new DiagramError(automatic.diagnostics);
       const model = automatic ? automatic.collection ? automatic.documentSet : automatic.diagram : source;
@@ -1142,8 +1173,8 @@ async function main(): Promise<void> {
       // Generate and check all selected catalogs before opening an output.
       for (const { text, path } of destinations) await writeOutput(text, path, values.overwrite);
       const emitted = new Map([...checked.diagnostics, ...results.flatMap(result => result.diagnostics)].map(row => [JSON.stringify(row), row]));
-      for (const diagnostic of emitted.values()) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
-      for (const catalog of results) process.stderr.write(
+      for (const diagnostic of emitted.values()) stderr(formatDiagnostic(diagnostic) + '\n');
+      for (const catalog of results) stderr(
         `Exported ${catalog.classifierCount} classifiers, ${catalog.files.length} files → ${resolve(target, catalog.artifact.fileName)}\n`);
       return;
     }
@@ -1157,7 +1188,7 @@ async function main(): Promise<void> {
       const checked = packet ? automatic ?? validateDocumentSet(source, { sourceName: input === '-' ? '<stdin>' : input })
         : validateDocumentSet(single!.diagram);
       if (!checked.ok || !checked.documentSet) throw new DiagramError(checked.diagnostics, checked.logs);
-      for (const row of single?.diagnostics ?? checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+      for (const row of single?.diagnostics ?? checked.diagnostics) stderr(formatDiagnostic(row) + '\n');
       // Trace sidecars are observations of this run, so a debug render
       // executes its measurement pass even when the SVG cache could hit.
       if (!checked.documentSet.documents.some(entry => entry.diagram.exportOptions?.layoutTrace)) {
@@ -1165,9 +1196,9 @@ async function main(): Promise<void> {
         await renderFreshFiles(checked.documentSet, {
           ...exportSelection(), format, renderer, smetana, graphviz, path, pngPresentation,
           scale: values.scale === undefined ? 1 : Number(values.scale),
-          outputDirectory: outputDirectory, collection: packet, explicitOutput: values.output !== undefined,
-        }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
-        row => process.stderr.write(formatDiagnostic(row) + '\n'), message => process.stderr.write(message + '\n'));
+          outputDirectory, collection: packet, explicitOutput: values.output !== undefined, stdoutMultiplex: delimiter !== undefined,
+        }, writeFrame,
+        row => stderr(formatDiagnostic(row) + '\n'), message => stderr(message + '\n'));
         return;
       }
     }
@@ -1191,7 +1222,7 @@ async function main(): Promise<void> {
       };
       const plan = planDocumentExports(checked.documentSet, options);
       const descriptors = [...plan.descriptors()];
-      if (descriptors.length > 1 && target === undefined) {
+      if (descriptors.length > 1 && target === undefined && delimiter === undefined) {
         if (terminal && !requestedPacket && automatic?.collection !== true)
           throw new Error('Multiple text pages need -o PATH; select --page for stdout.');
         throw new Error('Multiple document outputs need -o PATH or --output-dir PATH, or select --document or --page for stdout.');
@@ -1210,14 +1241,14 @@ async function main(): Promise<void> {
           throw new Error('Document output name must remain inside its output directory.');
         return [artifact.number, output];
       }));
-      for (const row of checked.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+      for (const row of checked.diagnostics) stderr(formatDiagnostic(row) + '\n');
       if (isTextExportFormat(options.format)) {
         for await (const result of iterateTextDocumentExports(checked.documentSet, { ...options, format: options.format })) {
           const path = destinations.get(result.artifact.number);
-          await writeOutput(result.text, path, values.overwrite);
+          await writeFrame(result.text, path);
           for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
-            process.stderr.write(formatDiagnostic(row) + '\n');
-          if (path) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${path}\n`);
+            stderr(formatDiagnostic(row) + '\n');
+          if (path) stderr(`Rendered ${result.columns} × ${result.rows} cells → ${path}\n`);
         }
       } else if (options.format === 'scxml' || options.format === 'xmi') {
         const settings = { ...options, maxExports: 1000 };
@@ -1227,8 +1258,8 @@ async function main(): Promise<void> {
             ...settings, profile: z.enum(scxmlProfiles).default('diagram').parse(values['scxml-profile']),
           });
         for (const result of results) {
-          await writeOutput(result.xml, destinations.get(result.artifact.number), values.overwrite);
-          for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+          await writeFrame(result.xml, destinations.get(result.artifact.number));
+          for (const row of result.diagnostics) stderr(formatDiagnostic(row) + '\n');
         }
       } else {
         const drawing = options.format ?? 'svg';
@@ -1240,8 +1271,8 @@ async function main(): Promise<void> {
           await writeEncoded(data, path);
           await writeTrace(result.layoutTrace,path);
           const units = data.outputUnits === 'Visio inches' ? ' in' : data.outputUnits === 'TeX big points (1/72 inch)' ? ' pt' : '';
-          if (path && units) process.stderr.write(`Rendered ${data.width} × ${data.height}${units} → ${path}\n`);
-          for (const row of result.diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+          if (path && units) stderr(`Rendered ${data.width} × ${data.height}${units} → ${path}\n`);
+          for (const row of result.diagnostics) stderr(formatDiagnostic(row) + '\n');
         }
       }
       return;
@@ -1272,7 +1303,7 @@ async function main(): Promise<void> {
       await writeOutput(result.xml, output, values.overwrite);
       if (result.diagnostics.length || automatic?.diagnostics.length) {
         const diagnostics = [...(automatic?.diagnostics ?? []), ...result.diagnostics].map(atSource);
-        process.stderr.write((values.json ? JSON.stringify({ diagnostics })
+        stderr((values.json ? JSON.stringify({ diagnostics })
           : diagnostics.map(formatDiagnostic).join('\n')) + '\n');
       }
       return;
@@ -1280,7 +1311,7 @@ async function main(): Promise<void> {
     const { ok, diagram: model, diagnostics } = initial ?? validate(source);
     const located = diagnostics.map(atSource);
     if (!ok || !model) throw new DiagramError(located);
-    for (const diagnostic of located) process.stderr.write(formatDiagnostic(diagnostic) + '\n');
+    for (const diagnostic of located) stderr(formatDiagnostic(diagnostic) + '\n');
 
     if (command === 'compile') {
       await writeOutput(JSON.stringify(model, null, 2) + '\n', values.output, values.overwrite);
@@ -1292,21 +1323,21 @@ async function main(): Promise<void> {
       const result = await renderText(model, { format,smetana,graphviz });
       await writeOutput(result.text, output, values.overwrite);
       for (const row of result.diagnostics.filter(row => row.code === 'terminal-reflow' || row.code === 'graphviz-fallback'))
-        process.stderr.write(formatDiagnostic(row) + '\n');
-      if (output) process.stderr.write(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
+        stderr(formatDiagnostic(row) + '\n');
+      if (output) stderr(`Rendered ${result.columns} × ${result.rows} cells → ${output}\n`);
       return;
     }
     if (!isSvgExportFormat(format))
       throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
     const image = await render(model, drawingExportOptions(format, { renderer, metadata, smetana, graphviz, pngPresentation }));
-    for (const row of image.diagnostics.filter(row => row.code === 'graphviz-fallback')) process.stderr.write(formatDiagnostic(row) + '\n');
+    for (const row of image.diagnostics.filter(row => row.code === 'graphviz-fallback')) stderr(formatDiagnostic(row) + '\n');
     const scale = values.scale === undefined ? 1 : Number(values.scale);
     const encoded = await encodeSvgExport(image.svg, format, scale);
     const { width, height, outputUnits } = encoded;
     const units = outputUnits === 'Visio inches' ? ' in' : outputUnits ? ' pt' : '';
     await writeEncoded(encoded, output);
     await writeTrace(image.layoutTrace,output);
-    if (output) process.stderr.write(`Rendered ${width} × ${height}${units} → ${output}\n`);
+    if (output) stderr(`Rendered ${width} × ${height}${units} → ${output}\n`);
   };
 
   if (!batchCommand) {
@@ -1334,7 +1365,7 @@ async function main(): Promise<void> {
         ];
       if (command === 'render') {
         process.exitCode = 1;
-        process.stderr.write(values.json ? JSON.stringify({ ok: false, file, diagnostics }) + '\n' :
+        stderr(values.json ? JSON.stringify({ ok: false, file, diagnostics }) + '\n' :
           file + ': ' + diagnostics.map(formatDiagnostic).join('\n') + '\n');
         continue;
       }
@@ -1347,7 +1378,7 @@ async function main(): Promise<void> {
     if (values.json && !selection.batch) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');
     else if (!values.json) {
       if (ok || selection.batch) process.stdout.write(`${selection.batch ? file + ': ' : ''}${ok ? 'Valid' : 'Invalid'} ${kind}\n`);
-      if (!ok) for (const row of diagnostics) process.stderr.write(formatDiagnostic(row) + '\n');
+      if (!ok) for (const row of diagnostics) stderr(formatDiagnostic(row) + '\n');
     }
   }
   if (values.json && selection.batch && command === 'validate')
@@ -1360,25 +1391,25 @@ await main().catch((error: unknown) => {
   if (diagnostics) {
     const inconclusive = diagnostics.every(diagnostic => diagnostic.category === 'inconclusive');
     if (process.argv.includes('--json')) {
-      process.stderr.write(JSON.stringify({
+      stderr(JSON.stringify({
         status: inconclusive ? 'inconclusive' : 'rejected',
         nativeConformance: 'unverified', fullModelValidation: false, diagnostics,
       }) + '\n');
     } else {
-      for (const diagnostic of diagnostics) process.stderr.write(`${diagnostic.code}: ${diagnostic.message}\n`);
+      for (const diagnostic of diagnostics) stderr(`${diagnostic.code}: ${diagnostic.message}\n`);
     }
     process.exitCode = inconclusive ? 2 : 1;
     return;
   }
   if (error instanceof SourceDecodingError) {
-    process.stderr.write(process.argv.includes('--json')
+    stderr(process.argv.includes('--json')
       ? JSON.stringify({ ok: false, diagnostics: [error.diagnostic] }) + '\n' : formatDiagnostic(error.diagnostic) + '\n');
   } else if (error instanceof ImageMetadataError && process.argv.includes('--json')) {
-    process.stderr.write(JSON.stringify({ ok: false, diagnostics: [imageMetadataDiagnostic(error, '$')] }) + '\n');
+    stderr(JSON.stringify({ ok: false, diagnostics: [imageMetadataDiagnostic(error, '$')] }) + '\n');
   } else if (error instanceof DiagramError && process.argv.includes('--json')) {
-    process.stderr.write(JSON.stringify({ ok: false, diagnostics: error.diagnostics }) + '\n');
+    stderr(JSON.stringify({ ok: false, diagnostics: error.diagnostics }) + '\n');
   } else {
-    process.stderr.write((error instanceof Error ? error.message : String(error)) + '\n');
+    stderr((error instanceof Error ? error.message : String(error)) + '\n');
   }
   process.exitCode = 1;
 });
