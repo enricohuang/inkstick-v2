@@ -604,6 +604,7 @@ const exampleEntries = [
   ['timing-note-links', 'timing-note-links.json'],
   ['timing-message-style', 'timing-message-style.json'],
   ['timing-constraint-styles', 'timing-constraint-styles.json'],
+  ['timing-duration-bands', 'timing-duration-bands.json'],
   ['timing-highlight-captions', 'timing-highlight-captions.json'],
   ['timing-note-styles', 'timing-note-styles.json'],
   ['timing-windows', 'timing-windows.ink'],

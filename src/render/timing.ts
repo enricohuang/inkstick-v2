@@ -97,6 +97,12 @@ interface TimingHighlightLayout {
   label: { lines: string[]; rows: StyledCaptionRow[]; x: number; y: number; width: number; height: number };
 }
 
+interface TimingConstraintBand {
+  index: number;
+  labelHeight: number;
+  y: number;
+}
+
 export interface TimingLayout {
   width: number;
   height: number;
@@ -114,6 +120,7 @@ export interface TimingLayout {
   axisTitleY?: number;
   notes?: TimingNoteLayout[];
   constraints: TimingCaption[];
+  constraintBands: TimingConstraintBand[];
   messages: TimingCaption[];
   highlights?: TimingHighlightLayout[];
 }
@@ -189,6 +196,23 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const highlightCaptions = highlights.filter(item => item.label.lines.length).map(item => item.label);
   const highlightBands = timingLabelBands(highlightCaptions, 6);
   highlightCaptions.forEach((label, index) => { label.y += highlightBands.offsets[index]!; });
+  const trackOrder = new Map(diagram.tracks.map((track, index) => [track.id, index]));
+  const durationSpans = diagram.constraints.map((constraint, index) => {
+    const label = measureTimingCaption(constraint.label, 200, text, constraint.style?.text);
+    const a = xAt(constraint.from.at), b = xAt(constraint.to.at);
+    const center = Math.max(12 + label.width / 2, (a + b) / 2);
+    const x = Math.min(a, b, center - label.width / 2 - 8);
+    const right = Math.max(a, b, center + label.width / 2 + 8);
+    const track = Math.min(trackOrder.get(constraint.from.track)!, trackOrder.get(constraint.to.track)!);
+    return { index, track, center, label, x, width: right - x, height: Math.max(28, label.height + 12) };
+  });
+  const spansByTrack = new Map<number, typeof durationSpans>();
+  for (const span of durationSpans) {
+    const spans = spansByTrack.get(span.track) ?? [];
+    spans.push(span);
+    spansByTrack.set(span.track, spans);
+  }
+  const durationBands: TimingConstraintBand[] = [];
   const notes: TimingNoteLayout[] = [];
   const notesFor = (track: string, position: TimingNote['position']) => {
     const boxes = (notesByTrack.get(track) ?? []).filter(item => item.note.position === position).map(({ note, index }) => {
@@ -286,6 +310,20 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
         : valueY(timingValueAt(track, box.note.at, startTime), stateY, center, analog);
       notes.push(box);
     }
+    // UML 2.5.1 §17.11.1.1 keeps DurationConstraint contacts at their
+    // known occurrences. Reserve its annotation below the earlier
+    // track even when the directed connector starts on the lower one.
+    // The intervals include both endpoints and the measured caption.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const durations = spansByTrack.get(index) ?? [];
+    if (durations.length) {
+      const packed = timingLabelBands(durations, 16);
+      const top = y + 8;
+      for (const [bandIndex, span] of durations.entries()) {
+        durationBands[span.index] = { index: span.index, labelHeight: span.label.height, y: top + packed.baselines[bandIndex]! };
+      }
+      y = top + packed.height;
+    }
     for (const message of sameTrackMessages.get(track.id) ?? []) {
       messageLoops.set(message, y + 8);
       y += messageLabels[message]!.height + 26;
@@ -303,12 +341,10 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const value = timingValueAt(placed.track, at, startTime);
     return { x: xAt(at), y: valueY(value, placed.layout.stateY, placed.layout.center, placed.layout.analog) };
   };
-  const constraints = diagram.constraints.map((constraint): TimingCaption => {
-    const { lines, rows, width: captionWidth, height } = measureTimingCaption(constraint.label, 200, text, constraint.style?.text);
+  const constraints = diagram.constraints.map((constraint, index): TimingCaption => {
+    const { center, label: { lines, rows, width: captionWidth } } = durationSpans[index]!;
     const from = point(constraint.from), to = point(constraint.to);
-    const lineY = y + height + 8;
-    y = lineY + 14;
-    return { from, to, rows, lines, captionWidth, x: Math.max(12 + captionWidth / 2, (from.x + to.x) / 2), y: lineY };
+    return { from, to, rows, lines, captionWidth, x: center, y: durationBands[index]!.y };
   });
   const messages = diagram.messages.map((message, index): TimingCaption => {
     const loopTop = messageLoops.get(index);
@@ -374,6 +410,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   }
   return {
     width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages,
+    constraintBands: [...durationBands].sort((a, b) => a.y - b.y || a.index - b.index),
     ...(cycleView && { plotStartTime: plotStart, plotEndTime: plotEnd }),
     ...(preludeWidth ? { stateLabelX: leftLabelWidth - 12 } : {}),
     ...(highlights.length ? { highlights } : {}),

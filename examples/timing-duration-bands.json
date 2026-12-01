@@ -1,0 +1,19 @@
+{
+  "type": "timing",
+  "title": "Dock release durations",
+  "duration": 60,
+  "unit": "s",
+  "tracks": [
+    { "id": "Desk", "label": "Release desk", "states": ["Ready", "Held"], "initial": "Ready", "changes": [{ "at": 25, "state": "Held" }] },
+    { "id": "Bay", "label": "Pickup bay", "states": ["Idle", "Open"], "initial": "Idle", "changes": [{ "at": 12, "state": "Open" }] }
+  ],
+  "notes": [
+    { "track": "Desk", "at": 20, "label": "Review the signed slip", "position": "bottom" }
+  ],
+  "constraints": [
+    { "from": { "track": "Desk", "at": 4 }, "to": { "track": "Desk", "at": 10 }, "label": "Check seal" },
+    { "from": { "track": "Desk", "at": 40 }, "to": { "track": "Desk", "at": 52 }, "label": "File copy" },
+    { "from": { "track": "Desk", "at": 6 }, "to": { "track": "Desk", "at": 24 }, "label": "Confirm release", "style": { "color": "navy", "text": { "size": 19 } } },
+    { "from": { "track": "Bay", "at": 14 }, "to": { "track": "Desk", "at": 16 }, "label": "Send receipt" }
+  ]
+}

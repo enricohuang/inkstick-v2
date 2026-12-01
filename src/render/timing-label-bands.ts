@@ -5,7 +5,7 @@ interface HorizontalLabel {
 }
 
 /** Pack intersecting boxes in measured bands while retaining each input index. */
-export function timingLabelBands(labels: readonly HorizontalLabel[], gap: number): { offsets: number[]; height: number } {
+export function timingLabelBands(labels: readonly HorizontalLabel[], gap: number): { offsets: number[]; baselines: number[]; height: number } {
   const bands: { end: number; height: number }[] = [];
   const placed = Array.from(labels, () => 0);
   const sorted = labels.map((label, index) => ({ label, index }))
@@ -27,5 +27,6 @@ export function timingLabelBands(labels: readonly HorizontalLabel[], gap: number
     height += band.height + gap;
     return y;
   });
-  return { offsets: placed.map(band => tops[band]!), height };
+  return { offsets: placed.map(band => tops[band]!),
+    baselines: placed.map(band => tops[band]! + bands[band]!.height), height };
 }

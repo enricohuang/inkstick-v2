@@ -640,6 +640,8 @@ and folded callout paint while retaining the authored attachment.
 shaft, arrowhead and caption styles to measured message occurrences.
 [Timing constraint paint](timing-constraint-styles.md) applies shared
 stroke and caption styles to same-track durations and cross-track paths.
+[Timing duration bands](timing-duration-bands.md) pack disjoint spans
+under the earlier participating track and give overlapping captions room.
 
 Timing highlights can label and paint a period across all tracks. An
 instant highlight marks a single boundary.
