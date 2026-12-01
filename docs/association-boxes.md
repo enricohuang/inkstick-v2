@@ -17,6 +17,13 @@ its tether and give it clearance from neighboring boxes and labels.
 Run `npm run examples -- association-tether-paint` to see a captioned
 tether with its own dash pattern and text color.
 
+Use `associationAttachment.navigation` to select a source, target or
+two-ended arrow. `associationAttachment.endNotation` selects a named
+symbol and takes precedence on that end. The tether's source is its
+contact with the primary relationship. The target is the attached box.
+Run `npm run examples -- association-tether-ends` for a tether with a
+cross at the relationship contact and a triangle at the box border.
+
 Use `associationClass` to declare the formal UML association-class view.
 If a relationship has both fields, the two references must identify the
 same box. Removing an attached presentation box leaves the underlying

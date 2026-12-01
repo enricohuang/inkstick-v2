@@ -49,7 +49,7 @@ import { componentView, componentGutter, drawComponent, drawArtifact, fitClassic
 import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
 import { packageFrameHidden, packageStencil } from './package-stencil.js';
-import { edgeShaftPaint, edgeViewNotation } from './edges.js';
+import { edgeNotation, edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName, type RelationshipGlyphRow } from './relationship-labels.js';
 import { addGraphFocus, drawFocusContext, drawFocusNode } from './svg-graph-focus.js';
 import { balanceInterfaceCaption, drawInterfaceSymbol, fitInterfaceEnds, interfaceSymbol, measureInterfaceSymbol } from './interface-symbol.js';
@@ -1081,13 +1081,26 @@ export function paintGraph(
       if (hidden.has(link.classifier) || edgeHidden(edge) || !graphEdgeVisible(edge)) continue;
       const edgeId = edge.id ?? String(link.edgeIndex);
       const owner = edge.associationClass ? 'data-association-class' : 'data-association-attachment';
+      const attachment = edge.associationAttachment;
+      // The annotation starts on the path and ends at the attached box.
+      // Apply the shared end-symbol vocabulary to those two positions.
+      // PlantUML Deployment, “Appendix: All type of arrow head or '0' arrow”.
+      // https://plantuml.com/deployment-diagram
+      const marks = attachment && (attachment.endNotation || attachment.navigation !== undefined)
+        ? edgeNotation({ from: edge.from, to: attachment.node, kind: 'annotation',
+          endNotation: attachment.endNotation, navigation: attachment.navigation }) : undefined;
+      const markerAttrs = marks ? ` data-attachment-source-marker="${marks.source}" data-attachment-target-marker="${marks.target}"` : '';
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
-        canvas.group(`${owner}="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () => {
+        canvas.group(`${owner}="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"${markerAttrs}`, () => {
           const { style, label } = link;
           if (style?.hidden) return;
-          const fallback = edge.associationAttachment || style ? mutedInkFor(renderer, diagram) : undefined;
+          const key = `association-class-${link.edgeIndex}`;
+          const fallback = attachment || style ? mutedInkFor(renderer, diagram) : undefined;
           const pen = { color: fallback, ...style, width: style?.width ?? (style?.line === 'bold' ? 4 : undefined) };
-          if (pen.width !== 0) canvas.line(link.points, `association-class-${link.edgeIndex}`, true, pen);
+          if (pen.width !== 0) {
+            if (marks?.authoredEnds) canvas.arrow(link.points, marks.target, key, true, pen, marks.source, true);
+            else canvas.line(link.points, key, true, pen);
+          }
           if (label) canvas.group('data-association-attachment-label="true"', () => drawRelationshipRows(canvas, label));
         }), true);
     }

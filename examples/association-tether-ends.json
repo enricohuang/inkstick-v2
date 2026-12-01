@@ -1,0 +1,14 @@
+{
+  "type": "class",
+  "title": "Packing station records",
+  "nodes": [
+    { "id": "Rack", "kind": "class", "label": "Packing rack" },
+    { "id": "Sensor", "kind": "class", "label": "Gate sensor" },
+    { "id": "Receipt", "kind": "class", "label": "Sensor receipt" }
+  ],
+  "edges": [{ "id": "Feeds", "from": "Rack", "to": "Sensor", "kind": "composition", "label": "contains",
+    "associationAttachment": { "node": "Receipt", "label": "archive copy", "navigation": "both",
+      "endNotation": { "source": "non-navigable", "target": "generalization" },
+      "style": { "color": "navy", "width": 4, "dash": [6, 4], "roughness": 0,
+        "headGradient": { "kind": "linear-gradient", "from": "coral", "to": "tomato", "direction": "horizontal" } } } }]
+}

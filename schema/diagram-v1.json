@@ -2052,6 +2052,60 @@
                       }
                     },
                     "additionalProperties": false
+                  },
+                  "endNotation": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "aggregation",
+                          "composition",
+                          "generalization",
+                          "non-navigable",
+                          "square",
+                          "encircled-plus",
+                          "crow-foot",
+                          "filled-arrow",
+                          "notched-arrow",
+                          "filled-circle",
+                          "barred-triangle",
+                          "dotted-triangle",
+                          "half-arrow-clockwise",
+                          "half-arrow-counterclockwise"
+                        ]
+                      },
+                      "target": {
+                        "type": "string",
+                        "enum": [
+                          "aggregation",
+                          "composition",
+                          "generalization",
+                          "non-navigable",
+                          "square",
+                          "encircled-plus",
+                          "crow-foot",
+                          "filled-arrow",
+                          "notched-arrow",
+                          "filled-circle",
+                          "barred-triangle",
+                          "dotted-triangle",
+                          "half-arrow-clockwise",
+                          "half-arrow-counterclockwise"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "minProperties": 1
+                  },
+                  "navigation": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "source",
+                      "target",
+                      "both"
+                    ]
                   }
                 },
                 "required": [
