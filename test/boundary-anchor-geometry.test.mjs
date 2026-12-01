@@ -122,3 +122,25 @@ test('cut-corner contacts share the exact straight segment used by the frame', a
     assert.match(svg, /data-description-shape="frame"/);
   }
 });
+
+test('long relationship captions stay inside the owner and clear its contained shapes', async () => {
+  const firstLine = 'Measure and record the storage requirements';
+  const secondLine = 'Individually assigned custody';
+  for (const renderer of rendererNames) for (const side of Object.keys(axes)) {
+    for (const [provider, hidden] of [['elk', false], ['graphviz', true]]) {
+      const model = handoff(side, { shape: 'package', provider, hidden, rankConstraint: !hidden });
+      model.edges[0].label = `${firstLine}\n${secondLine}`;
+      if (hidden) [model.edges[0].from, model.edges[0].to] = [model.edges[0].to, model.edges[0].from];
+      const { layout, svg } = await render(model, { renderer });
+      const owner = layout.nodes.find(node => node.node.id === 'Area');
+      const child = layout.nodes.find(node => node.node.id === 'Rack');
+      const [label] = layout.edges[0].labels;
+      assert.ok(label.x >= owner.x && label.y >= owner.y + owner.headerHeight);
+      assert.ok(label.x + label.width <= owner.x + owner.width && label.y + label.height <= owner.y + owner.height);
+      assert.ok(label.x + label.width <= child.x || label.x >= child.x + child.width ||
+        label.y + label.height <= child.y || label.y >= child.y + child.height);
+      assert.match(svg, /Individually assigned custody/);
+      checkRoute(layout.edges[0].points, owner.ports[0], true, hidden ? 'to' : 'from');
+    }
+  }
+});

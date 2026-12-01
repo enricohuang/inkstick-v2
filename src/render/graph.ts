@@ -50,6 +50,7 @@ import { componentView, componentGutter, drawComponent, drawArtifact, fitClassic
 import type { DescriptionProse } from './description-prose.js';
 import { drawDatabase, drawDescriptionStencil, fitDescriptionEnds, measureDescriptionStencil } from './description-stencil.js';
 import { fitBoundaryPorts } from './boundary-ports.js';
+import { boundaryCaptionPlan } from './boundary-captions.js';
 import { packageFrameHidden, packageStencil, packageTabWidth } from './package-stencil.js';
 import { edgeNotation, edgeShaftPaint, edgeViewNotation } from './edges.js';
 import { drawRelationshipName, drawRelationshipRows, measureRelationshipName, type RelationshipGlyphRow } from './relationship-labels.js';
@@ -549,6 +550,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const captionOptions = { wrapWidth: stateRegions ? 200 : 220, padding: diagram.swimlanes ? 8 : 12,
     omitEmptyRows: stateRegions || Boolean(diagram.swimlanes), visibilityIcons: diagram.visibilityIcons, textFormat: diagram.textFormat };
   const captions = diagram.edges.map((edge, index) => measureRelationshipName(edge, text, edgeStyles[index], captionOptions));
+  const boundaryCaptions = boundaryCaptionPlan(diagram, captions);
   const engine = diagram.layoutOptions?.engine;
   const measured = engine === 'smetana' ? createSmetanaLayout(options.smetana) : engine === 'graphviz'
     ? options.graphviz ? createNativeGraphvizLayout(options.graphviz, diagnostics) : layoutMeasuredGraphviz : undefined;
@@ -659,15 +661,18 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     // compartments. Reserve the measured member rows as well as the heading.
     const hiddenPackage = packageFrameHidden(node);
     const inset = hiddenPackage && !node.ports.length ? 0 : 30;
-    const contentTop = hiddenPackage ? inset : (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20;
+    const captionSpace = boundaryCaptions.insets.get(node.id);
+    const contentTop = (hiddenPackage ? inset : (compartments.length ? height : headerHeight + (descriptionProse?.height ?? 0)) + 20)
+      + (captionSpace?.north ?? 0);
     if (node.descriptionShape === 'storage')
       ovalScopes.push({ node: graphNodes[index]!, metrics: measurements[index]!, contentTop });
     const columns = boundaryColumns.get(node.id);
-    const left = inset + (componentView(node) === 'uml1' ? componentGutter : 0) + (columns?.west ?? 0);
+    const left = inset + (componentView(node) === 'uml1' ? componentGutter : 0) + (columns?.west ?? 0) + (captionSpace?.west ?? 0);
+    const bottom = inset + (captionSpace?.south ?? 0), right = inset + (columns?.east ?? 0) + (captionSpace?.east ?? 0);
     if (columns) graphNodes[index]!.height = Math.max(graphNodes[index]!.height ?? 0, contentTop + columns.height + 34);
     graphNodes[index]!.layoutOptions = {
       ...graphNodes[index]!.layoutOptions,
-      'elk.padding': `[top=${contentTop},left=${left},bottom=${inset},right=${inset + (columns?.east ?? 0)}]`,
+      'elk.padding': `[top=${contentTop},left=${left},bottom=${bottom},right=${right}]`,
       ...(diagram.layoutOptions?.nodeSpacing !== undefined && { 'elk.spacing.nodeNode': String(spacing.nodes) }),
       'elk.layered.spacing.nodeNodeBetweenLayers': String(diagram.layoutOptions?.rankSpacing ?? 20),
     };
@@ -684,7 +689,9 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   };
   const independent = new Set<number>();
   root.edges = diagram.edges.flatMap((edge, index): ElkExtendedEdge[] => {
-    const caption = captions[index];
+    // The owning scope already includes the local caption's inset.
+    // Supplying the same caption as a provider label would reserve it twice.
+    const caption = boundaryCaptions.localLabels.has(index) ? undefined : captions[index];
     const labels = caption ? [{
       text: caption.lines.join('\n'), width: caption.width, height: caption.height,
       // ELK Inline Edge Labels, center placement. Keep a measured
@@ -787,7 +794,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     // ELK reports compound route coordinates relative to edge.container,
     // even for edges it returns in the root edges array.
     const offset = positions.get(placed.edge.container ?? '')?.point ?? placed.scope;
-    const labels = (placed.edge.labels ?? []).map(label => ({
+    const labels: PlacedEdgeLabel[] = (placed.edge.labels ?? []).map(label => ({
       ...captions[index]!, x: (label.x ?? 0) + offset.x, y: (label.y ?? 0) + offset.y,
       width: label.width ?? 0, height: label.height ?? 0, position: 'center' as const,
     }));
@@ -796,6 +803,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const noteWaypoint = relationNotes.waypoints.get(index);
     const intermediate = attachment ?? noteWaypoint;
     if (intermediate) points.push(...routePoints(intermediate.tail).slice(1));
+    if (boundaryCaptions.localLabels.has(index)) labels.push(...routeIndependentLabel(points, captions[index], []));
     if (attachment) associationClassLinks.push({ edgeIndex: index, classifier: attachment.classifier, points: routePoints(attachment.link) });
     for (const note of noteWaypoint?.notes ?? []) if (!note.floating)
       noteLinks.push({ edgeIndex: index, note: note.note, points: routePoints(note.link) });

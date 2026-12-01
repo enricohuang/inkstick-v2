@@ -11,6 +11,13 @@
   ],
   "edges": [
     { "id": "delivery", "from": "Cart", "to": "Bay.drop", "kind": "view-connection", "navigation": "target" },
-    { "id": "sorting", "from": "Bay.drop", "to": "Shelf", "kind": "view-connection", "navigation": "target" }
+    {
+      "id": "sorting",
+      "from": "Bay.drop",
+      "to": "Shelf",
+      "kind": "view-connection",
+      "navigation": "target",
+      "label": "Record the specimen ID\nTransfer to the receiving shelf"
+    }
   ]
 }

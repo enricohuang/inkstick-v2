@@ -1,5 +1,6 @@
 import type { Port } from '../model.js';
 import type { Point } from './canvas.js';
+import { boundaryParentIndex, fitBoundaryCaption, insideBoundaryOwner } from './boundary-captions.js';
 import { boxCorners, cornerBoxContact } from './corners.js';
 import { cardCornerRadius, descriptionOutline } from './description-stencil.js';
 import type { GraphLayout, PlacedNode } from './graph.js';
@@ -94,13 +95,19 @@ export function fitBoundaryPorts(layout: GraphLayout, terminal: boolean): void {
     }
   }
   if (!placed.size) return;
-  const parents = new Map(layout.nodes.map(({ node }) => [node.id, node.parent]));
-  for (const { edge, points } of layout.edges) for (const end of ['from', 'to'] as const) {
-    const anchor = placed.get(edge[end]);
-    if (!anchor || points.length < 2) continue;
-    const opposite = edge[end === 'from' ? 'to' : 'from'].split('.', 1)[0]!;
-    let parent = parents.get(opposite);
-    while (parent && parent !== anchor.owner.node.id) parent = parents.get(parent);
-    receiveRoute(points, end, anchor.wall, anchor.port, anchor.owner, parent !== undefined);
+  const parents = boundaryParentIndex(layout.nodes.map(({ node }) => node));
+  for (const route of layout.edges) {
+    const { edge, points } = route;
+    if (points.length < 2) continue;
+    let captionOwner: PlacedNode | undefined;
+    for (const end of ['from', 'to'] as const) {
+      const anchor = placed.get(edge[end]);
+      if (!anchor) continue;
+      const inward = insideBoundaryOwner(parents, edge[end === 'from' ? 'to' : 'from'], anchor.owner.node.id);
+      receiveRoute(points, end, anchor.wall, anchor.port, anchor.owner, inward);
+      if (inward) captionOwner = anchor.owner;
+    }
+    if (captionOwner && route.labels.length)
+      fitBoundaryCaption(route, captionOwner, layout.nodes.filter(node => node.node.parent === captionOwner.node.id));
   }
 }

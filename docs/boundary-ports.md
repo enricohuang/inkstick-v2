@@ -19,6 +19,8 @@ anchor. The square sits against the stack's inset side. An external
 route meets the square's outer face. A route to a descendant meets
 the inner face, including when the descendant is nested in another
 container. The same rule applies when the authored arrow is reversed.
+An internal relationship caption reserves room inside the owner, even
+when the Package frame is hidden with `style.packageFrame: false`.
 
 ```sh
 npm run examples -- boundary-anchor-faces
