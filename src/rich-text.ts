@@ -21,6 +21,7 @@ export interface RichStyle {
   color?: string;
   background?: string;
   font?: string;
+  monospacedFont?: string;
   tabSize?: number;
   size?: number;
   script?: 'sub' | 'sup';
@@ -192,11 +193,13 @@ export interface RichTextContext {
   style: RichStyle;
   stack: { name: string; previous: RichStyle }[];
   knownFont?: NamedFont;
+  monospacedFont?: string;
   fontReference?: (name: string, offset: number) => void;
 }
 
-export function createRichTextContext(knownFont?: NamedFont, fontReference?: RichTextContext['fontReference']): RichTextContext {
-  return { style: {}, stack: [], ...(knownFont && { knownFont }), ...(fontReference && { fontReference }) };
+export function createRichTextContext(knownFont?: NamedFont, fontReference?: RichTextContext['fontReference'], monospacedFont?: string): RichTextContext {
+  return { style: {}, stack: [], ...(knownFont && { knownFont }), ...(fontReference && { fontReference }),
+    ...(monospacedFont && { monospacedFont }) };
 }
 
 /** PlantUML Creole, “Emphasized text”, “Escape character”, “Special characters”
@@ -272,7 +275,8 @@ export function parseRichText(source: string, context: RichTextContext = createR
           // https://plantuml.com/link
           const labelAt = index + 2 + source.slice(index + 2, link.end - 2).lastIndexOf(label);
           const visitor = context.fontReference;
-          const labelContext = createRichTextContext(context.knownFont, visitor && ((name, at) => visitor(name, labelAt + at)));
+          const labelContext = createRichTextContext(context.knownFont,
+            visitor && ((name, at) => visitor(name, labelAt + at)));
           let parsed: RichText;
           try {
             parsed = parseRichText(label, labelContext);
@@ -446,7 +450,10 @@ export function parseRichText(source: string, context: RichTextContext = createR
       // Paired Creole emphasis opens only when the closing pair is on
       // this line. Legacy tags may carry a style through a newline.
       if (hasClosingPair(source, pair, index + 2)) {
-        open(pair, marker === 'font' ? { font: 'mono' } : { [marker]: true });
+        // PlantUML Creole, “Emphasized text”. The double-quote span has
+        // its own default face. Explicit font tags keep their named face.
+        // https://plantuml.com/creole
+        open(pair, marker === 'font' ? { font: context.monospacedFont ?? 'mono' } : { [marker]: true });
         index += 2;
         continue;
       }

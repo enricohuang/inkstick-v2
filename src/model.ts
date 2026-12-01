@@ -505,6 +505,7 @@ export const TextStyleSchema = z.strictObject({
   italic: z.boolean().optional(),
   weight: z.number().int().min(100).max(900).optional(),
   font: FontNameSchema.optional(),
+  monospacedFont: FontNameSchema.optional(),
   tabSize: z.number().int().min(1).max(2147483647).optional(),
   alignment: TextAlignmentSchema.optional(),
   wrapWidth: z.number().nonnegative().optional(),

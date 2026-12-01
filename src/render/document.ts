@@ -71,10 +71,13 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const typography: RichStyle | undefined = (style || legacyFrame.color) && !metrics.terminal ? {
     font: style?.font, bold: style?.bold, italic: style?.italic, weight: style?.weight,
     ...(style?.tabSize !== undefined && { tabSize: style.tabSize }),
+    ...(style?.monospacedFont !== undefined && { monospacedFont: style.monospacedFont }),
   } : undefined;
   const structured = typography && metrics.richBlock?.(block.text, fontSize, typography, style?.wrapWidth);
-  const wrapped = typography && style?.wrapWidth !== undefined && !structured
-    ? wrapStyledCaption(block.text, style.wrapWidth, metrics, fontSize, typography) : undefined;
+  // Preserve the selected family when preparing Creole rows for replay.
+  // Generic measurement serializes the default fixed-width span eagerly.
+  const wrapped = typography && !structured && (style?.wrapWidth !== undefined || style?.monospacedFont !== undefined)
+    ? wrapStyledCaption(block.text, style.wrapWidth ?? 0, metrics, fontSize, typography) : undefined;
   const rows = structured ? [{ text: block.text, width: structured.width,
     height: structured.lines.reduce((height, row) => height + row.height, 0), structured: true }]
     : typography ? (wrapped ?? wrapMeasured(block.text, Infinity, metrics, fontSize)).map(text => {

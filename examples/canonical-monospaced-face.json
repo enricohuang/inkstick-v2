@@ -1,0 +1,17 @@
+{
+  "type": "class",
+  "textFormat": "creole",
+  "fontAliases": { "Dispatch Face": "diagram" },
+  "caption": {
+    "text": "|= Status |= Identifier |\n| Released | \"\"Bay42\"\" |",
+    "style": { "text": { "font": "mono", "monospacedFont": "Dispatch Face" } }
+  },
+  "nodes": [
+    {
+      "id": "Dispatch",
+      "kind": "class",
+      "label": "Stock \"\"Cargo17\"\"",
+      "headerTextStyle": { "font": "mono", "monospacedFont": "Dispatch Face" }
+    }
+  ]
+}

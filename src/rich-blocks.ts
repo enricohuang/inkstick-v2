@@ -169,7 +169,7 @@ function treeRows(entries: { indent: number; sourceLine: number; runs: RichRun[]
  * https://plantuml.com/creole. This display AST retains logical row
  * identities while the canonical model keeps its authored caption strings. */
 export function parseRichDocument(text: string, knownFont?: RichTextContext['knownFont'],
-  fontReference?: RichTextContext['fontReference']): RichDocument {
+  fontReference?: RichTextContext['fontReference'], monospacedFont?: string): RichDocument {
   const lines = text.split(/\r\n|\r|\n/);
   const controls = lines.map(lineControl);
   let offset = 0;
@@ -178,7 +178,7 @@ export function parseRichDocument(text: string, knownFont?: RichTextContext['kno
     offset += line.length + 1;
     return start;
   });
-  const inline = createRichTextContext(knownFont);
+  const inline = createRichTextContext(knownFont, undefined, monospacedFont);
   const blocks: RichBlock[] = [];
   const numbers: number[] = [];
   const warnings: RichBlockWarning[] = [];
@@ -197,6 +197,7 @@ export function parseRichDocument(text: string, knownFont?: RichTextContext['kno
   const runsAt: InlineRuns = (value, row, column = 0, context = inline) => {
     try {
       context.knownFont ??= knownFont;
+      context.monospacedFont ??= monospacedFont;
       if (fontReference) context.fontReference = (name, offset) => fontReference(name, origins[row]! + column + offset);
       const parsed = parseRichText(value, context);
       marked ||= parsed.marked;

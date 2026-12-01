@@ -28,12 +28,14 @@ export function captureSourceFonts(compilation: TextCompilation, fonts?: Readonl
       message: `Font family "${name}" uses the bundled diagram font because no snapshot was supplied.`,
       hint: 'Supply the family in authoring options.fonts. The diagram records its portable fallback in fontAliases.' });
   };
-  for (const { style, path } of styleFontSlots(input)) {
-    if (!style.font) continue;
-    style.font = fontFamily(style.font, 0, knownFont);
-    const origin = path.replace(/\.style\.text\.font$|\.text\.font$/, '');
-    const location = sourceLocation(sourceMap, origin);
-    capture(style.font, location ? JSON.stringify(location) : origin, { path: '$', location });
+  for (const { style, field, path } of styleFontSlots(input)) {
+    const declared = style[field];
+    if (!declared) continue;
+    const name = fontFamily(declared, 0, knownFont);
+    style[field] = name;
+    const origin = path.replace(/\.style\.text\.(?:font|monospacedFont)$|\.text\.(?:font|monospacedFont)$/, '');
+    const location = sourceLocation(sourceMap, field === 'monospacedFont' ? path : origin);
+    capture(name, location ? JSON.stringify(location) : origin, { path: '$', location });
   }
   for (const { name, path, textLocation } of displayFontOccurrences(input, knownFont)) {
     capture(name, path, { path, textLocation });

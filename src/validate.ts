@@ -45,8 +45,8 @@ export interface ValidationResult {
 function styleFontDiagnostics(diagram: Diagram): Diagnostic[] {
   const references = fontReferences(diagram.fonts, diagram.fontAliases);
   const result: Diagnostic[] = [];
-  for (const { style, path } of styleFontSlots(diagram)) {
-    const name = style.font;
+  for (const { style, field, path } of styleFontSlots(diagram)) {
+    const name = style[field];
     if (name === undefined || name === 'mono' || name === 'diagram' || references.has(name.toLowerCase())) continue;
     result.push({ severity: 'error', code: 'font-unregistered', path,
       message: `Font family "${name}" is not registered.`, hint: 'Supply a captured family or a portable alias for this text style.' });

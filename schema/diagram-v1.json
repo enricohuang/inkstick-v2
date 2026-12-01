@@ -5774,6 +5774,9 @@
         "font": {
           "$ref": "#/$defs/FontName"
         },
+        "monospacedFont": {
+          "$ref": "#/$defs/FontName"
+        },
         "tabSize": {
           "type": "integer",
           "minimum": 1,
