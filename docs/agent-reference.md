@@ -1022,6 +1022,13 @@ same property, the first stereotype on the port takes precedence. Run
 `npm run examples -- port-stereotype-styles` to see the two styled ports.
 [Stereotype styles](../examples/port-stereotype-styles.ink) · [PlantUML custom style targets](https://plantuml.com/style-evolution)
 
+A canonical port can carry `styleClasses`, matched exactly by a
+`target: "port"` rule with `selector.styleClass`. Use classes for reusable
+paint and caption settings. The port label, stereotype selectors and
+connector endpoint keep their own fields. Run
+`npm run examples -- canonical-port-classes`.
+[Canonical port class example](../examples/canonical-port-classes.json)
+
 Put `link: { href, tooltip }` on a canonical port to make its square
 and caption clickable. A `tooltip` alone adds hover text. An inline
 caption link keeps its own destination. For a relative `href`, an

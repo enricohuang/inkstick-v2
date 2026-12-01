@@ -162,6 +162,8 @@ export const PortSchema = z.strictObject({
   tags: z.array(tagName).min(1).optional(),
   stereotype: text.optional(),
   stereotypes: z.lazy(() => z.array(StereotypeSchema).min(1).max(64)).optional(),
+  /** Presentation class selectors use the authored strings as exact matches. */
+  styleClasses: z.array(text).min(1).optional(),
   link: HyperlinkSchema.optional(),
   style: z.lazy(() => StyleSchema).optional(),
 });

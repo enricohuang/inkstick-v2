@@ -30,6 +30,9 @@ export interface PlacedPort extends Port, Point {
   hidden?: boolean;
 }
 
+/** Match presentation classes when measuring the square and caption.
+ * UML 2.5.1 §11.3.4 defines the Port and its connector reception.
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
 function portStyle(port: Port, rules: readonly StyleRule[]): Style {
   const matching = matchingGraphTextRules(rules, port, { kind: 'port' });
   const style: Style = {};

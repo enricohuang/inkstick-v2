@@ -11,7 +11,7 @@ const classifierTextParts = {
 } as const;
 type ClassifierTextPart = keyof typeof classifierTextParts;
 const boxedKinds: ReadonlySet<string> = new Set(boxedClassifierKinds);
-type CaptionOwner = Pick<DiagramNode, 'stereotype' | 'stereotypes'> & { id?: string };
+type CaptionOwner = Pick<DiagramNode, 'stereotype' | 'stereotypes' | 'styleClasses'> & { id?: string };
 type CaptionView = Pick<DiagramNode, 'descriptionShape' | 'objectNotation' | 'interfaceNotation'> & { kind: string };
 
 export function matchingGraphTextRules(
@@ -24,7 +24,8 @@ export function matchingGraphTextRules(
   // https://plantuml.com/deployment-diagram
   const descriptionShape = view && descriptionShapeOf(view);
   return matchingStyleRules(rules, {
-    id: node?.id, kind: view?.kind, descriptionShape, notation: boxed ? 'classifier-box' : undefined, stereotypes, workflowScope,
+    id: node?.id, kind: view?.kind, descriptionShape, notation: boxed ? 'classifier-box' : undefined,
+    stereotypes, styleClasses: node?.styleClasses, workflowScope,
   });
 }
 

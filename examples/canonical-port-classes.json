@@ -1,0 +1,21 @@
+{
+  "type": "component",
+  "nodes": [
+    {
+      "id": "Gateway",
+      "kind": "component",
+      "ports": [
+        { "id": "Dock", "label": "Dock inlet", "side": "east", "styleClasses": ["intake"] },
+        { "id": "Queue", "label": "Receipt outlet", "side": "west", "styleClasses": ["dispatch"] }
+      ]
+    },
+    { "id": "Courier", "kind": "component" }
+  ],
+  "edges": [
+    { "from": "Gateway.Dock", "to": "Courier", "kind": "dependency", "label": "Submit receipt" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "port", "styleClass": "intake" }, "style": { "background": "#dbf5ed", "color": "#215c4a", "fill": "solid", "text": { "size": 19 } } },
+    { "selector": { "target": "port", "styleClass": "dispatch" }, "style": { "background": "#fff7db", "color": "#965713", "fill": "solid", "text": { "size": 14 } } }
+  ]
+}

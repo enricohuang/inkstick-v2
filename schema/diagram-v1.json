@@ -1443,6 +1443,14 @@
                         ]
                       }
                     },
+                    "styleClasses": {
+                      "minItems": 1,
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "maxLength": 8000
+                      }
+                    },
                     "link": {
                       "$ref": "#/$defs/Hyperlink"
                     },
