@@ -10,6 +10,17 @@ choose human-readable captions for stable categorical state names.
 For concise and rectangle tracks, `initialStyle.text`, `prelude.style.text`
 and `changes[].style.text` can override individual cell captions.
 
+With the fluent Timing builder, pass a track's heading and panel style as
+the fifth `track()` argument. Pass an individual sample's style as the
+fourth `change()` argument. The same style fields are available through
+`signal()`.
+
+```sh
+node examples/timing-builder-styles.mjs | node dist/cli.js render - --format svg -o output/timing-builder-styles.svg
+```
+
+[Runnable builder](../examples/timing-builder-styles.mjs)
+
 Open `examples/timing-signal-captions.json` and increase the signed slip's
 caption size. The cell band grows as needed and the transition stays at
 time `10`. The canonical JSON and `signal(...)` builder keep the same

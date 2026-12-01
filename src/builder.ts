@@ -2,7 +2,7 @@ import type { GraphLayoutEngine } from './layout-engines.js';
 import type { z } from 'zod';
 import {
   MessageSchema, type ConditionalChain, type FlowAnchor, type FlowJump, type DescriptionShape, type DiagramOptions, type EdgeOptions, type ViewConnectionOptions, type GraphDiagram, type GraphInput, type MainframeOptions,
-  type ExternalMessageEndpoint, type FrameStyle, type GraphType, type MapEntry, type MessageEndpoint,
+  type ExternalMessageEndpoint, type GraphType, type MapEntry, type MessageEndpoint,
   type SequenceEvent, type NodeKind, type NodeOptions, type PageBorder, type ParticipantSchema,
   type SequenceDiagram, type SequenceDividerOptions, type SequenceDuration, type SequenceInput, type SequenceFrameOptions, type SequenceGroupOptions, type SequenceNoteOptions, type SequenceNumberingEvent, type SequenceOperand,
   type SequenceReferenceOptions, type Style,
@@ -510,8 +510,8 @@ export class TimingBuilder {
     this.data = { ...options, type: 'timing', tracks: [], constraints: [], messages: options.messages ?? [], notes: options.notes ?? [] };
   }
 
-  track(id: string, label: string, states: string[], initial: TimingInput['tracks'][number]['initial']): this {
-    return this.signal({ id, label, states, initial });
+  track(id: string, label: string, states: string[], initial: TimingInput['tracks'][number]['initial'], style?: Style): this {
+    return this.signal({ id, label, states, initial, ...(style && { style }) });
   }
 
   signal(track: TimingInput['tracks'][number]): this {
@@ -519,7 +519,7 @@ export class TimingBuilder {
     return this;
   }
 
-  change(track: string, at: number, state: TimingInput['tracks'][number]['initial'], style?: FrameStyle): this {
+  change(track: string, at: number, state: TimingInput['tracks'][number]['initial'], style?: Style): this {
     const signal = this.data.tracks.find(candidate => candidate.id === track);
     if (!signal) throw new Error(`Declare track "${track}" before adding changes.`);
     (signal.changes ??= []).push({ at, state, ...(style && { style }) });
