@@ -584,6 +584,7 @@ const exampleEntries = [
   ['sequence-message-rules', 'sequence-message-rules.json'],
   ['sequence-message-style-classes', 'sequence-message-style-classes.json'],
   ['sequence-message-style-classes-source', 'sequence-message-style-classes-source.ink'],
+  ['sequence-note-appearance', 'sequence-note-appearance.json'],
   ['sequence-message-class-width', 'sequence-message-class-width.ink'],
   ['sequence-message-class-style', 'sequence-message-class-style.ink'],
   ['sequence-message-gradients', 'sequence-message-gradients.json'],

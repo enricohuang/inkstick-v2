@@ -9,7 +9,7 @@ import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
-import { resolveSpotStyle, resolveStyle, styleMemberVisibility, styleRelationshipVisibility, styleTimingNote, styleTimingTrack, type StyleSubject } from './styles.js';
+import { resolveSpotStyle, resolveStyle, styleGraphNote, styleMemberVisibility, styleRelationshipVisibility, styleSequenceNote, styleTimingNote, styleTimingTrack, type StyleSubject } from './styles.js';
 
 function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
@@ -29,7 +29,7 @@ function graphStyles(diagram: GraphDiagram, rules: ReturnType<typeof orderedDiag
   const iconRules = rules.filter(({ selector }) => selector.target === 'visibility-icon');
   const nodes = diagram.nodes.map(node => {
     const subject = subjectFor(node);
-    const style = resolveStyle(diagram, { target: 'node', ...subject }, node.style);
+    const style = node.kind === 'note' ? styleGraphNote(diagram, node).style : resolveStyle(diagram, { target: 'node', ...subject }, node.style);
     const ports = node.ports.map(port => {
       const style = resolveStyle(diagram, { target: 'port', id: port.id, kind: 'port', stereotype: nodeStereotypes(port) }, port.style);
       return style ? { ...port, style } : port;
@@ -71,6 +71,7 @@ function interactionStyles(diagram: SequenceDiagram, rules: ReturnType<typeof or
         return { ...event, style: stroke };
       }
       if (event.type === 'duration') return { ...event, style: resolveStyle(diagram, { target: 'duration' }, event.style) };
+      if (event.type === 'note') return styleSequenceNote(diagram, event);
       if (event.type === 'divider') return styleSequenceDivider(event, dividers);
       if (event.type === 'activate') return { ...event, style: mergeStyles([executions.get(event.participant), event.style]) };
       if (event.type === 'delay' && delay) return { ...event, style: mergeStyles([{ text: delay }, event.style]) };

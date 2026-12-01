@@ -18,6 +18,7 @@ import { drawSequenceParticipantHead, sequenceHeadGeometry, type SequenceHeadPal
 import { sequenceParticipantColor } from './sequence-participant-symbol.js';
 import { drawSequenceFrame, drawSequenceFrameFills, drawSequenceReference, frameCaptionBoxes, measureSequenceBlockFrame, measureSequenceGuard, measureSequenceReference, sequenceFramePaintExtent, type SequenceFrame, type SequenceReference } from './sequence-frames.js';
 import { drawSequenceNote, measureSequenceNote, sequenceSideNoteWidth, type SequenceNoteRow } from './sequence-notes.js';
+import { styleSequenceNote } from '../styles.js';
 import { mutedInkFor } from './base-appearance.js';
 import { drawSequenceDivider, measureSequenceDivider, sequenceDividerDefaults, styleSequenceDivider, type SequenceDividerRow } from './sequence-divider.js';
 import { drawSequenceDelay, measureSequenceDelay, sequenceDelaySegments, sequenceLifelineStroke, type SequenceDelayRow } from './sequence-delay.js';
@@ -345,12 +346,16 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
   let leftNoteMargin = Math.max(creationInset, captionInset);
   let rightSpace = Math.max(creationInset, leftLoops.size ? captionInset : 0);
   const sideNotes = new Map<SequenceNote, { column: number; width: number; side: 'left' | 'right' }>();
+  const styledNotes = new Map<SequenceNote, SequenceNote>();
   for (const event of sourceRows) {
-    if (event.type !== 'note' || (event.position !== 'left' && event.position !== 'right')) continue;
+    if (event.type !== 'note') continue;
+    const note = rules.length ? styleSequenceNote(diagram, event) : event;
+    styledNotes.set(event, note);
+    if (event.position !== 'left' && event.position !== 'right') continue;
     const side = event.position;
     const columns = event.over.map(id => indices.get(id)!);
     const column = side === 'left' ? Math.min(...columns) : Math.max(...columns);
-    const width = sequenceSideNoteWidth(numberedCaptions.get(event) ?? event.label, text);
+    const width = sequenceSideNoteWidth(note, numberedCaptions.get(event) ?? event.label, text);
     sideNotes.set(event, { column, width, side });
     // PlantUML Sequence, "Some other notes". Reserve the measured
     // width toward the neighboring lane. On the outer lanes the note
@@ -659,7 +664,8 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
           const width = side?.width ?? Math.max(...covered.map(line => line.x + line.width / 2)) - left;
           // The across row spans the measured axes. Its reported coverage
           // follows the visible authored roster before visual order is applied.
-          const viewEvent = across ? { ...event, over: visible.map(participant => participant.id) } : event;
+          const styled = styledNotes.get(event)!;
+          const viewEvent = across ? { ...styled, over: visible.map(participant => participant.id) } : styled;
           // PlantUML Sequence, "Several notes aligned at the same level".
           // Successive aligned notes share one top. The row cursor keeps
           // the largest occupied height within the group.

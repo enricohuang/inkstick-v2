@@ -1,0 +1,20 @@
+{
+  "type": "sequence",
+  "title": "Receipt handoff",
+  "participants": [{ "id": "Desk" }, { "id": "Locker" }],
+  "styleRules": [
+    { "selector": { "target": "note", "diagram": "sequence" }, "style": { "background": "#f7fafc", "text": { "color": "#263449" } } },
+    { "selector": { "target": "note", "noteShape": "hexagon" }, "style": { "color": "#14545e", "line": "dashed", "width": 2 } },
+    { "selector": { "target": "note", "styleClass": "receipt" },
+      "style": { "background": "#cfeae7", "text": { "font": "mono", "size": 22, "alignment": "left" } } }
+  ],
+  "events": [
+    { "type": "message", "from": "Desk", "to": "Locker", "label": "Open locker" },
+    { "type": "note", "over": ["Locker"], "position": "right", "shape": "hexagon", "label": "Receipt ready",
+      "styleClasses": ["receipt"], "style": { "text": { "color": "#144850" }, "shadow": 3 } },
+    { "type": "page-break", "title": "Confirmation" },
+    { "type": "message", "from": "Locker", "to": "Desk", "label": "Return receipt" },
+    { "type": "note", "over": ["Desk", "Locker"], "shape": "rectangle", "label": "The receipt stays with the parcel",
+      "style": { "color": "#3b5d88", "width": 3 } }
+  ]
+}

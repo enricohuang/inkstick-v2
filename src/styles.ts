@@ -1,6 +1,6 @@
 import { nodeNotation } from './classifier-symbols.js';
 import { descriptionShapeOf } from './description-shapes.js';
-import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, TimingTrack, VisibilityIcons } from './model.js';
+import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SequenceNote, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, TimingTrack, VisibilityIcons } from './model.js';
 import { memberEntries, memberMandatory, memberSelectorOwner, visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
@@ -9,7 +9,7 @@ import { recordStyleSelection } from './style-trace.js';
 import { nodeStereotypes } from './stereotypes.js';
 
 export type StyleEnvironment = Pick<Diagram, 'type' | 'styleRules' | 'colorScheme'>;
-export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'spotLabel' | 'visibility'> & {
+export type StyleSubject = Pick<StyleSelector, 'target' | 'kind' | 'id' | 'notation' | 'descriptionShape' | 'noteShape' | 'spotLabel' | 'visibility'> & {
   readonly stereotype?: string | readonly string[];
   readonly stereotypeOrder?: readonly string[];
   readonly stereotypeLabels?: readonly string[];
@@ -92,6 +92,25 @@ export function resolveStyle(
  * https://plantuml.com/style-evolution */
 export function styleTimingNote(diagram: StyleEnvironment, note: TimingNote): TimingNote {
   const style = resolveStyle(diagram, { target: 'note', stereotype: note.styleClasses }, note.style);
+  return style ? { ...note, style } : note;
+}
+
+/** PlantUML Sequence, “Changing notes shape [hnote, rnote]”, and Style,
+ * “Adding user defined style targets (stereotype)”. The note shape and
+ * hidden qualifiers select paint without contributing caption text or
+ * altering the covered Lifelines in UML 2.5.1 §17.3.4.1.
+ * https://plantuml.com/sequence-diagram
+ * https://plantuml.com/style-evolution
+ * https://www.omg.org/spec/UML/2.5.1/PDF */
+export function styleSequenceNote(diagram: StyleEnvironment, note: SequenceNote): SequenceNote {
+  const style = resolveStyle(diagram, { target: 'note', noteShape: note.shape ?? 'folded',
+    stereotype: note.styleClasses, stereotypeOrder: note.styleClasses, styleClasses: note.styleClasses }, note.style);
+  return style ? { ...note, style } : note;
+}
+
+export function styleGraphNote(diagram: StyleEnvironment, note: DiagramNode): DiagramNode {
+  const style = resolveStyle(diagram, { target: 'note', id: note.id, kind: note.kind, noteShape: note.noteShape ?? 'folded',
+    stereotype: nodeStereotypes(note), styleClasses: note.styleClasses }, note.style);
   return style ? { ...note, style } : note;
 }
 

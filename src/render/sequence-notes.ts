@@ -1,21 +1,29 @@
 import type { SequenceNote } from '../model.js';
 import type { RendererName } from './backend.js';
 import type { DrawingSurface } from './canvas.js';
+import { shadowDistance, shadowFilled } from './compact-shadow.js';
 import { documentFramePaint, documentPaletteStroke } from './document-frame.js';
-import { LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
+import { measureSequenceCaption } from './sequence-caption.js';
+import { drawStyledCaption, styledCaptionExtent, type StyledCaptionRow } from './styled-caption.js';
+import { FONT_SIZE, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 
 export interface SequenceNoteRow {
   event: SequenceNote;
   y: number;
   bounds: { x: number; width: number; height: number };
   lines: string[];
+  captions?: StyledCaptionRow[];
   index?: number;
   page?: number;
 }
 
 const noteTextInset = 36;
 
-export function sequenceSideNoteWidth(label: string, text: TextMetrics): number {
+export function sequenceSideNoteWidth(event: SequenceNote, label: string, text: TextMetrics): number {
+  if (event.style?.text && !text.terminal) {
+    const rows = measureSequenceCaption(label, 230, text, FONT_SIZE, event.style.text);
+    return Math.max(100, styledCaptionExtent(rows).width + noteTextInset);
+  }
   return Math.max(100, ...wrapMeasured(label, 230, text).map(line => text.measure(line) + noteTextInset));
 }
 
@@ -26,6 +34,14 @@ export function sequenceSideNoteWidth(label: string, text: TextMetrics): number 
 export function measureSequenceNote(
   event: SequenceNote, x: number, width: number, y: number, text: TextMetrics, displayLabel = event.label,
 ): SequenceNoteRow {
+  // Use the measured caption rows again at paint time, including after
+  // a logical page moves the note's box. Both backends use their own
+  // selected font for wrapping, dimensions and visible text.
+  if (event.style?.text && !text.terminal) {
+    const captions = measureSequenceCaption(displayLabel, Math.max(1, width - noteTextInset), text, FONT_SIZE, event.style.text);
+    return { event, y, bounds: { x, width, height: styledCaptionExtent(captions).height + 24 },
+      lines: captions.map(row => row.text), captions };
+  }
   const lines = wrapMeasured(displayLabel, width - noteTextInset, text);
   return { event, y, bounds: { x, width, height: lines.length * LINE_HEIGHT + 24 }, lines };
 }
@@ -34,24 +50,40 @@ export function measureSequenceNote(
  * outline shares the measured caption rectangle and hit area.
  * https://plantuml.com/sequence-diagram */
 export function drawSequenceNote(canvas: DrawingSurface, row: SequenceNoteRow, index: number, renderer: RendererName): void {
-  const { y, event, bounds: { x, width, height }, lines } = row;
+  const { y, event, bounds: { x, width, height }, lines, captions } = row;
   const right = x + width, bottom = y + height, corner = 12;
-  const color = documentPaletteStroke('yellow', renderer);
-  const { fill: background } = documentFramePaint({ color: 'yellow', fill: 'solid' }, false, renderer);
-  const style = { color, background, fill: 'solid' as const };
+  const { fill } = documentFramePaint({ color: event.style?.color ?? 'yellow', fill: 'solid' }, false, renderer);
+  const color = documentPaletteStroke(event.style?.color ?? 'yellow', renderer);
+  const style = { fill: 'solid' as const, background: fill, ...event.style, color };
+  const background = style.fill === 'none' ? undefined : style.background;
   const key = `sequence-note:${index}`;
+  const shape = event.shape ?? 'folded';
+  const points = shape === 'hexagon'
+    ? [{ x: x + corner, y }, { x: right - corner, y }, { x: right, y: y + height / 2 },
+      { x: right - corner, y: bottom }, { x: x + corner, y: bottom }, { x, y: y + height / 2 }]
+    : [{ x, y }, { x: right - corner, y }, { x: right, y: y + corner }, { x: right, y: bottom }, { x, y: bottom }];
   canvas.group('data-event="note"', () => {
-    if (event.shape === 'rectangle') canvas.rectangle(x, y, width, height, key, false, style);
-    else if (event.shape === 'hexagon') {
-      canvas.outline([{ x: x + corner, y }, { x: right - corner, y }, { x: right, y: y + height / 2 },
-        { x: right - corner, y: bottom }, { x: x + corner, y: bottom }, { x, y: y + height / 2 }], key, false, style);
-    } else {
-      canvas.outline([{ x, y }, { x: right - corner, y }, { x: right, y: y + corner },
-        { x: right, y: bottom }, { x, y: bottom }], key, false, style);
+    const box = { x, y, width, height };
+    const distance = shadowDistance(style, box);
+    const silhouette = shadowFilled(style);
+    if (distance && (silhouette || style.width !== 0)) canvas.symbolShadow({
+      box, distance, fill: silhouette, strokeWidth: style.width, radius: 0,
+      ...(shape !== 'rectangle' && { outline: 'M ' + points.map(point => point.x + ' ' + point.y).join(' L ') + ' Z' }),
+    });
+    if (shape === 'rectangle') canvas.rectangle(x, y, width, height, key, false, style);
+    else canvas.outline(points, key, false, style);
+    if (shape === 'folded' && style.width !== 0) {
+      const { strokeGradient, width, roughness, dash, line } = style;
       canvas.line([{ x: right - corner, y }, { x: right - corner, y: y + corner },
-        { x: right, y: y + corner }], key + ':fold', false, { color });
+        { x: right, y: y + corner }], key + ':fold', false, { color, strokeGradient, width, roughness, dash, line });
     }
-    canvas.withLinkSurface(background, () => lines.forEach((line, position) =>
-      canvas.text(line, x + width / 2, y + 10 + position * LINE_HEIGHT)));
+    canvas.withLinkSurface(background, () => {
+      if (!captions) return lines.forEach((line, position) => canvas.text(line, x + width / 2, y + 10 + position * LINE_HEIGHT));
+      let top = y + 10;
+      for (const caption of captions) {
+        drawStyledCaption(canvas, caption, x + noteTextInset / 2, right - noteTextInset / 2, top, 'center', background);
+        top += caption.height ?? LINE_HEIGHT;
+      }
+    });
   }, event.link, { x, y, width, height });
 }

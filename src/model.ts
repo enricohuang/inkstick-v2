@@ -598,6 +598,7 @@ const styleSelectorFields = z.strictObject({
   diagram: z.enum(diagramTypes).optional(),
   kind: z.string().min(1).max(80).optional(),
   descriptionShape: z.enum(descriptionShapes).optional(),
+  noteShape: GraphNoteShapeSchema.optional(),
   excludeKinds: z.array(z.string().min(1).max(80)).min(1).max(64).optional(),
   id: id.optional(),
   excludeIds: z.array(id).min(1).max(8000).optional(),
@@ -631,10 +632,10 @@ const excludedFrameProperties = (...keys: string[]) => ({
   not: { properties: { style: { anyOf: keys.map(key => ({ required: [key] })) } } },
 });
 export const StyleRuleSchema = z.union([
-  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
+  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true, noteShape: true }).extend({ target: z.literal('page') }), style: PagePaintSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page rules support a literal or gradient background, logical margins and optional diagram scope.')
     .meta(noKindSelector),
-  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
+  styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true, noteShape: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.')
     .meta(noKindSelector),
   styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
@@ -979,6 +980,8 @@ export const SequenceNoteOptionsSchema = z.strictObject({
   shape: z.enum(['folded', 'rectangle', 'hexagon']).optional(),
   aligned: z.boolean().optional(),
   link: HyperlinkSchema.optional(),
+  styleClasses: styleClasses.optional(),
+  style: StyleSchema.optional(),
 }).meta({ id: 'SequenceNoteOptions' });
 export type SequenceNoteOptions = z.infer<typeof SequenceNoteOptionsSchema>;
 const sequenceNote = SequenceNoteOptionsSchema.extend({ type: z.literal('note'), over: z.array(id).min(1), label: text });

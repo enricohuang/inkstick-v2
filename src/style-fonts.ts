@@ -1,13 +1,26 @@
-import type { DiagramInput, EdgeOptions, NodeOptions, Participant, TextStyle } from './model.js';
+import type { DiagramInput, EdgeOptions, NodeOptions, Participant, SequenceEventInput, TextStyle } from './model.js';
+
+type FontSlot = { style: TextStyle; path: string };
 
 type FontStyles = Pick<DiagramInput, 'titleStyle' | 'header' | 'footer' | 'caption' | 'legend' | 'notices' | 'styleRules'> & {
   nodes?: readonly NodeOptions[];
   participants?: readonly Pick<Participant, 'style' | 'spotStyle' | 'stereotypeTextStyle'>[];
   edges?: readonly EdgeOptions[];
+  events?: readonly SequenceEventInput[];
 };
 
+function* noteFontSlots(events: readonly SequenceEventInput[], prefix: string): Generator<FontSlot> {
+  for (const [index, event] of events.entries()) {
+    const path = `${prefix}.${index}`;
+    if (event.type === 'note' && event.style?.text) yield { style: event.style.text, path: path + '.style.text.font' };
+    if (event.type === 'group') yield* noteFontSlots(event.events, path + '.events');
+    if (event.type === 'fragment') for (const [operand, branch] of event.operands.entries())
+      yield* noteFontSlots(branch.events, `${path}.operands.${operand}.events`);
+  }
+}
+
 /** Use the same font slots for source lowering and canonical validation. */
-export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextStyle; path: string }> {
+export function* styleFontSlots(diagram: FontStyles): Generator<FontSlot> {
   if (diagram.titleStyle?.text) yield { style: diagram.titleStyle.text, path: 'titleStyle.text.font' };
   for (const role of ['header', 'footer', 'caption', 'legend'] as const) {
     const style = diagram[role]?.style?.text;
@@ -41,4 +54,5 @@ export function* styleFontSlots(diagram: FontStyles): Generator<{ style: TextSty
       if (edge[role]) yield { style: edge[role], path: `edges.${index}.${role}.font` };
     }
   }
+  if (diagram.events) yield* noteFontSlots(diagram.events, 'events');
 }
