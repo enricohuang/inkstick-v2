@@ -642,6 +642,8 @@ signal under a shared background.
 and ribbon faces, with an override on an individual sample.
 [Timing signal captions](timing-signal-captions.md) measure value labels
 with shared typography and per-sample ribbon captions.
+[Timing ruler styles](timing-ruler.md) control tick captions and the
+horizontal ruler while preserving authored times.
 [Canonical Timing note styles](timing-note-styles.md) apply scoped text
 and folded callout paint while retaining the authored attachment.
 [Timing message paint and links](timing-message-style.md) apply shared

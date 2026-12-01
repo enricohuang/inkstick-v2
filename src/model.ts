@@ -584,7 +584,7 @@ const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;
 const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
   ...sequenceFrameTextTargets, ...sequenceFramePaintTargets, ...sequenceFrameBodyTargets,
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', ...sequenceStyleTargets, 'track', 'signal'] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', ...sequenceStyleTargets, 'track', 'signal', 'timeline'] as const;
 const styleSelectorFields = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -667,7 +667,7 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution', 'track', 'signal']) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution', 'track', 'signal', 'timeline']) }), style: StyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
@@ -1177,6 +1177,7 @@ export const TimingSchema = z.strictObject({
   duration: z.number().nonnegative(),
   unit: text.default('ms'),
   timeAxis: z.enum(['visible', 'hidden', 'manual']).optional(),
+  timeAxisStyle: StyleSchema.optional(),
   timeTicks: z.array(TimingTickSchema).optional(),
   timeFormat: TimingTimeFormatSchema.optional(),
   scale: z.strictObject({ units: z.number().positive(), pixels: z.number().positive().max(2000) }).optional(),

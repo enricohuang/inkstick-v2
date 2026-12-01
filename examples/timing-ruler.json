@@ -1,0 +1,13 @@
+{
+  "type": "timing",
+  "title": "Dock inspection",
+  "duration": 20,
+  "unit": "s",
+  "timeAxis": "manual",
+  "timeTicks": [{ "at": 2, "label": "Scan" }, { "at": 3, "label": "Review" }, { "at": 17, "label": "Release" }],
+  "styleRules": [
+    { "selector": { "diagram": "timing", "target": "timeline" }, "style": { "color": "navy", "width": 5, "dash": [9, 3], "roughness": 0 } }
+  ],
+  "timeAxisStyle": { "text": { "font": "mono", "size": 22, "color": "teal" } },
+  "tracks": [{ "id": "Dock", "label": "Seal condition", "states": ["Intact", "Open"], "initial": "Intact", "changes": [{ "at": 17, "state": "Open" }] }]
+}

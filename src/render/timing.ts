@@ -1,7 +1,7 @@
 import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
 import type { BackgroundPaint, FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
-import { styleTimingNote, styleTimingTrack } from '../styles.js';
+import { resolveStyle, styleTimingNote, styleTimingTrack } from '../styles.js';
 import { mergeStyles } from '../style-merge.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
@@ -14,6 +14,7 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { frameSwatch } from './document-frame.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { timingLabelBands } from './timing-label-bands.js';
+import { measureTimingAxis, type TimingAxisLayout, type TimingTickLayout } from './timing-axis.js';
 import { measureTimingCaption, timingValueText, type TimingMeasuredCaption } from './timing-caption.js';
 import { measureTimingRibbon, paintTimingRibbon, planTimingRibbon, type TimingRibbonLayout } from './timing-ribbons.js';
 import { drawStyledCaption, styledCaptionExtent, type StyledCaptionRow } from './styled-caption.js';
@@ -86,13 +87,6 @@ interface TimingNoteLayout {
 
 const timingNoteInset = { folded: 14, plain: 6 };
 
-interface TimingTickLayout {
-  x: number;
-  at: number;
-  label: string;
-  caption?: { x: number; y: number; lines: string[] };
-}
-
 interface TimingHighlightLayout {
   from: number;
   to: number;
@@ -119,6 +113,7 @@ export interface TimingLayout {
   plotBottom: number;
   tracks: TimingTrackLayout[];
   ticks: TimingTickLayout[];
+  axis: TimingAxisLayout;
   axisTitleY?: number;
   notes?: TimingNoteLayout[];
   constraints: TimingCaption[];
@@ -133,6 +128,10 @@ export function layoutTiming(diagram: TimingDiagram, options: RenderOptions = {}
 
 export function measureTiming(diagram: TimingDiagram, text: TextMetrics): TimingLayout {
   const { from: startTime, to: endTime } = timingWindow(diagram);
+  const axisStyle = diagram.timeAxis === 'hidden' || text.terminal ? undefined
+    : resolveStyle(diagram, { target: 'timeline' }, diagram.timeAxisStyle);
+  const rulerWidth = diagram.timeAxis === 'hidden' ? undefined : axisStyle?.width ?? (axisStyle?.line === 'bold' ? 4 : 2);
+  const rulerInset = (rulerWidth ?? 0) / 2 + 12;
   const cycleTracks = diagram.tracks.filter(track => track.clock?.view === 'cycles');
   const cycleView = cycleTracks.length > 0;
   const plotStart = cycleTracks.reduce((first, track) => Math.min(first, track.clock!.offset ?? 0),
@@ -173,7 +172,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const captionWidth = style ? measureTimingCaption(label, 248, text, style).width : text.measure(label, 14);
     return Math.max(width, Math.min(280, Math.max(24, captionWidth) + 32));
   }, 0);
-  const xOrigin = leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0);
+  const xOrigin = Math.max(rulerInset, leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0));
   const plottedScale = diagram.scale;
   const instantWidths = ribbons.flatMap(plan => plan?.instant ? [plan.instant.width] : []);
   const plotWidth = plotSpan === 0 ? Math.max(plottedScale || instantWidths.length ? 32 : 48, ...instantWidths)
@@ -405,36 +404,22 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     at, x: xAt(at), label: label ?? (diagram.timeFormat || plottedScale
       ? formatTimingTime(at, diagram.timeFormat) : formatter.format(at)),
   }));
-  let height = y + (diagram.timeAxis === 'hidden' ? 16 : 62);
-  let axisTitleY: number | undefined;
-  const endLabelWidth = Math.max(0, ...ticks.map(tick => text.measure(tick.label, 14))) / 2;
+  const axis = measureTimingAxis(ticks, diagram.unit, y, text, axisStyle, rulerWidth);
+  const height = axis.bottom + (diagram.timeAxis === 'hidden' ? 16 : 0);
   const terminalWidth = Math.max(0, ...ribbons.map(plan => plan?.terminal ? plan.terminal.width + 24 : 0));
-  const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, Math.min(200, endLabelWidth + 12), terminalWidth),
+  const width = Math.ceil(Math.max(xOrigin + plotWidth + Math.max(112, rulerInset, terminalWidth),
+    xOrigin + plotWidth / 2 + (axis.title?.width ?? 0) / 2 + 12,
+    ...axis.ticks.map(tick => tick.x + tick.width + 12),
     ...captions.map(caption => 36 + caption.width),
     ...highlightCaptions.map(label => label.x + label.width + 12),
     ...[...messages, ...constraints].map(caption => caption.x + caption.captionWidth / 2 + 12)));
-  if (diagram.timeAxis === 'manual' || ((plottedScale || diagram.timeFormat) && diagram.timeAxis !== 'hidden')) {
-    // UML 2.5.1 §17.11.1.1 separates the time axis from the state
-    // dimension. Each tick stays at its value while captions can stack.
-    const boxes = ticks.map(tick => {
-      const lines = wrapMeasured(tick.label, 190, text, 14);
-      const width = Math.max(10, ...lines.map(line => text.measure(line, 14) + 8));
-      return { lines, x: Math.max(12, tick.x - width / 2), width, height: lines.length * LINE_HEIGHT };
-    });
-    const bands = timingLabelBands(boxes, 4);
-    for (const [index, box] of boxes.entries()) {
-      ticks[index]!.caption = { x: box.x + box.width / 2, y: y + 15 + bands.offsets[index]!, lines: box.lines };
-    }
-    axisTitleY = y + 20 + bands.height;
-    height = axisTitleY + 26;
-  }
   return {
-    width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, constraints, messages,
+    width, height, startTime, endTime, xOrigin, plotWidth, scale, plotBottom: y, tracks, ticks, axis, constraints, messages,
     constraintBands: [...durationBands].sort((a, b) => a.y - b.y || a.index - b.index),
     ...(cycleView && { plotStartTime: plotStart, plotEndTime: plotEnd }),
     ...(preludeWidth ? { stateLabelX: leftLabelWidth - 12 } : {}),
     ...(highlights.length ? { highlights } : {}),
-    ...(axisTitleY === undefined ? {} : { axisTitleY }), ...(notes.length ? { notes } : {}),
+    ...(rulerWidth === undefined ? {} : { axisTitleY: axis.titleY }), ...(notes.length ? { notes } : {}),
   };
 }
 
@@ -735,16 +720,20 @@ export function paintTiming(
         }
       }, note.link, { x, y, width, height });
     }
-    if (diagram.timeAxis !== 'hidden') {
-      canvas.line([{ x: xOrigin, y: plotBottom }, { x: right, y: plotBottom }], 'timing:axis');
-      for (const [index, tick] of layout.ticks.entries()) {
-        canvas.line([{ x: tick.x, y: plotBottom }, { x: tick.x, y: plotBottom + 8 }], `timing:tick:${index}`);
-        if (tick.caption) {
-          const { x, y, lines } = tick.caption;
-          lines.forEach((line, sentence) => canvas.text(line, x, y + sentence * LINE_HEIGHT, 14));
-        } else canvas.text(tick.label, tick.x, plotBottom + 15, 14);
-      }
-      canvas.text(diagram.unit, xOrigin + plotWidth / 2, layout.axisTitleY ?? plotBottom + 37, 14);
+    const { axis } = layout;
+    if (axis.rulerY !== undefined && axis.tickEndY !== undefined) {
+      const { rulerY, tickEndY } = axis;
+      const stroke = { ...axis.style, width: axis.strokeWidth };
+      canvas.group('data-timing-ruler="true"', () => {
+        canvas.line([{ x: xOrigin, y: rulerY }, { x: right, y: rulerY }], 'timing:axis', false, stroke);
+        for (const [index, tick] of layout.ticks.entries()) {
+          canvas.group(`data-timing-ruler-mark="${tick.at}"`, () =>
+            canvas.line([{ x: tick.x, y: rulerY }, { x: tick.x, y: tickEndY }], `timing:tick:${index}`, false, stroke));
+        }
+      });
+      for (const tick of axis.ticks) canvas.group(`data-timing-tick="${tick.at}"`, () =>
+        paintTimingCaption(canvas, tick.rows, tick.x + tick.width / 2, tick.y, tick.width - 10));
+      if (axis.title) paintTimingCaption(canvas, axis.title.rows, xOrigin + plotWidth / 2, axis.titleY, axis.title.width);
     }
   });
 }
