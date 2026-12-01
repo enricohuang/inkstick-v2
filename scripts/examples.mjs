@@ -355,6 +355,7 @@ const exampleEntries = [
   ['source-package-frame-suppression', 'source-package-frame-suppression.ink'],
   ['compact-namespace-views', 'compact-namespace-views.json'],
   ['source-namespace-scopes', 'source-namespace-scopes.ink'],
+  ['reopened-structural-headings', 'reopened-structural-headings.ink'],
   ['source-qualified-namespace-scopes', 'source-qualified-namespace-scopes.ink'],
   ['source-scoped-short-names', 'source-scoped-short-names.ink'],
   ['source-qualified-namespace-references', 'source-qualified-namespace-references.ink'],

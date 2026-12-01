@@ -2416,7 +2416,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (forwardMixedClass(id, alias ?? sourceName)) return redeclaration(id, 'classifier',
         { ...location, column: location.column + nameColumn });
       const kind = type === 'component' ? 'provided-interface' : 'interface';
-      const index = addNode(id, location, label, kind);
+      const retainHeading = prior !== undefined && declaredNodes.has(prior) && nodes[prior]!.classifierSymbol === 'circle';
+      const index = addNode(id, location, retainHeading ? undefined : label, kind);
       bindElementLink(index);
       declaredNodes.add(index);
       const node = nodes[index]!;
@@ -2424,10 +2425,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       node.classifierSymbol = 'circle';
       if (type === 'class') {
         node.interfaceNotation = 'circle';
-        setHeadingAlignment(index, prior === undefined ? display : undefined);
+        if (!retainHeading) setHeadingAlignment(index, prior === undefined ? display : undefined);
       }
       sourceMap[`nodes.${index}.classifierSymbol`] = location;
-      if (display && at) {
+      if (!retainHeading && display && at) {
         const path = `nodes.${index}.label`;
         mapInlineDisplayOrigins(sourceMap, path, display);
         sourceMap[path] = at;
@@ -2601,7 +2602,21 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         tail === undefined && !descriptionPackage && label !== undefined && !declaration.quotedIdentity;
       const display = flatPackageAlias ? id : label ?? inferredCaption;
       const earlierChoiceCaption = earlier?.kind === 'choice' && earlier.label === '';
-      const declared = declare(kind, id, declaration.abstract, tail, display, nameColumn - (declaration.quotedIdentity ? 1 : 0));
+      const classifierHeading = !stencil && !diamondDeclaration && boxedClassifierKinds.some(candidate => candidate === kind);
+      // PlantUML Class “Declarative element” permits reopening a name.
+      // A new multiline classifier body can set its heading in 1.2026.8.
+      // Flat declarations, inline bodies, Package and circle reopenings
+      // retain the first heading. Provisional owners can receive their
+      // first authored caption when explicitly declared.
+      // https://plantuml.com/class-diagram#96f154df2bc1cb46
+      // https://github.com/plantuml/plantuml/releases/tag/v1.2026.8
+      const multilineHeading = classifierHeading && label !== undefined && tail !== undefined && !tail.endsWith('}');
+      const sharedHeading = earlier && (earlier.kind === kind || classifierHeading && !earlier.descriptionShape &&
+        boxedClassifierKinds.some(candidate => candidate === earlier.kind));
+      const retainHeading = prior !== undefined && sharedHeading && declaredNodes.has(prior) &&
+        !multilineHeading && !forward && !inferredNamespaceOwners.has(prior) && (kind === 'package' || circleDeclaration || classifierHeading);
+      const declared = declare(kind, id, declaration.abstract, tail, retainHeading ? undefined : display,
+        nameColumn - (declaration.quotedIdentity ? 1 : 0));
       if ('issue' in declared) return failMember(declared);
       const { index } = declared;
       const visibilityPath = `nodes.${index}.visibility`;
@@ -2663,8 +2678,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         diagnostics.push(...paintDiagnostics);
         if (paintDiagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics, sourceMap };
       }
-      if (kind === 'state' || kind === 'package' || (!stencil && !diamondDeclaration &&
-        boxedClassifierKinds.some(candidate => candidate === kind))) {
+      // Package reopenings reset a captured alignment while owning the
+      // same first caption token. Classifier captions keep their view
+      // when the later declaration only reopens the existing heading.
+      if (kind === 'package' || !retainHeading && (kind === 'state' || classifierHeading)) {
         setHeadingAlignment(index, prior === undefined ? heading : undefined);
       }
       if (template) {
@@ -2723,32 +2740,32 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (!hasHeader && (type === 'class' || type === 'object') && kind === 'package' && tail === undefined)
         flatPackages.push({ index, location: { ...location, column: location.column + nameColumn } });
       const stencilCaption = box && (type !== 'state' || labelColumn === undefined) && (stencil || labelColumn !== undefined);
-      if (descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || stencilCaption) {
-        const offset = labelColumn === undefined ? nameColumn : labelColumn - 1;
-        if (labelColumn !== undefined || !circleDeclaration || descriptionCircle)
-          sourceMap[`nodes.${index}.label`] = { ...location, column: location.column + offset };
-      } else if (labelColumn !== undefined) {
-        sourceMap[`nodes.${index}.label`] = {
-          ...location, column: location.column + labelColumn -
-            (literalName || explicitPath || classifierNotation || declaration.kind === 'interface' || type === 'class' && declaration.kind === 'package' ? 1 : 0),
-        };
-      }
-      if (explicitPath && (labelColumn === undefined || explicitPath.quoted) && display !== undefined) {
-        const at = { ...location, column: location.column + explicitPath.offset };
-        if (scopeKeyword) sourceMap[`nodes.${index}.label`] ??= at;
-        else sourceMap[`nodes.${index}.label`] = at;
-      }
-      if (literalName && labelColumn === undefined)
-        sourceMap[`nodes.${index}.label`] ??= { ...location, column: location.column + identityColumn };
-      if (heading && display === heading.text) {
-        // The token anchor can be on a quote or namespace. Caption
-        // resources use decoded character columns within the actual label.
+      if (!retainHeading) {
         const path = `nodes.${index}.label`;
-        const anchor = sourceMap[path];
-        const displayPrefix = path + '.$display.';
-        for (const key of Object.keys(sourceMap)) if (key.startsWith(displayPrefix)) delete sourceMap[key];
-        mapInlineDisplayOrigins(sourceMap, path, heading);
-        if (anchor) sourceMap[path] = anchor;
+        if (descriptionPackage || descriptionComponent || typedDescriptionInterface || circleDeclaration || stencilCaption) {
+          const offset = labelColumn === undefined ? nameColumn : labelColumn - 1;
+          if (labelColumn !== undefined || !circleDeclaration || descriptionCircle)
+            sourceMap[path] = { ...location, column: location.column + offset };
+        } else if (labelColumn !== undefined) {
+          const quote = literalName || explicitPath || classifierNotation || ['class', 'interface', 'package'].includes(declaration.kind);
+          sourceMap[path] = { ...location, column: location.column + labelColumn - Number(Boolean(quote)) };
+        }
+        if (explicitPath && (labelColumn === undefined || explicitPath.quoted) && display !== undefined) {
+          const at = { ...location, column: location.column + explicitPath.offset };
+          if (scopeKeyword) sourceMap[path] ??= at;
+          else sourceMap[path] = at;
+        }
+        if (literalName && labelColumn === undefined)
+          sourceMap[path] ??= { ...location, column: location.column + identityColumn };
+        if (heading && display === heading.text) {
+          // The token anchor can be on a quote or namespace. Caption
+          // resources use decoded character columns within the actual label.
+          const anchor = sourceMap[path];
+          const displayPrefix = path + '.$display.';
+          for (const key of Object.keys(sourceMap)) if (key.startsWith(displayPrefix)) delete sourceMap[key];
+          mapInlineDisplayOrigins(sourceMap, path, heading);
+          if (anchor) sourceMap[path] = anchor;
+        }
       }
       if (declaration.quotedIdentity && id !== declaration.id && !explicitPath && !literalName) {
         const node = nodes[index]!;

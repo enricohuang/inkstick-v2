@@ -108,3 +108,18 @@ paint and keeps existing member rows and connections.
 Run `npm run examples -- classifier-inline-paint` to render the
 [warehouse receipt](../examples/classifier-inline-paint.ink) in both
 drawing styles. [PlantUML inline Class styles](https://plantuml.com/class-diagram)
+
+## Reopening named elements
+
+A Package, named circle, or flat classifier declaration keeps its
+first heading when reopened. A later multiline classifier body can
+set a new heading with a quoted caption and add members. An inline
+body keeps the earlier heading. The manifest archive example keeps
+the Package and circle headings and updates the reopened Class.
+[Manifest archive example](../examples/reopened-structural-headings.ink)
+
+```sh
+npm run examples -- reopened-structural-headings
+```
+
+[PlantUML Class, Declarative element](https://plantuml.com/class-diagram#96f154df2bc1cb46)
