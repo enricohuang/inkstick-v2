@@ -1,0 +1,16 @@
+{
+  "type": "timing",
+  "title": "Dispatch desk inspection",
+  "duration": 30,
+  "unit": "s",
+  "tracks": [
+    { "id": "Desk", "label": "Dispatch desk", "states": ["Ready", "Busy"], "initial": "Ready", "changes": [{ "at": 8, "state": "Busy" }] }
+  ],
+  "styleRules": [
+    { "selector": { "diagram": "timing", "target": "note", "stereotype": "inspection" }, "style": { "color": "navy", "background": "wheat", "width": 2, "text": { "font": "mono", "size": 19, "color": "navy" } } }
+  ],
+  "notes": [
+    { "track": "Desk", "at": 12, "label": "Inspect package\nRecord seal number", "styleClasses": ["inspection"], "style": { "text": { "size": 22, "color": "purple" }, "shadow": 3 }, "link": { "href": "https://example.org/inspection", "tooltip": "Inspection procedure" } },
+    { "track": "Desk", "at": 22, "label": "Handoff recorded", "position": "bottom", "shape": "plain", "style": { "text": { "color": "teal", "italic": true } } }
+  ]
+}

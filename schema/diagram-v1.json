@@ -4183,45 +4183,7 @@
           "default": [],
           "type": "array",
           "items": {
-            "type": "object",
-            "properties": {
-              "track": {
-                "type": "string",
-                "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
-              },
-              "at": {
-                "type": "number"
-              },
-              "label": {
-                "type": "string",
-                "maxLength": 8000
-              },
-              "position": {
-                "default": "top",
-                "type": "string",
-                "enum": [
-                  "top",
-                  "bottom"
-                ]
-              },
-              "shape": {
-                "default": "folded",
-                "type": "string",
-                "enum": [
-                  "folded",
-                  "plain"
-                ]
-              },
-              "link": {
-                "$ref": "#/$defs/Hyperlink"
-              }
-            },
-            "required": [
-              "track",
-              "at",
-              "label"
-            ],
-            "additionalProperties": false
+            "$ref": "#/$defs/TimingNote"
           }
         },
         "highlights": {
@@ -16297,6 +16259,59 @@
       "required": [
         "from",
         "to"
+      ],
+      "additionalProperties": false
+    },
+    "TimingNote": {
+      "type": "object",
+      "properties": {
+        "track": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_-]*$"
+        },
+        "at": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "position": {
+          "default": "top",
+          "type": "string",
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "shape": {
+          "default": "folded",
+          "type": "string",
+          "enum": [
+            "folded",
+            "plain"
+          ]
+        },
+        "styleClasses": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000
+          }
+        },
+        "style": {
+          "$ref": "#/$defs/Style"
+        },
+        "link": {
+          "$ref": "#/$defs/Hyperlink"
+        }
+      },
+      "required": [
+        "track",
+        "at",
+        "label"
       ],
       "additionalProperties": false
     },

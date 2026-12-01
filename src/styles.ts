@@ -1,6 +1,6 @@
 import { nodeNotation } from './classifier-symbols.js';
 import { descriptionShapeOf } from './description-shapes.js';
-import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, VisibilityIcons } from './model.js';
+import type { Diagram, DiagramEdge, DiagramNode, GraphDiagram, SpotStyle, Style, StyleRule, StyleSelector, TimingNote, VisibilityIcons } from './model.js';
 import { memberEntries, memberMandatory, memberSelectorOwner, visibilitySymbols } from './members.js';
 import { orderedDiagramRules } from './render/page-style.js';
 import { matchingStyleRules } from './style-matching.js';
@@ -83,6 +83,16 @@ export function resolveStyle(
   }
   return Object.keys(style).length || subject.target === 'divider-frame' && matched.some(rule => rule.selector.target === subject.target)
     ? style : undefined;
+}
+
+/** PlantUML Timing, “Using notes”, attaches a note to a signal occurrence.
+ * The CSS note role and its stereotype qualifiers style the callout while
+ * leaving the note's track and time available to the layout.
+ * https://plantuml.com/timing-diagram#using-notes
+ * https://plantuml.com/style-evolution */
+export function styleTimingNote(diagram: StyleEnvironment, note: TimingNote): TimingNote {
+  const style = resolveStyle(diagram, { target: 'note', stereotype: note.styleClasses }, note.style);
+  return style ? { ...note, style } : note;
 }
 
 /** PlantUML Class “Specific Spot” gives the glyph its own color. Apply

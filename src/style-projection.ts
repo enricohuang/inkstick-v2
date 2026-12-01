@@ -9,7 +9,7 @@ import { sequenceDividerDefaults, styleSequenceDivider } from './render/sequence
 import { sequenceDelayCaptionStyle, styleSequenceParticipant } from './render/sequence-style-rules.js';
 import { nodeStereotypes } from './stereotypes.js';
 import { mergeStyles } from './style-merge.js';
-import { resolveSpotStyle, resolveStyle, styleMemberVisibility, styleRelationshipVisibility, type StyleSubject } from './styles.js';
+import { resolveSpotStyle, resolveStyle, styleMemberVisibility, styleRelationshipVisibility, styleTimingNote, type StyleSubject } from './styles.js';
 
 function subjectFor(node: DiagramNode): Omit<StyleSubject, 'target'> {
   const notation = nodeNotation(node);
@@ -107,5 +107,5 @@ export function applyStyleRules<T extends Diagram>(diagram: T): T {
   };
   if ('nodes' in diagram) return { ...common, ...graphStyles(diagram, rules) } as T;
   if (diagram.type === 'sequence') return { ...common, ...interactionStyles(diagram, rules) } as T;
-  return common as T;
+  return { ...common, notes: diagram.notes.map(note => styleTimingNote(diagram, note)) } as T;
 }

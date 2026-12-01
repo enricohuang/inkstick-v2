@@ -1,12 +1,15 @@
 import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
-import type { FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import type { BackgroundPaint, FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import { styleTimingNote } from '../styles.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
   timingWindow, type TimingInterval } from '../timing.js';
 import { formatTimingTime } from '../timing-time.js';
-import { getDiagramRenderingBackend, type RenderOptions } from './backend.js';
+import { getDiagramRenderingBackend, type RendererName, type RenderOptions } from './backend.js';
 import { Canvas, type DrawingSurface, type Point } from './canvas.js';
+import { shadowDistance, shadowFilled } from './compact-shadow.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
+import { frameSwatch } from './document-frame.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { timingLabelBands } from './timing-label-bands.js';
 import { measureTimingRibbon, paintTimingRibbon, planTimingRibbon, type TimingRibbonLayout } from './timing-ribbons.js';
@@ -75,9 +78,9 @@ interface TimingNoteLayout {
   x: number;
   y: number;
   lines: string[];
+  rows: StyledCaptionRow[];
 }
 
-const timingNoteFont = 14;
 const timingNoteInset = { folded: 14, plain: 6 };
 
 interface TimingTickLayout {
@@ -160,7 +163,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const notesByTrack = new Map<string, { note: TimingNote; index: number }[]>();
   for (const [index, note] of diagram.notes.entries()) {
     const list = notesByTrack.get(note.track) ?? [];
-    list.push({ note, index });
+    list.push({ note: styleTimingNote(diagram, note), index });
     notesByTrack.set(note.track, list);
   }
   const sameTrackMessages = new Map<string, number[]>();
@@ -189,12 +192,12 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
   const notesFor = (track: string, position: TimingNote['position']) => {
     const boxes = (notesByTrack.get(track) ?? []).filter(item => item.note.position === position).map(({ note, index }) => {
       const padding = timingNoteInset[note.shape] * 2;
-      const lines = note.label ? wrapMeasured(note.label, 320 - padding, text, timingNoteFont) : [];
-      const width = Math.max(12, ...lines.map(line => text.measure(line, timingNoteFont))) + padding;
-      const height = lines.length * LINE_HEIGHT + padding;
+      const caption = measureTimingCaption(note.label, 320 - padding, text, note.style?.text);
+      const width = Math.max(12, caption.width) + padding;
+      const height = caption.height + padding;
       const anchor = { x: xAt(note.at), y: 0 };
       const x = Math.max(24, anchor.x - width / 2);
-      return { note, index, anchor, lines, width, height, x, y: 0 };
+      return { note, index, anchor, lines: caption.lines, rows: caption.rows, width, height, x, y: 0 };
     });
     return { boxes, bands: timingLabelBands(boxes, 8) };
   };
@@ -472,7 +475,7 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   const layout = measureTiming(diagram, backend.text);
   const document = documentLayout(diagram, layout, backend.text);
   const canvas = new Canvas(backend, diagram.seed, resolvePageStyle(diagram).background, diagram.linkOptions);
-  paintTiming(diagram, layout, document, canvas, mutedInkFor(backend.id, diagram));
+  paintTiming(diagram, layout, document, canvas, backend.id);
   return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }
 
@@ -485,8 +488,9 @@ function paintTimingCaption(canvas: DrawingSurface, rows: readonly StyledCaption
 }
 
 export function paintTiming(
-  diagram: TimingDiagram, layout: TimingLayout, document: DocumentLayout, canvas: DrawingSurface, guideInk?: string,
+  diagram: TimingDiagram, layout: TimingLayout, document: DocumentLayout, canvas: DrawingSurface, renderer: RendererName = 'inkstick',
 ): void {
+  const guideInk = mutedInkFor(renderer, diagram);
   paintDocument(canvas, diagram, document);
   canvas.translate(document.body.x, document.body.y, () => {
     const { xOrigin, plotWidth, plotBottom } = layout;
@@ -595,7 +599,7 @@ export function paintTiming(
       canvas.group(`data-timing-constraint="${index}" data-constraint="${escapeXml(constraint.label)}"`, () => {
         const a = { x: from.x, y }, b = { x: to.x, y };
         if (!style?.hidden && sameTrack) {
-          const guide = guideInk === undefined ? undefined : { color: guideInk };
+          const guide = { color: guideInk };
           canvas.line([{ x: from.x, y: from.y + 4 }, a], `${key}:start-guide`, true, guide);
           if (a.x !== b.x) {
             canvas.line([{ x: to.x, y: to.y + 4 }, b], `${key}:end-guide`, true, guide);
@@ -606,7 +610,7 @@ export function paintTiming(
         paintTimingCaption(canvas, rows, x, y - styledCaptionExtent(rows).height - 5, captionWidth);
       });
     }
-    for (const { x, y, width, height, note, anchor, index, lines } of layout.notes ?? []) {
+    for (const { x, y, width, height, note, anchor, index, rows } of layout.notes ?? []) {
       const key = `timing:note:${index}`;
       const join = { x: Math.max(x + 6, Math.min(x + width - 6, anchor.x)), y: note.position === 'top' ? y + height : y };
       const inset = timingNoteInset[note.shape];
@@ -617,16 +621,28 @@ export function paintTiming(
       // https://plantuml.com/timing-diagram#using-notes
       // https://www.w3.org/TR/SVG2/linking.html#Links
       canvas.group(`data-timing-note="${index}" data-timing-note-shape="${note.shape}"`, () => {
-        canvas.line([anchor, join], key + ':anchor', true);
+        canvas.line([anchor, join], key + ':anchor', true, { color: guideInk, width: 0.8, roughness: 0.3 });
+        let background: BackgroundPaint | undefined;
         if (folded) {
-          const fold = 12;
-          canvas.outline([{ x, y }, { x: x + width - fold, y }, { x: x + width, y: y + fold },
-            { x: x + width, y: y + height }, { x, y: y + height }], key);
-          canvas.line([{ x: x + width - fold, y }, { x: x + width - fold, y: y + fold },
-            { x: x + width, y: y + fold }], key + ':fold');
+          const fold = Math.min(14, width / 4, height / 3);
+          const [color, panel] = frameSwatch(note.style?.color ?? 'yellow', renderer);
+          const style = { fill: 'solid' as const, ...note.style, color, background: note.style?.background ?? panel };
+          background = style.fill === 'none' ? undefined : style.background;
+          const corner = { x: x + width - fold, y };
+          const tip = { x: x + width, y: y + fold };
+          const points = [{ x, y }, corner, tip, { x: x + width, y: y + height }, { x, y: y + height }];
+          const box = { x, y, width, height };
+          const distance = shadowDistance(style, box);
+          if (distance > 0) canvas.symbolShadow({ box, distance, fill: shadowFilled(style), strokeWidth: style.width,
+            outline: 'M ' + points.map(point => `${point.x} ${point.y}`).join(' L ') + ' Z' });
+          canvas.outline(points, key, false, style, box);
+          canvas.line([corner, { x: corner.x, y: tip.y }, tip], key + ':fold', false, style);
         }
-        lines.forEach((line, index) => canvas.text(line, folded ? x + inset : x + width / 2,
-          y + inset + index * LINE_HEIGHT, timingNoteFont, folded ? 'left' : 'center'));
+        let top = y + inset;
+        for (const row of rows) {
+          drawStyledCaption(canvas, row, x + inset, x + width - inset, top, folded ? 'left' : 'center', background);
+          top += row.height ?? LINE_HEIGHT;
+        }
       }, note.link, { x, y, width, height });
     }
     if (diagram.timeAxis !== 'hidden') {
