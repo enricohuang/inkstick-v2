@@ -109,6 +109,23 @@ Run `npm run examples -- classifier-inline-paint` to render the
 [warehouse receipt](../examples/classifier-inline-paint.ink) in both
 drawing styles. [PlantUML inline Class styles](https://plantuml.com/class-diagram)
 
+## Object heading and slot fonts
+
+Use `ObjectFont` or `ObjectAttributeFont` with a `Name`, `Size`,
+`Style`, or `Color` suffix to style ordinary Object headings and slots.
+Both forms share the same cascade in compact source. A named
+`skinparam object` block also accepts the corresponding `Font` and
+`AttributeFont` fields. Stereotype labels, Map cells, and JSON panels
+use their own caption roles.
+
+```sh
+npm run examples -- object-caption-fonts
+```
+
+[Cart instance and archive map](../examples/object-caption-fonts.ink)
+· [PlantUML Object, Adding fields](https://plantuml.com/object-diagram)
+· [PlantUML Skinparam](https://plantuml.com/skinparam)
+
 ## Reopening named elements
 
 A Package, named circle, or flat classifier declaration keeps its

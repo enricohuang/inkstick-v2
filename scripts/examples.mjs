@@ -170,6 +170,7 @@ const exampleEntries = [
   ['relationship-visibility-paint', 'relationship-visibility-paint.json'],
   ['member-visibility-glyphs', 'member-visibility-glyphs.json'],
   ['object-slot-visibility-filters', 'object-slot-visibility-filters.json'],
+  ['object-caption-fonts', 'object-caption-fonts.ink'],
   ['mandatory-member-glyphs', 'mandatory-member-glyphs.json'],
   ['graph-endpoint-colors', 'graph-endpoint-colors.json'],
   ['graph-head-color-source', 'graph-head-color-source.ink'],
