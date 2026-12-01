@@ -211,6 +211,7 @@ const exampleEntries = [
   ['source-inheritance-receptions', 'source-inheritance-receptions.ink'],
   ['source-classifier-clauses', 'source-classifier-clauses.ink'],
   ['source-classifier-visibility', 'source-classifier-visibility.ink'],
+  ['source-visibility-settings', 'member-visibility-source.ink'],
   ['source-leading-dash-names', 'source-leading-dash-names.ink'],
   ['source-compact-dotted-relationships', 'source-compact-dotted-relationships.ink'],
   ['source-whole-clause-suppliers', 'source-whole-clause-suppliers.ink'],

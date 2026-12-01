@@ -96,6 +96,8 @@ example lives in [class.ink](../examples/class.ink).
 Compact Class also supports [classifier visibility](classifier-visibility.md),
 [leading-dash names](source-leading-dash-names.md) and
 [dotted associations](source-compact-dotted-relationships.md).
+[Compact visibility icon settings](source-visibility-settings.md) set the
+diagram glyph size and apply root or visibility-specific paint.
 Classifiers and Objects can carry [ordered stereotype labels](../examples/classifier-labels.ink)
 after their source name or alias.
 Compact [URL directives](../examples/class-url-directives.ink) link

@@ -27,7 +27,7 @@ import { annotationAlignment, annotationFontSize, annotationFontStyle, annotatio
 import { isPageBorderBlock, isPageBorderDirective, TextPageBorder, type TextPageBorderSettings } from './text-page-border.js';
 import { withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
-import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, actorStyles, packageStyles, participantKinds, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle } from './model.js';
+import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, VisibilityIconsSchema, VisibilitySchema, actorStyles, packageStyles, participantKinds, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle, type VisibilityIcons } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
@@ -62,6 +62,9 @@ const sequenceSpanPragma = /^!pragma\s+sequencemessagespan(?:\s+(.*))?$/id;
 const skinPrefix = /^skinparam\s+/i;
 const flatAnnotationProperty = /^(?:skinparam\s+)?(title|header|footer|caption|legend)(backgroundcolor|bordercolor|linecolor|color|linethickness|borderthickness|thickness|linestyle|fontcolor|fontname|fontstyle|fontsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const flatGraphFont = new RegExp(`^skinparam(?:locked)?\\s+(${legacyGraphFontKey})(?:<<([^<>]+)>>)?(?:\\s+(.*))?$`, 'id');
+const legacyVisibilityColor = /^icon(public|private|protected|package)(background)?color$/i;
+const legacyVisibilityKey = /^(?:classattributeiconsize|icon(?:public|private|protected|package)(?:background)?color|iconiemandatorycolor)$/i;
+const flatVisibilitySkin = /^skinparam(?:locked)?\s+(classattributeiconsize|icon(?:public|private|protected|package)(?:background)?color|iconiemandatorycolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const stateCaptionFontKey = /^(default|(?:state)?arrow)(fontcolor|fontname|fontsize|fontstyle)$/;
 const stateNodeFont = /^skinparam(?:locked)?\s+statefont(color|name|size|style)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const stateCaptionFontDeclaration = /^skinparam(?:locked)?\s+((?:default|(?:state)?arrow)font(?:color|name|size|style))(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
@@ -288,6 +291,7 @@ export class TextPageStyles {
   private readonly arrowWidths: Record<'legacy' | 'css', ArrowWidthDeclaration[]> = { legacy: [], css: [] };
   private boxPadding?: { value: number; at: SourceLocation };
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
+  private visibilitySize?: { raw: string; at: SourceLocation };
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean } = {}) {
@@ -512,6 +516,15 @@ export class TextPageStyles {
       return true;
     }
     if (this.readSequenceSpan(statement, location)) return true;
+    const visibility = flatVisibilitySkin.exec(statement);
+    if (visibility) {
+      const value = visibility[3];
+      if (value === undefined) this.error = this.syntax('A visibility icon property needs a value.', location,
+        'Write skinparam ClassAttributeIconSize 0 or skinparam IconPrivateColor Navy.');
+      else this.assignLegacyVisibility(visibility[1]!.toLowerCase(), value,
+        { ...location, column: location.column + visibility.indices![3]![0] }, visibility[2]);
+      return true;
+    }
     const bar = activityBarSkin.exec(statement);
     if (bar) {
       if (!bar[2]) this.error = this.syntax('ActivityBarColor needs a value.', location,
@@ -1450,7 +1463,9 @@ export class TextPageStyles {
       }
       const key = group.prefix + property[1]!.toLowerCase(), value = property[3]!;
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
-      if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
+      if (!role && legacyVisibilityKey.test(key)) {
+        this.assignLegacyVisibility(key, value, at, group.stereotype ?? property[2]);
+      } else if (!role && property[1]!.toLowerCase() === 'minclasswidth') {
         this.assignMinimumWidth(value,at,group.stereotype ?? property[2],Boolean(group.prefix));
       } else if (!role && key === 'statediagramedgelabelstyle') {
         this.assignStateCaptionPlacement(value, at, Boolean(group.stereotype || property[2]));
@@ -1520,6 +1535,57 @@ export class TextPageStyles {
     }
     this.error = this.syntax('Unclosed skinparam block.', location, 'Close the skinparam block with } on its own line.');
     return this.lines.length - 1;
+  }
+
+  /** PlantUML Class “Defining visibility” uses ClassAttributeIconSize
+   * for the document and size zero for text symbols. The final raw value
+   * controls both the fallback and the native signed integer limit.
+   * https://plantuml.com/class-diagram */
+  private assignLegacyVisibility(key: string, raw: string, at: SourceLocation, stereotype?: string): void {
+    if (stereotype || key === 'iconiemandatorycolor') {
+      this.warning('This visibility icon parameter has no native paint effect.', at,
+        'Use an unqualified visibility size or paint property, or a canonical visibility-icon rule.');
+      return;
+    }
+    if (key === 'classattributeiconsize') {
+      this.visibilitySize = { raw, at };
+      return;
+    }
+    const [, name, background] = legacyVisibilityColor.exec(key)!;
+    const visibility = VisibilitySchema.parse(name);
+    this.recordVisibilityPaint(background ? 'backgroundcolor' : 'linecolor', raw, at, visibility);
+  }
+
+  private finishVisibilitySize(type: DiagramType): VisibilityIcons | undefined {
+    if (!this.visibilitySize) return;
+    const { raw, at } = this.visibilitySize;
+    if (!graphTypes.includes(type as typeof graphTypes[number])) {
+      this.warning('ClassAttributeIconSize has no member icons in this diagram family.', at,
+        'Use this parameter with classifier and Object member displays.');
+      return;
+    }
+    const unsigned = /^[0-9]+$/.test(raw);
+    const size = unsigned ? Number(raw) : 10;
+    if (!Number.isSafeInteger(size) || !VisibilityIconsSchema.shape.size.safeParse(size).success) {
+      this.error ??= withSourceContext({ severity: 'error', code: 'text-unsupported', path: 'visibilityIcons.size', location: at,
+        message: 'This icon size is admitted by native syntax and exceeds its rendering limit.',
+        hint: 'Use an unsigned integer from 0 through 2147483647. Size 0 selects textual visibility symbols.' }, this.lines);
+      return;
+    }
+    if (!unsigned) this.warning('This icon size selects the native default of 10.', at,
+      'Use an unsigned ASCII integer. Signed, fractional and other values reset the default.');
+    this.map.visibilityIcons = this.map['visibilityIcons.size'] = at;
+    return { size };
+  }
+
+  /** PlantUML Style Evolution, “Current Working Model”, orders scoped
+   * declarations. This paint role accepts the legacy and CSS origins in
+   * one cascade, with both scoped and general colors kept in source order.
+   * https://plantuml.com/style-evolution */
+  private recordVisibilityPaint(field: string, value: string, at: SourceLocation, visibility?: StyleSelector['visibility'], dark = false): void {
+    const paint = this.parseFramePaint(field, value, at);
+    if (paint) this.recordRoleStyle({ selector: { target: 'visibility-icon', ...(visibility && { visibility }), cascade: 'source-order' },
+      style: paint.style, ...(dark && { colorScheme: 'dark' as const }) }, at, at);
   }
 
   /** PlantUML 1.2026.8 applies ActivityBarColor to the fill
@@ -1753,10 +1819,12 @@ export class TextPageStyles {
     theme?: string; colorMode?: ColorMode; styleRules?: StyleRule[]; pageStyle?: PageStyle; exportOptions?: ExportOptions; linkOptions?: HyperlinkOptions;
     stereotypeDelimiters?: Diagram['stereotypeDelimiters']; messageLabelSpan?: 'participants' | 'diagram';
     layoutOptions?: GraphLayoutOptions;
+    visibilityIcons?: VisibilityIcons;
     templateDisplay?: GraphDiagram['templateDisplay'];
   } {
     const border = this.border.finish();
     this.error = this.border.error;
+    const visibilityIcons = this.finishVisibilitySize(type);
     const structural = graphTypes.includes(type as typeof graphTypes[number]) &&
       !(type === 'activity' && this.options.workflowMargin);
     if (!this.options.classicActivity) {
@@ -1854,6 +1922,7 @@ export class TextPageStyles {
       ...(this.theme !== undefined && { theme: this.theme }),
       ...(this.colorMode !== undefined && { colorMode: this.colorMode }),
       ...(this.rules.length && { styleRules: this.rules }),
+      ...(visibilityIcons && { visibilityIcons }),
       ...(border && { pageStyle: { border } }),
       ...(exportOptions && { exportOptions }),
       ...(Object.keys(this.linkOptions).length && { linkOptions: this.linkOptions }),
@@ -2275,6 +2344,18 @@ export class TextPageStyles {
     const valueLocation = { ...location, column: location.column + property.indices![2]![0] };
     const role = names.at(-1)!;
     const field = key.toLowerCase();
+    const iconRole = names.findIndex(scope => /^visibilityicon(?:\.|$)/.test(scope));
+    if (iconRole >= 0) {
+      const at = { ...location, column: declarationColumn };
+      const suffix = names.slice(iconRole + 1);
+      const visibility = suffix.length === 1 ? VisibilitySchema.safeParse(suffix[0]).data : undefined;
+      const root = names[iconRole] === 'visibilityicon' && (iconRole === 0 || iconRole === 1 && names[0] === 'root');
+      if (root && (suffix.length === 0 || visibility) && (field === 'linecolor' || field === 'backgroundcolor'))
+        this.recordVisibilityPaint(field, value, at, visibility, dark);
+      else this.warning('This visibility icon scope or property has no native paint effect.', at,
+        'Use root visibilityIcon LineColor or BackgroundColor, optionally nested by visibility.');
+      return;
+    }
     if (field === 'packagetitlealignment') {
       this.warnPackageTitleAlignment({ ...location, column: declarationColumn });
       return;
