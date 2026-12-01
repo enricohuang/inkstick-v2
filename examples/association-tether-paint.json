@@ -1,0 +1,13 @@
+{
+  "type": "class",
+  "title": "Loading bay inspection",
+  "styleRules": [{ "selector": { "target": "association-attachment", "diagram": "class" }, "style": { "color": "teal", "width": 3, "dash": [7, 4], "roughness": 0 } }],
+  "nodes": [
+    { "id": "Bay", "kind": "class", "label": "Loading bay" },
+    { "id": "Seal", "kind": "class", "label": "Gate seal" },
+    { "id": "Report", "kind": "class", "label": "Inspection report" }
+  ],
+  "edges": [{ "id": "Inspects", "from": "Bay", "to": "Seal", "kind": "association", "label": "contains",
+    "style": { "color": "navy", "line": "solid" }, "associationAttachment": { "node": "Report", "label": "Shift inspection record",
+      "style": { "text": { "size": 20, "color": "purple", "wrapWidth": 190 } } } }]
+}

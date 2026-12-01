@@ -67,7 +67,7 @@ function arrow(edge: DiagramEdge): string {
   return '→';
 }
 
-function details(edge: DiagramEdge, reference: (endpoint: string) => string): string[] {
+function details(edge: DiagramEdge, reference: (endpoint: string) => string, plain: (value: string) => string): string[] {
   const fields: string[] = [];
   if (edge.sourceMultiplicity || edge.targetMultiplicity)
     fields.push(`<span class="detail cardinality">[${escapeXml(edge.sourceMultiplicity ?? '')} → ${escapeXml(edge.targetMultiplicity ?? '')}]</span>`);
@@ -80,8 +80,10 @@ function details(edge: DiagramEdge, reference: (endpoint: string) => string): st
   if (edge.sourceQualifiers || edge.targetQualifiers)
     fields.push(`<span class="detail">typed qualifiers: ${escapeXml(JSON.stringify({ source: edge.sourceQualifiers, target: edge.targetQualifiers }))}</span>`);
   if (edge.associationClass) fields.push(`<span class="detail">association class ${reference(edge.associationClass)}</span>`);
-  if (edge.associationAttachment && !edge.associationClass)
-    fields.push(`<span class="detail">relationship box ${reference(edge.associationAttachment.node)}</span>`);
+  if (edge.associationAttachment) {
+    const label = edge.associationAttachment.label;
+    fields.push(`<span class="detail">relationship attachment ${reference(edge.associationAttachment.node)}${label ? ' · ' + escapeXml(plain(label)) : ''}</span>`);
+  }
   return fields;
 }
 
@@ -125,7 +127,7 @@ export function projectHtmlCatalog(model: GraphDiagram, classifiers: readonly Di
   const relationship = ([index, edge]: [number, DiagramEdge]) => {
     const navigation = edge.navigation ? ` data-navigation="${edge.navigation}"` : '';
     const label = edge.label ? ' : ' + escapeXml(plain(edge.label)) : '';
-    const decorations = details(edge, reference);
+    const decorations = details(edge, reference, plain);
     return `<li data-edge="${edge.id ?? index}" data-from="${edge.from}" data-to="${edge.to}" data-kind="${edge.kind}"${navigation}>` +
       `${reference(edge.from)} <span class="relation-kind">${edge.kind}</span> ${arrow(edge)} ${reference(edge.to)}${label}` +
       (decorations.length ? ' ' + decorations.join(' ') : '') + '</li>';

@@ -1,12 +1,15 @@
 import type { ElkNode } from 'elkjs/lib/elk-api.js';
 import { associationBox } from '../association-box.js';
-import type { GraphDiagram } from '../model.js';
+import type { EdgeStyle, GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
+import type { PlacedEdgeLabel } from './graph.js';
 
 export interface AssociationClassLink {
   edgeIndex: number;
   classifier: string;
   points: Point[];
+  style?: EdgeStyle;
+  label?: PlacedEdgeLabel;
 }
 
 interface AssociationClassRoute {

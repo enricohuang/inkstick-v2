@@ -362,7 +362,7 @@ export const EdgeSchema = z.strictObject({
   navigation: z.enum(navigationDirections).optional(),
   endAdornments: z.strictObject({ source: EndAdornmentSchema, target: EndAdornmentSchema }).optional(),
   associationClass: id.optional(),
-  associationAttachment: z.strictObject({ node: id }).optional()
+  associationAttachment: z.strictObject({ node: id, label: text.optional(), style: z.lazy(() => EdgeStyleSchema).optional() }).optional()
     .describe('A presentation box attached to the path of a structural relationship.'),
   sourceQualifiers: z.array(QualifierSchema).min(1).optional(),
   targetQualifiers: z.array(QualifierSchema).min(1).optional(),
@@ -586,7 +586,7 @@ const sequenceFrameBodyTargets = ['frame', 'reference', 'operand'] as const;
 const sequenceStyleTargets = ['participant', 'participant-stereotype', 'box',
   ...sequenceFrameTextTargets, ...sequenceFramePaintTargets, ...sequenceFrameBodyTargets,
   'divider', 'divider-frame', 'divider-fill', 'lifeline', 'lifeline-delay', 'delay', 'execution', 'duration', 'message'] as const;
-export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', ...sequenceStyleTargets, 'track', 'signal', 'timeline'] as const;
+export const styleTargets = ['page', 'page-border', ...documentStyleTargets, ...documentFrameTargets, 'port', 'element', 'node', ...graphTextTargets, 'note', 'spot', 'visibility-icon', 'edge', 'association-attachment', ...sequenceStyleTargets, 'track', 'signal', 'timeline'] as const;
 const styleSelectorFields = z.strictObject({
   target: z.enum(styleTargets),
   cascade: z.enum(['specificity', 'source-order']).optional(),
@@ -666,6 +666,7 @@ export const StyleRuleSchema = z.union([
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('association-attachment') }), style: EdgeStyleSchema.omit({ hidden: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),

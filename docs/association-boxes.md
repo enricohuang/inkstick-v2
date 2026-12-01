@@ -9,6 +9,14 @@ on the measured relationship path and ends on the box border. Both
 relationship endpoints and the box's own kind stay intact. A builder
 accepts the same object in the final `connect()` argument.
 
+Set `associationAttachment.label` to caption the tether and
+`associationAttachment.style` to choose its stroke or text appearance.
+The `association-attachment` style role supplies shared defaults, and
+inline fields take precedence. Both renderers measure the caption near
+its tether and give it clearance from neighboring boxes and labels.
+Run `npm run examples -- association-tether-paint` to see a captioned
+tether with its own dash pattern and text color.
+
 Use `associationClass` to declare the formal UML association-class view.
 If a relationship has both fields, the two references must identify the
 same box. Removing an attached presentation box leaves the underlying
@@ -16,4 +24,4 @@ relationship available. Drawing XMI retains the attachment as passive
 metadata, and the Class HTML catalog includes the attached box in the
 relationship's references.
 
-[Runnable example](../examples/association-box.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)
+[Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)

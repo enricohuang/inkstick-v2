@@ -58,7 +58,7 @@ import { boxCorners, hasBoxCorners } from './corners.js';
 import { applyClassifierShape, classifierCornerInset, fitClassifierCornerReceptions } from './classifier-corners.js';
 import { documentLayout, paintDocument, type DocumentLayout } from './document.js';
 import type { FrameSwatch } from './document-frame.js';
-import { baseAppearance, themedClassifierSwatch } from './base-appearance.js';
+import { baseAppearance, mutedInkFor, themedClassifierSwatch } from './base-appearance.js';
 import { drawMapTable, measureMapTable, type MapTableMetrics } from './object-maps.js';
 import { mapEntryPortId, mapEntryPorts } from './map-entry-endpoints.js';
 import { drawJsonData, measureJsonData, type JsonTableMetrics } from './json-data.js';
@@ -96,6 +96,7 @@ import { associationMarker, associationNavigation, associationTerminalDisplay, d
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
 import { associationClassRoutes, type AssociationClassLink } from './association-classes.js';
+import { placeAssociationAttachments } from './association-attachments.js';
 import { associationBox } from '../association-box.js';
 import { attachQualifiers, drawQualifier, measureQualifiers, placeQualifiers, qualifierId, qualifierPort, type PlacedQualifier } from './qualifiers.js';
 import {
@@ -240,6 +241,7 @@ async function placeProjectedGraph(view: GraphView, text: TextMetrics, renderer:
   placeInheritanceReceptions(view.diagram, painted);
   if (edgeRouting === 'polyline' || edgeRouting === 'spline') preparePolylineGraph(painted);
   if (!text.terminal && edgeRouting === 'spline') prepareSplineGraph(painted, renderer);
+  placeAssociationAttachments(view.diagram, painted, text);
   return finishFlowAnchors(painted, flow.anchors);
 }
 
@@ -1080,8 +1082,14 @@ export function paintGraph(
       const edgeId = edge.id ?? String(link.edgeIndex);
       const owner = edge.associationClass ? 'data-association-class' : 'data-association-attachment';
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
-        canvas.group(`${owner}="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () =>
-          canvas.line(link.points, `association-class-${link.edgeIndex}`, true)), true);
+        canvas.group(`${owner}="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"`, () => {
+          const { style, label } = link;
+          if (style?.hidden) return;
+          const fallback = edge.associationAttachment || style ? mutedInkFor(renderer, diagram) : undefined;
+          const pen = { color: fallback, ...style, width: style?.width ?? (style?.line === 'bold' ? 4 : undefined) };
+          if (pen.width !== 0) canvas.line(link.points, `association-class-${link.edgeIndex}`, true, pen);
+          if (label) canvas.group('data-association-attachment-label="true"', () => drawRelationshipRows(canvas, label));
+        }), true);
     }
     for (const link of layout.noteLinks ?? []) {
       // UML 2.5.1 §7.2.4 keeps the Comment on the annotated element.
