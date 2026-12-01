@@ -527,6 +527,10 @@ export const StyleSchema = FrameStyleSchema.extend({
   ...boxCornerFields,
   minimumWidth: z.number().nonnegative().optional(), conditionStyle: conditionStyle.optional(), mergeStyle: mergeStyle.optional(),
   text: TextStyleSchema.optional(), padding: BoxSpacingSchema.optional(), margin: BoxSpacingSchema.optional(),
+  /** PlantUML Skinparam “Text Alignment”. Source and target follow the
+   * message ends, independently of the alignment of rows in style.text.
+   * https://plantuml.com/skinparam */
+  messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
 }).meta({ id: 'Style' });
 export type Style = z.infer<typeof StyleSchema>;
 
@@ -567,7 +571,6 @@ export const EdgeStyleSchema = StyleSchema.omit({
   conditionStyle: true, mergeStyle: true, cornerRadius: true, cornerCut: true,
   shadow: true, padding: true, margin: true, minimumWidth: true,
 }).extend({
-  messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
   hidden: z.boolean().optional(),
   /** Undefined inherits shaft paint. Null gives the endpoint scalar paint. */
   headGradient: LinearGradientSchema.nullable().optional(),
@@ -584,7 +587,7 @@ const sequenceMessageStyle = PageBorderSchema.extend({
   hidden: z.boolean().optional(),
   /** A null head paint selects the scalar pen, independently of the shaft. */
   headGradient: LinearGradientSchema.nullable().optional(),
-  messageLabelAlignment: MessageLabelAlignmentSchema.optional(),
+  messageLabelAlignment: StyleSchema.shape.messageLabelAlignment,
   text: TextStyleSchema.optional(),
 });
 
@@ -646,6 +649,9 @@ const elementStyle = sequenceMessageStyle.omit({ hidden: true, headGradient: tru
   .extend(StyleSchema.pick({ background: true, fill: true, shadow: true, cornerRadius: true, cornerCut: true }).shape)
   .extend({ actorStyle, packageStyle, packageFrame, componentStyle, minimumWidth: StyleSchema.shape.minimumWidth, padding: StyleSchema.shape.padding, conditionStyle: StyleSchema.shape.conditionStyle, mergeStyle: StyleSchema.shape.mergeStyle });
 const styleRuleBase = z.strictObject({ colorScheme: ColorSchemeSchema.optional() });
+// The public Style can travel through a builder before it has a role.
+// Only an element or message rule can place a Sequence message caption.
+const nonMessageRuleStyle = StyleSchema.omit({ messageLabelAlignment: true });
 // Validate the relationship between the selector and its style at the
 // rule path. The JSON Schema also describes each part's allowed fields.
 const excludedFrameProperties = (...keys: string[]) => ({
@@ -658,16 +664,16 @@ export const StyleRuleSchema = z.union([
   styleRuleBase.extend({ selector: documentSelector.omit({ id: true, stereotype: true, descriptionShape: true, noteShape: true }).extend({ target: z.literal('page-border') }), style: PageBorderSchema })
     .refine(rule => rule.selector.kind === undefined, 'Page-border rules support stroke paints and optional diagram scope.')
     .meta(noKindSelector),
-  styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentStyleTargets) }), style: nonMessageRuleStyle }),
   styleRuleBase.extend({ selector: documentSelector.omit({ kind: true }).extend({ target: z.enum(documentFrameTargets) }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('port') }),
-    style: StyleSchema.omit({ padding: true, margin: true }) }),
+    style: nonMessageRuleStyle.omit({ padding: true, margin: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('element') }), style: elementStyle }),
   styleRuleBase.extend({ selector: workflowScopedSelector.extend({ target: z.literal('node') }),
     style: StyleSchema.pick({ actorStyle: true, packageStyle: true, packageFrame: true, componentStyle: true, text: true, minimumWidth: true, padding: true, conditionStyle: true, mergeStyle: true,
       background: true, fill: true, color: true, strokeGradient: true, width: true, line: true, dash: true,
       roughness: true, shadow: true, cornerRadius: true, cornerCut: true }) }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: StyleSchema }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('note') }), style: nonMessageRuleStyle }),
   styleRuleBase.extend({ selector: workflowScopedSelector.extend({ target: z.literal('node-header-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('spot'), spotLabel }), style: SpotStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('visibility-icon'), visibility: VisibilitySchema.optional() }),
@@ -681,15 +687,15 @@ export const StyleRuleSchema = z.union([
     .meta({ allOf: [{ properties: { selector: scopeRequiresBoundary } }], if: { properties: { style: { required: ['padding'] } } },
       then: { properties: { selector: { properties: { target: { const: 'node-header' } } } } } }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('participant') }), style: participantStyle }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameBodyTargets) }), style: StyleSchema })
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameBodyTargets) }), style: nonMessageRuleStyle })
     .refine(rule => rule.style.padding === undefined && rule.style.margin === undefined,
       'Frame and operand rules support shape paint and caption typography.')
     .meta(excludedFrameProperties('padding', 'margin')),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFramePaintTargets) }), style: StyleSchema })
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFramePaintTargets) }), style: nonMessageRuleStyle })
     .refine(rule => rule.style.text === undefined && rule.style.padding === undefined && rule.style.margin === undefined,
       'Use the matching header or label role for typography and the tab role for paint.')
     .meta(excludedFrameProperties('text', 'padding', 'margin')),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameTextTargets) }), style: StyleSchema })
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(sequenceFrameTextTargets) }), style: nonMessageRuleStyle })
     .refine(rule => Object.keys(rule.style).every(field => field === 'text'),
       'Frame caption rules use style.text. Use the body or tab role for paints.')
     .meta({ allOf: [{ properties: { style: { properties: { text: {} }, additionalProperties: false } } }] }),
@@ -699,12 +705,12 @@ export const StyleRuleSchema = z.union([
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('message') }), style: sequenceMessageStyle.omit({ hidden: true }) }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('association-attachment') }), style: EdgeStyleSchema.omit({ hidden: true }) }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('association-attachment') }), style: EdgeStyleSchema.omit({ hidden: true, messageLabelAlignment: true }) }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-frame') }), style: FrameStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('divider-fill') }), style: FillStyleSchema }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['lifeline', 'lifeline-delay']) }), style: StrokeStyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution', 'track', 'signal', 'timeline']) }), style: StyleSchema }),
-  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('duration') }), style: sequenceDurationStyle }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.enum(['box', 'divider', 'delay', 'execution', 'track', 'signal', 'timeline']) }), style: nonMessageRuleStyle }),
+  styleRuleBase.extend({ selector: styleSelectorFields.extend({ target: z.literal('duration') }), style: sequenceDurationStyle.omit({ messageLabelAlignment: true }) }),
 ]).meta({ id: 'StyleRule' });
 export type StyleRule = z.infer<typeof StyleRuleSchema>;
 

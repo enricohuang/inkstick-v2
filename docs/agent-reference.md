@@ -2060,8 +2060,10 @@ takes priority. Run `npm run examples -- sequence-caption-alignment-default`.
 
 A `styleRules` entry with `target: "message"` can select a message by
 kind, ID or diagram. Set `style.messageLabelAlignment` for block placement
-and `style.text` for typography. Message rules also set scalar shaft paint.
-Match rules before measuring the caption, then apply the message’s inline style.
+and `style.text` for typography. The shared `StyleSchema` accepts the
+placement field. Style rules can apply it to `message` or `element`.
+Message rules also set scalar shaft paint. Match rules before measuring
+the caption, then apply the message’s inline style.
 Run `npm run examples -- sequence-message-rules`.
 [Sequence message style rules](../examples/sequence-message-rules.json) · [PlantUML style cascade](https://plantuml.com/style-evolution)
 

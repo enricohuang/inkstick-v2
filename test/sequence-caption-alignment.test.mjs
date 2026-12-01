@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DOMParser } from '@xmldom/xmldom';
-import { diagram, exportXmi, MessageLabelAlignmentSchema, render, renderPageFromResult, rendererNames, validateModel } from '@inkstick/core';
+import { diagram, exportXmi, FrameStyleSchema, MessageLabelAlignmentSchema, render, renderPageFromResult,
+  rendererNames, SequenceHeaderStyleSchema, StyleRuleSchema, StyleSchema, validateModel } from '@inkstick/core';
 
 const example = JSON.parse(await readFile(new URL('../examples/sequence-caption-alignment.json', import.meta.url), 'utf8'));
 const measured = (result, id) => {
@@ -60,4 +61,17 @@ test('the SDK accepts semantic caption placements and retains them in drawing XM
   const checked = validateModel({ ...example, events: [{ ...example.events[0], labelAlignment: 'start' }] });
   assert.equal(checked.ok, false);
   assert.equal(checked.diagnostics[0].path, 'events.0.labelAlignment');
+});
+
+test('shared Style preserves contextual alignment and the rule restricts its role', () => {
+  const style = { messageLabelAlignment: 'target', text: { alignment: 'left' } };
+  assert.deepEqual(StyleSchema.parse(style), style);
+  assert.deepEqual(SequenceHeaderStyleSchema.parse(style), style);
+  assert.equal(FrameStyleSchema.safeParse({ messageLabelAlignment: 'source' }).success, false);
+  for (const target of ['message', 'element']) {
+    assert.deepEqual(StyleRuleSchema.parse({ selector: { target }, style }).style, style);
+  }
+  for (const target of ['caption', 'note', 'duration', 'edge', 'frame', 'association-attachment']) {
+    assert.equal(StyleRuleSchema.safeParse({ selector: { target }, style }).success, false, target);
+  }
 });
