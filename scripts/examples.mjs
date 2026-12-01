@@ -487,6 +487,7 @@ const exampleEntries = [
   ['source-media-colors', 'source-media-colors.ink'],
   ['structural-element-colors', 'structural-element-colors.ink'],
   ['media-graph-heads', 'media-graph-heads.ink'],
+  ['source-style-variables', 'source-style-variables.ink'],
   ['scoped-link-paint', 'scoped-link-paint.json'],
   ['source-link-colors', 'source-link-colors.ink'],
   ['responsive-colors', 'responsive-colors.json'],

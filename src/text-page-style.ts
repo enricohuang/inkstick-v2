@@ -46,6 +46,8 @@ const elementColorProperties = new Set(['backgroundcolor', 'linecolor', 'fontcol
 const darkColorProperties = new Set([...elementColorProperties, 'headcolor', 'hyperlinkcolor']);
 const darkMediaHint = 'Use @media (prefers-color-scheme:dark) for dark color overrides.';
 const styleProperty = /^([a-z][a-z0-9-]*)(?:\s*:\s*|\s+)(.+)$/id;
+const customStyleProperty = /^(--[a-z0-9_-]+)(?:\s*:\s*|\s+)(.+)$/i;
+const styleVariable = /^var\((--[A-Za-z0-9_-]+)\)$/;
 const diagramScopes: Record<string, readonly DiagramType[]> = {
   classdiagram: ['class', 'package', 'profile', 'composite-structure'],
   objectdiagram: ['object'],
@@ -1564,6 +1566,7 @@ export class TextPageStyles {
       return start;
     }
     const scopes: (string | null)[] = [];
+    const variables = new Map<string, string>();
     const firstRule = this.rules.length;
     let pendingMedia: SourceLocation | undefined;
     let dark = false;
@@ -1618,8 +1621,25 @@ export class TextPageStyles {
         }
         if (token) {
           const selectors = scopes.filter((selector): selector is string => selector !== null);
-          if (dark) this.darkProperty(token, origin, selectors, part.index + 1, start);
-          else this.property(token, origin, selectors, part.index + 1, start);
+          const variable = customStyleProperty.exec(token);
+          // PlantUML Style Evolution. A variable applies immediately
+          // within this style element. Keep its case and expand a single
+          // complete reference before the property-specific reader.
+          // The native style reader does not run the CSS cascade on vars.
+          // https://plantuml.com/style-evolution
+          if (variable) {
+            if (!selectors.length) this.error = this.syntax('Style variables belong inside a selector block.', origin,
+              'Write root { --accent: #abcdef }.');
+            else variables.set(variable[1]!, variable[2]!.trim());
+            if (variables.size > 4000) this.error = this.syntax('Style variables exceed the 4000-entry budget.', origin,
+              'Reduce variables in this style element.');
+          } else {
+            const property = styleProperty.exec(token);
+            const declaration = property && (!dark || darkColorProperties.has(property[1]!.toLowerCase()))
+              ? this.expandStyleVariable(token, property, variables, { ...origin, column: part.index + 1 }) : token;
+            if (dark) this.darkProperty(declaration, origin, selectors, part.index + 1, start);
+            else this.property(declaration, origin, selectors, part.index + 1, start);
+          }
         }
         if (this.error) break;
         if (boundary === '}' && scopes.pop() === undefined) {
@@ -1637,6 +1657,28 @@ export class TextPageStyles {
       this.error = this.syntax('</style> must close on its own line.', { line: end + 1, column: 1 });
     if (dark && !this.error) this.pairMediaColors(firstRule);
     return end;
+  }
+
+  private expandStyleVariable(token: string, property: RegExpExecArray, variables: ReadonlyMap<string, string>,
+    location: SourceLocation): string {
+    const original = property[2]!;
+    if (!/var\(/i.test(original)) return token;
+    const reference = styleVariable.exec(original);
+    let value = reference ? variables.get(reference[1]!)?.replaceAll('"', '') ?? original : original;
+    if (/var\(/i.test(value)) {
+      const field = property[1]!;
+      if (/color$/i.test(field)) {
+        value = '#ffffff';
+        this.warning('This unresolved or composite style variable selects the native white color fallback.', location,
+          'Define a case-sensitive literal variable before use in this style element. Native variables expand once.');
+      }
+      if (/^(?:line|border)?thickness$/i.test(field)) {
+        value = value.replace(/[^0-9.]/g, '') || '1';
+        this.warning('An unresolved thickness variable uses its numeric digits, or the native width-one fallback.', location,
+          'Define a literal numeric variable before use.');
+      }
+    }
+    return token.slice(0, property.indices![2]![0]) + value;
   }
 
   /** PlantUML “Skinparam command” permits a named property block.
@@ -2575,7 +2617,8 @@ export class TextPageStyles {
   private assignClassifierHeadingCss(scopes: readonly string[], field: string, value: string,
     origin: SourceLocation, valueLocation: SourceLocation, dark: boolean): boolean {
     if (this.options.sequence || this.options.timing || this.options.state || this.options.workflowMargin) return false;
-    if (field !== 'backgroundcolor' && !fontProperty(field)) return false;
+    const boxPaint = field === 'linecolor' || field === 'linethickness' || field === 'linestyle';
+    if (field !== 'backgroundcolor' && !boxPaint && !fontProperty(field)) return false;
     let diagramFamily: 'classdiagram' | 'objectdiagram' | undefined;
     let owner: 'class' | 'object' | undefined;
     let heading = false;
@@ -2589,12 +2632,12 @@ export class TextPageStyles {
       else if (scope.startsWith('.') && stereotype === undefined) stereotype = scope.slice(1);
       else return false;
     }
-    if (!heading && (!owner || field !== 'backgroundcolor')) return false;
+    if (heading ? boxPaint : !owner || field !== 'backgroundcolor' && !boxPaint) return false;
     const families = diagramFamily ? diagramScopes[diagramFamily]! : [undefined];
     const kinds = diagramFamily === 'objectdiagram' || owner === 'object' ? ['object'] as const
       : owner === 'class' || diagramFamily === 'classdiagram' ? boxedClassifierKinds.filter(kind => kind !== 'object') : boxedClassifierKinds;
     const qualified = Boolean(diagramFamily || owner || stereotype);
-    const style = field === 'backgroundcolor' ? this.parseFramePaint(field, value, valueLocation)?.style
+    const style = field === 'backgroundcolor' || boxPaint ? this.parseFramePaint(field, value, valueLocation)?.style
       : this.readTypography(field, value, origin, false);
     if (style) for (const diagram of families) for (const kind of kinds) {
       const selector = {
@@ -2611,6 +2654,8 @@ export class TextPageStyles {
           const prior = this.overflowingFontSizes.get(origin) ?? [];
           this.overflowingFontSizes.set(origin, [...prior, rule]);
         }
+      } else if (boxPaint) {
+        this.recordRoleStyle({ ...scheme, selector: { ...selector, target: 'node' }, style }, origin, valueLocation);
       } else if (style.background !== undefined) {
         const paint = { ...scheme, style: { background: style.background } };
         const path = this.recordRule(heading
@@ -2829,8 +2874,11 @@ export class TextPageStyles {
     // https://plantuml.com/state-diagram
     // https://plantuml.com/style-evolution
     const stateBodyFont = this.options.state && (role === 'root' || role === 'element') && fontProperty(field);
-    const declaration = field === 'fontname' || stateBodyFont ? { ...location, column: declarationColumn } : location;
-    const body = field === 'fontname' || stateBodyFont ? graphCssFontScope(scopes, diagramScopes) : undefined;
+    const boxBodyFont = fontProperty(field) && names.some(name => name === 'class' || name === 'object') &&
+      !this.options.sequence && !this.options.timing && !this.options.state && !this.options.workflowMargin;
+    const declaration = field === 'fontname' || stateBodyFont || boxBodyFont
+      ? { ...location, column: declarationColumn } : location;
+    const body = field === 'fontname' || stateBodyFont || boxBodyFont ? graphCssFontScope(scopes, diagramScopes) : undefined;
     if (body && fontProperty(field)) {
       const parsed = this.readTypography(field, value, declaration, false);
       if (!parsed) return;
