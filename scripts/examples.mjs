@@ -621,6 +621,7 @@ const exampleEntries = [
   ['timing-track-panels', 'timing-track-panels.json'],
   ['timing-signal-paint', 'timing-signal-paint.json'],
   ['timing-signal-captions', 'timing-signal-captions.json'],
+  ['timing-clock-envelope-style', 'timing-clock-envelope-style.json'],
   ['timing-ruler', 'timing-ruler.json'],
   ['timing-plot-guides', 'timing-plot-guides.json'],
   ['timing-ruler-source', 'timing-ruler-source.ink'],

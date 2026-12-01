@@ -1,0 +1,23 @@
+{
+  "type": "timing",
+  "title": "High-frequency carrier",
+  "startTime": -2,
+  "duration": 14,
+  "unit": "ms",
+  "tracks": [
+    {
+      "id": "Carrier",
+      "mode": "clock",
+      "label": "Carrier",
+      "states": ["low", "high"],
+      "initial": "low",
+      "clock": { "period": 0.004, "pulse": 0.001, "offset": 0.25, "startsAt": 0.5 },
+      "signalStyle": {
+        "background": "#e3f5ef",
+        "color": "#206753",
+        "fill": "solid",
+        "text": { "font": "mono", "size": 23, "color": "#174237", "wrapWidth": 360 }
+      }
+    }
+  ]
+}

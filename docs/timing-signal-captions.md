@@ -27,3 +27,11 @@ time `10`. The canonical JSON and `signal(...)` builder keep the same
 state and time data for messages and constraints.
 
 [Runnable example](../examples/timing-signal-captions.json) · [Timing signal paint](timing-signal-paint.md) · [OMG UML 2.5.1 §17.11.1.1](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+A high-frequency clock can use a bounded envelope for its repeated
+cycles. Its summary uses the measured `signalStyle.text` and exposes the
+explicit onset alongside the period, pulse and phase offset. Queries
+still resolve the clock's instantaneous value. Run `npm run examples --
+timing-clock-envelope-style` for a carrier with separate onset and phase.
+
+[Styled envelope example](../examples/timing-clock-envelope-style.json)

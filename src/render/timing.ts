@@ -1,6 +1,6 @@
 import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
-import type { BackgroundPaint, FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import type { BackgroundPaint, FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { resolveStyle, styleTimingNote, styleTimingTrack } from '../styles.js';
 import { mergeStyles } from '../style-merge.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
@@ -21,7 +21,7 @@ import { drawStyledCaption, styledCaptionExtent, type StyledCaptionRow } from '.
 
 interface StateRow { name: string; lines: string[]; y: number; caption?: TimingMeasuredCaption; }
 interface AnalogPlacement { range: ReturnType<typeof analogRange>; top: number; height: number; }
-interface ClockEnvelope { periods: number; from: number; label: string; lines: string[]; }
+interface ClockEnvelope { periods: number; from: number; label: string; lines: string[]; caption?: TimingMeasuredCaption; }
 interface TimingTrace {
   kind: 'state' | 'gap';
   points: Point[];
@@ -252,7 +252,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     y += topNotes.bands.height;
     const signalTop = y;
     const clockEnvelope = clockNeedsEnvelope(track, diagram.duration, startTime)
-      ? measureClockEnvelope(track, diagram, startTime, plotStart, plotWidth, text) : undefined;
+      ? measureClockEnvelope(track, diagram, startTime, plotStart, plotWidth, text, timingValueText(presentations[index]!)) : undefined;
     const ribbonPlan = ribbons[index];
     const compact = track.compact ?? diagram.compact ?? false;
     const range = analogRanges[index];
@@ -260,7 +260,7 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const ribbon = ribbonPlan && measureTimingRibbon(ribbonPlan, presentations[index]!,
       { start: startTime, end: endTime, width: plotWidth, preludeX: leftLabelWidth, preludeWidth, xAt }, text);
     const minimumRow = Math.max(compact ? 28 : track.mode === 'binary' || track.mode === 'clock' ? 42 : 38,
-      clockEnvelope ? clockEnvelope.lines.length * LINE_HEIGHT + 10 : 0);
+      clockEnvelope ? (clockEnvelope.caption?.height ?? clockEnvelope.lines.length * LINE_HEIGHT) + 10 : 0);
     const states = rows[index]!.map(row => {
       if (analog) return { ...row, y: analogY(row.value!, analog) };
       const height = Math.max(minimumRow, (row.caption?.height ?? row.lines.length * LINE_HEIGHT) + 10);
@@ -460,15 +460,21 @@ function analogTicks({ min, max }: ReturnType<typeof analogRange>, step?: number
 }
 
 function measureClockEnvelope(track: TimingTrack, diagram: TimingDiagram, start: number, plotStart: number, width: number,
-  text: TextMetrics,
+  text: TextMetrics, style?: TextStyle,
 ): ClockEnvelope {
   const { period, pulse = period / 2, offset = 0, startsAt } = track.clock!;
   const unit = diagram.unit;
   const label = `Repeated clock: period ${period} ${unit}, pulse ${pulse} ${unit}, offset ${offset} ${unit}` +
     (startsAt === undefined ? '' : `, starts at ${startsAt} ${unit}`);
   const from = track.clock!.view === 'cycles' ? Math.max(plotStart, offset) : Math.max(start, startsAt ?? start);
+  // UML 2.5.1 §17.11.1.1 places time along the horizontal axis.
+  // The envelope abbreviates repeated values. Its summary reuses
+  // the signal typography while clock queries keep exact intervals.
+  // https://www.omg.org/spec/UML/2.5.1/PDF
+  const captionWidth = Math.max(24, width - 20);
+  const caption = style && !text.terminal ? measureTimingCaption(label, captionWidth, text, style) : undefined;
   return { periods: clockCycleBounds(track, diagram.duration, start).periods, from,
-    label, lines: wrapMeasured(label, Math.max(24, width - 20), text, 14) };
+    label, lines: caption?.lines ?? wrapMeasured(label, captionWidth, text, 14), ...(caption && { caption }) };
 }
 
 function trackTraces(
@@ -522,10 +528,12 @@ export function renderTiming(diagram: TimingDiagram, options: RenderOptions = {}
   return { svg: canvas.svg(document.width, document.height), width: document.width, height: document.height, document, layout };
 }
 
-function paintTimingCaption(canvas: DrawingSurface, rows: readonly StyledCaptionRow[], x: number, y: number, width: number): void {
+function paintTimingCaption(canvas: DrawingSurface, rows: readonly StyledCaptionRow[], x: number, y: number, width: number,
+  background?: BackgroundPaint,
+): void {
   let top = y;
   for (const row of rows) {
-    drawStyledCaption(canvas, row, x - width / 2, x + width / 2, top, 'center');
+    drawStyledCaption(canvas, row, x - width / 2, x + width / 2, top, 'center', background);
     top += row.height ?? LINE_HEIGHT;
   }
 }
@@ -632,20 +640,24 @@ export function paintTiming(
               { color: 'gray', background: 'lightgray', fill: 'cross-hatch', ...track.signalSurface, ...band.style }));
         }
         if (track.clockEnvelope) {
-          const { periods, from, label, lines } = track.clockEnvelope;
+          const { periods, from, label, lines, caption } = track.clockEnvelope;
           const planStart = layout.plotStartTime ?? layout.startTime;
           const x = xOrigin + (from - planStart) * layout.scale;
           const high = track.stateY.high!, low = track.stateY.low!;
           const before = from > planStart;
           const clock = model.clock!;
           const detail = `data-clock-envelope="${periods}" data-clock-period="${clock.period}" data-clock-pulse="${clock.pulse ?? clock.period / 2}"`;
+          const onset = clock.startsAt === undefined ? '' : ` data-clock-starts-at="${clock.startsAt}"`;
           // A bounded envelope keeps exact phase queries and visible onset
           // while avoiding thousands of nearly coincident ink paths.
-          canvas.group(`${detail} data-clock-offset="${clock.offset ?? 0}" data-clock-envelope-from="${from}" data-clock-envelope-to="${layout.endTime}" role="img" aria-label="${escapeXml(label)}"`, () => {
+          canvas.group(`${detail} data-clock-offset="${clock.offset ?? 0}" data-clock-envelope-from="${from}" data-clock-envelope-to="${layout.endTime}"${onset} role="img" aria-label="${escapeXml(label)}"`, () => {
             if (before) canvas.line([{ x: xOrigin, y: low }, { x, y: low }], key + ':clock-prefix', false, track.signalStroke);
-            canvas.documentFrame(x, high - 7, right - x, low - high + 14, key + ':clock-envelope',
-              { color: 'gray', background: 'lightgray', fill: 'hachure', ...track.signalStroke });
-            lines.forEach((line, index) => canvas.text(line, (x + right) / 2, track.center + (index - lines.length / 2) * LINE_HEIGHT, 14));
+            const style = { color: 'gray', background: 'lightgray', fill: 'hachure' as const, ...track.signalStroke };
+            canvas.documentFrame(x, high - 7, right - x, low - high + 14, key + ':clock-envelope', style);
+            const center = (x + right) / 2;
+            if (caption) paintTimingCaption(canvas, caption.rows, center, track.center - caption.height / 2,
+              Math.max(0, right - x - 20), style.fill === 'none' ? undefined : style.background);
+            else lines.forEach((line, index) => canvas.text(line, center, track.center + (index - lines.length / 2) * LINE_HEIGHT, 14));
           });
         } else if (track.clockCycles) {
           const { paths, repeated } = track.clockCycles;
