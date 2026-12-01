@@ -3062,7 +3062,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     if (malformedInterface && malformedInterface[1]!.includes('0') && /[-.~=]/.test(malformedInterface[1]!))
       return fail('Malformed relationship decoration.', 'Use at most one compact interface symbol between the shaft runs.',
         { location: { ...location, column: location.column + malformedInterface.indices![1]![0] } });
-    const name = /^(?:class|object|interface|enum|datatype|node|artifact)\b/i.exec(value);
+    const name = /^(?:class|object|interface|enum|datatype|node|artifact)\b\s*/i.exec(value);
     const misplaced = misplacedLinkClass.exec(value);
     return fail('Expected an element source name or quoted name.',
       'Use a source name, a qualified name or a quoted display name with a stable alias.', {

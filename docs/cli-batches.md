@@ -35,6 +35,16 @@ freshness check. A failed source produces a diagnostic and the next
 input is still processed. Use `--json` to recover the failing input and
 its diagnostics from the error stream.
 
+Use `--check-before-run` to validate every selected source before
+creating output files. If any source fails validation, fix the
+reported inputs and rerun the command. Use `--stop-on-error` when a
+render or validation run should end after its first failed input.
+Successful outputs written earlier in that run remain available.
+
+Use `--report single` for one diagnostic per line, or
+`--report verbose` for labeled fields. Choose either a standard
+report or `--json` for each invocation.
+
 [PlantUML Command line, Wildcards and Excluded files](https://plantuml.com/command-line)
 
 ## Stdin transport

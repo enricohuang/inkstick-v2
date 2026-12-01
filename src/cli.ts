@@ -18,6 +18,7 @@ import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
 import { selectCliInputs } from './cli-input-selection.js';
 import { readCliPipeSource } from './cli-pipe-source.js';
+import { cliDiagnostic, selectCliReport } from './cli-reports.js';
 import type { Diagnostic } from './diagnostics.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
@@ -132,6 +133,9 @@ const usage = `Inkstick — declarative UML diagrams
   inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
   inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
+    --check-before-run validates every selected source before rendering.
+    --stop-on-error ends the run after the first failed input.
+    --report default|single|verbose selects a diagnostic report.
     For render -, @@@format can select PNG, SVG, ATXT or UTXT.
     --pipe-delimiter TEXT separates complete stdout artifacts. --pipe-no-stderr keeps errors quiet.
     Use --json for structured source diagnostics from compile or render.
@@ -148,6 +152,12 @@ const usage = `Inkstick — declarative UML diagrams
 
 let quietPipe = false;
 const stderr = (message: string): void => { if (!quietPipe) process.stderr.write(message); };
+
+function inputDiagnostics(error: unknown): Diagnostic[] {
+  if (error instanceof DiagramError) return error.diagnostics;
+  if (error instanceof SourceDecodingError) return [error.diagnostic];
+  return [{ severity: 'error', code: 'cli-input', path: '$', message: error instanceof Error ? error.message : String(error) }];
+}
 
 function writeSourceLogs(logs: SourceLog[] | undefined, verbose: boolean, preprocessingCommand = false): void {
   for (const entry of logs ?? []) {
@@ -376,6 +386,7 @@ async function main(): Promise<void> {
     ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
     ['--version', 'version'], ['--author', 'about'],
     ['-pipedelimitor', '--pipe-delimiter'], ['-pipeNoStderr', '--pipe-no-stderr'],
+    ['-failfast', '--stop-on-error'], ['-failfast2', '--check-before-run'],
   ]);
   const args = argv.flatMap((token, index) => {
     if (positionalOnly !== -1 && index >= positionalOnly) return [token];
@@ -385,6 +396,8 @@ async function main(): Promise<void> {
     // formats”. Both spellings select the canonical JSON conversion here.
     // https://plantuml.com/command-line
     if (token === '--obfuscate') return ['--format', 'obfuscate'];
+    if (token === '-stdrpt' || token === '-stdrpt:2') return ['--report', 'single'];
+    if (token === '-stdrpt:1') return ['--report', 'verbose'];
     if (token === '-extractstdlib') return ['stdlib', '--extract-stdlib', 'stdlib'];
     return [token === '-stdlib' ? 'stdlib' : aliases.get(token) ?? token];
   });
@@ -395,6 +408,9 @@ async function main(): Promise<void> {
       json: { type: 'boolean' },
       exclude: { type: 'string', short: 'x', multiple: true },
       recursive: { type: 'boolean' },
+      report: { type: 'string' },
+      'stop-on-error': { type: 'boolean' },
+      'check-before-run': { type: 'boolean' },
       'pipe-delimiter': { type: 'string' },
       'pipe-no-stderr': { type: 'boolean' },
       output: { type: 'string', short: 'o' },
@@ -536,6 +552,10 @@ async function main(): Promise<void> {
     return;
   }
   const batchCommand = command === 'render' || command === 'validate';
+  const report = selectCliReport(values.report);
+  if (values.json && values.report !== undefined) throw new DiagramError([
+    { severity: 'error', code: 'cli', path: '$', message: 'Choose --json or --report for diagnostics.' },
+  ]);
   const delimiter = values['pipe-delimiter'];
   if (delimiter !== undefined || values['pipe-no-stderr']) {
     if (command !== 'render' || input !== '-' || positionals.length !== 2 || values.output !== undefined || values['output-dir'] !== undefined)
@@ -1088,7 +1108,7 @@ async function main(): Promise<void> {
       }
       : undefined;
   type Validation = { kind: string; ok: boolean; diagnostics: Diagnostic[] };
-  const runInput = async (input: string, outputDirectory = values['output-dir']): Promise<Validation | undefined> => {
+  const runInput = async (input: string, outputDirectory = values['output-dir'], validationOnly = false): Promise<Validation | undefined> => {
     const supplied = await readSource(input, sourceDecoder);
     const fromPipe = command === 'render' && input === '-';
     const transport = fromPipe && typeof supplied === 'string' ? readCliPipeSource(supplied) : undefined;
@@ -1137,6 +1157,10 @@ async function main(): Promise<void> {
     const initial = automatic ?? (command === 'render' && (isSvgExportFormat(format) || terminal) && !authoredCollection
       ? validate(source) : undefined);
     const collection = authoredCollection || (command === 'render' && initial?.ok && hasAutomaticVisualPages(initial.diagram, format));
+    if (validationOnly) {
+      const result = collection ? automatic ?? validateDocumentSet(source, { sourceName: cliSourceId(input) }) : initial ?? validate(source);
+      return { kind: collection ? 'document set' : 'diagram', ok: result.ok, diagnostics: result.diagnostics };
+    }
     if (!scxml && values['scxml-profile'] !== undefined) throw new Error('--scxml-profile applies to SCXML.');
     if (!xmi && values['xmi-dialect'] !== undefined) throw new Error('--xmi-dialect applies to XMI.');
     if (metadata !== undefined && command !== 'render')
@@ -1345,28 +1369,49 @@ async function main(): Promise<void> {
     return;
   }
   const selection = await selectCliInputs(positionals.slice(1), { exclude: values.exclude, recursive: values.recursive });
-  if (selection.batch && values.output)
+  if (selection.files.length > 1 && values.output)
     throw new Error('Multiple inputs need their own outputs. Use --output-dir for batch rendering.');
+  // PlantUML Command line, “Output Directory”. A relative destination
+  // follows each input in a batch. https://plantuml.com/command-line
+  const outputFor = (file: string) => selection.batch && values['output-dir'] !== undefined
+    ? resolve(dirname(file), values['output-dir']) : values['output-dir'];
+  const reportText = (file: string, diagnostics: Diagnostic[]): string => diagnostics.map(row => {
+    const location = row.location;
+    const origin = location && { ...location, file: !location.file || location.file === file ? cliSourceId(file) : location.file };
+    return cliDiagnostic(report === 'default' || !origin ? row : { ...row, location: origin }, report);
+  }).join('\n');
+  if (command === 'render' && values['check-before-run']) {
+    if (input === '-') throw new Error('--check-before-run requires local files. Use validate - before piping a render.');
+    let valid = true;
+    // Check every input before opening any output path, including when
+    // stop-on-error also applies to the subsequent render pass.
+    // https://plantuml.com/command-line
+    for (const file of selection.files) {
+      let result: Validation;
+      try { result = (await runInput(file, outputFor(file), true))!; }
+      catch (error) { result = { kind: 'diagram', ok: false, diagnostics: inputDiagnostics(error) }; }
+      if (result.ok) continue;
+      valid = false;
+      stderr((values.json ? JSON.stringify({ ok: false, file, diagnostics: result.diagnostics }) :
+        reportText(file, result.diagnostics)) + '\n');
+    }
+    if (!valid) {
+      process.exitCode = 1;
+      return;
+    }
+  }
   const results: { file: string; ok: boolean; diagnostics: Diagnostic[] }[] = [];
   for (const file of selection.files) {
     let result: Validation | undefined;
-    try {
-      // PlantUML Command line, “Output Directory”. A relative
-      // destination follows each input source in a batch.
-      // https://plantuml.com/command-line
-      const dir = selection.batch && values['output-dir'] !== undefined
-        ? resolve(dirname(file), values['output-dir']) : values['output-dir'];
-      result = await runInput(file, dir);
-    } catch (error) {
-      if (!selection.batch) throw error;
-      const diagnostics: Diagnostic[] = error instanceof DiagramError ? error.diagnostics
-        : error instanceof SourceDecodingError ? [error.diagnostic] : [
-          { severity: 'error', code: 'cli-input', path: '$', message: error instanceof Error ? error.message : String(error) },
-        ];
+    try { result = await runInput(file, outputFor(file)); }
+    catch (error) {
+      if (!selection.batch && (values.json || report === 'default')) throw error;
+      const diagnostics = inputDiagnostics(error);
       if (command === 'render') {
         process.exitCode = 1;
         stderr(values.json ? JSON.stringify({ ok: false, file, diagnostics }) + '\n' :
-          file + ': ' + diagnostics.map(formatDiagnostic).join('\n') + '\n');
+          (report === 'default' ? file + ': ' : '') + reportText(file, diagnostics) + '\n');
+        if (values['stop-on-error']) break;
         continue;
       }
       result = { kind: 'diagram', ok: false, diagnostics };
@@ -1377,9 +1422,13 @@ async function main(): Promise<void> {
     if (selection.batch) results.push({ file, ok, diagnostics });
     if (values.json && !selection.batch) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');
     else if (!values.json) {
-      if (ok || selection.batch) process.stdout.write(`${selection.batch ? file + ': ' : ''}${ok ? 'Valid' : 'Invalid'} ${kind}\n`);
-      if (!ok) for (const row of diagnostics) stderr(formatDiagnostic(row) + '\n');
+      if (report !== 'default' && diagnostics.length) process.stdout.write(reportText(file, diagnostics) + '\n');
+      else {
+        if (ok || selection.batch) process.stdout.write(`${selection.batch ? file + ': ' : ''}${ok ? 'Valid' : 'Invalid'} ${kind}\n`);
+        if (!ok) stderr(reportText(file, diagnostics) + '\n');
+      }
     }
+    if (!ok && values['stop-on-error']) break;
   }
   if (values.json && selection.batch && command === 'validate')
     process.stdout.write(JSON.stringify({ ok: results.every(row => row.ok), results }, null, 2) + '\n');
