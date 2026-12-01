@@ -391,18 +391,14 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
       : [from, { x: from.x, y: floor }, { x: to.x, y: floor }, to];
     return { from, to, route, ...caption, x: Math.max(captionLeftBound, sameInstant ? from.x + 16 : midpoint), y: loopTop };
   });
-  const fractions = diagram.duration === 0 ? [0] : [0, 0.25, 0.5, 0.75, 1];
-  const formatter = new Intl.NumberFormat('en', { maximumSignificantDigits: 10, useGrouping: false, notation: 'compact' });
-  const tickStep = plottedScale?.units ?? (diagram.timeFormat ? defaultTimeTick(diagram.duration, diagram.timeFormat.kind) : undefined);
+  const tickStep = plottedScale?.units ?? defaultTimeTick(diagram.duration, diagram.timeFormat?.kind);
   const automatic: TimingTick[] = diagram.timeAxis === 'hidden' || diagram.timeAxis === 'manual' ? []
-    : tickStep ? scaledTicks(startTime, endTime, diagram.duration, tickStep)
-    : fractions.map(fraction => ({ at: fraction === 1 ? endTime : startTime + diagram.duration * fraction }));
+    : scaledTicks(startTime, endTime, diagram.duration, tickStep);
   const authored: readonly TimingTick[] = diagram.timeAxis === 'manual' ? diagram.timeTicks ??
     [...new Set([startTime, ...diagram.tracks.flatMap(track => track.changes.map(change => change.at)), endTime])]
       .sort((a, b) => a - b).map(at => ({ at })) : automatic;
   const ticks: TimingTickLayout[] = diagram.timeAxis === 'hidden' ? [] : authored.map(({ at, label }) => ({
-    at, x: xAt(at), label: label ?? (diagram.timeFormat || plottedScale
-      ? formatTimingTime(at, diagram.timeFormat) : formatter.format(at)),
+    at, x: xAt(at), label: label ?? formatTimingTime(at, diagram.timeFormat),
   }));
   const axis = measureTimingAxis(ticks, diagram.unit, y, text, axisStyle, rulerWidth);
   const height = axis.bottom + (diagram.timeAxis === 'hidden' ? 16 : 0);
@@ -430,7 +426,11 @@ function scaledTicks(from: number, to: number, duration: number, units: number):
   return Array.from({ length: count }, (_, index) => ({ at: Math.min(to, from + index * units) }));
 }
 
-function defaultTimeTick(duration: number, kind: 'date' | 'clock'): number {
+// An automatic ruler selects a readable decimal step for the observed
+// duration. A requested step takes precedence before the axis is measured.
+// PlantUML Timing, “Setting scale”, supplies the explicit-step syntax.
+// https://plantuml.com/timing-diagram#setting-scale
+function defaultTimeTick(duration: number, kind?: 'date' | 'clock'): number {
   if (duration === 0) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(duration / 8));
   if (kind === 'date') {

@@ -15,6 +15,12 @@ Use a `timeTicks` array with `timeAxis: 'manual'` to name occurrences.
 Changing their display labels leaves the time values and their marks
 at the same positions.
 
+An automatic ruler chooses a decimal step from the observed duration.
+Ticks start at the first time value and continue at that step through
+the window. An explicit `scale` can set the step and its displayed
+distance. Run `npm run examples -- timing-automatic-ruler` to see an
+automatic ruler for a short signed window.
+
 In compact source, style the `timeline` role directly or nest it under
 `timingDiagram`, `root`, or `element`. `LineColor` uses a literal color
 or the first stop of a source gradient. `LineThickness` uses an absolute
