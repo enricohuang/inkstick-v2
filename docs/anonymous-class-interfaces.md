@@ -25,6 +25,11 @@ presentation connection. Caption words such as `port` and `newpage`
 retain their literal spelling. Bare `remove` and `restore` in the
 left caption position select a view command and report no match.
 
+Use an attached `()` and a shaft of dots or dashes. For direction
+keywords, bracketed shaft styles, or a whole-link URL, declare the
+Interface by name and connect it with an ordinary relationship.
+Omit a colon if the stem has no caption.
+
 ```sh
 npm run examples -- anonymous-class-interfaces
 npm run examples -- anonymous-interface-captions

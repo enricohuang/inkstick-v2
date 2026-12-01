@@ -30,7 +30,7 @@ import {
 import { readGraphArrowOptions } from './text-graph-arrow-options.js';
 import { clearInlineGraphArrowGradients } from './text-graph-arrow-gradients.js';
 import { readRelationshipCaption } from './text-relationship-caption.js';
-import { readAnonymousInterface } from './text-anonymous-interface.js';
+import { anonymousInterfaceRefusal, readAnonymousInterface } from './text-anonymous-interface.js';
 import { readAssociationTuple } from './text-association-tuples.js';
 import { readRelationshipPaint } from './text-relationship-paint.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
@@ -1646,6 +1646,10 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
 
     const anonymous = readAnonymousInterface(value);
+    const anonymousIssue = !anonymous && anonymousInterfaceRefusal(value);
+    if (anonymousIssue) return fail(anonymousIssue.message, anonymousIssue.hint, {
+      code: anonymousIssue.code, location: { ...location, column: location.column + anonymousIssue.offset },
+    });
     if (anonymous) {
       if (anonymous.viewSelector) {
         diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$', location,
