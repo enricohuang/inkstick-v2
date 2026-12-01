@@ -236,7 +236,8 @@ interface SourceParticipantBox {
 // PlantUML Sequence “Grouping message”, https://plantuml.com/sequence-diagram.
 // Lower nested authored regions into the same ordered operands as canonical
 // CombinedFragment input (OMG UML 2.5.1 §§17.6.3 and 17.6.4).
-const openFrame = new RegExp(`^(${fragmentOperators.join('|')})(?=[#\\s]|$)`, 'i');
+const openFrame = new RegExp(`^(${[...fragmentOperators, 'par2'].join('|')})(?=[#\\s]|$)`, 'i');
+const historicalParTab = /^par2(?=[#\s]|$)/i;
 const nextOperand = /^else(?=\s|$)/i;
 const closeFrame = /^end(?:\s+(.*))?$/i;
 
@@ -614,7 +615,9 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
     // beside other rows. The note parser owns all remaining fields.
     // https://plantuml.com/sequence-diagram
     const parallelNote = parallelAt && /^(?:\/\s*)?(?:note|rnote|hnote)\b/i.test(line);
-    const parallelFrame = parallelAt && (sequenceGroupOpener.test(line) || openFrame.test(line));
+    // PlantUML 1.2026.8 admits historical par2 as a standalone tab.
+    // Its ampersand frame command uses the ordinary par spelling.
+    const parallelFrame = parallelAt && (sequenceGroupOpener.test(line) || openFrame.test(line) && !historicalParTab.test(line));
     if (parallelAt && !match && !parallelNote && !parallelFrame && !returnDirective.test(line)) return unsuitableParallel();
     const marker = !match && sequenceTypeMarker.exec(line);
     if (marker) {
@@ -1330,7 +1333,13 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       if (open) {
         if (frames.length >= 20) return fail('Combined fragments may nest at most 20 levels.',
           'Close a combined fragment before opening another.');
-        const operator = open[1]!.toLowerCase() as Fragment['operator'];
+        const keyword = open[1]!.toLowerCase();
+        // The historical PlantUML par2 spelling changes the written tab.
+        // Keep UML 2.5.1 §17.6.3.10 Par across execution and interchange.
+        // https://forum.plantuml.net/460/parallel-messages-in-sequence-diagram
+        // https://www.omg.org/spec/UML/2.5.1/PDF
+        const notation = keyword === 'par2' ? 'par2' as const : undefined;
+        const operator = notation ? 'par' : keyword as Fragment['operator'];
         interactionAnchor = true;
         const paints = readSequenceFramePaints(line, open[0].length, false);
         if ('issue' in paints) return fail(paints.issue.message, paints.issue.hint, {
@@ -1340,12 +1349,16 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
         const caption = guardText && readInlineDisplay(guardText, at(paints.caption));
         const guard = caption ? caption.text : undefined;
         const alignment = caption && caption.alignment;
-        const event: Fragment = { type: 'fragment', operator, ...paints.options,
+        const event: Fragment = { type: 'fragment', operator, ...paints.options, ...(notation && { notation }),
           ...(parallelFrame && { parallel: true }), operands: [{
           events: [], ...(guard && { guard }), ...(alignment && { style: { text: { alignment: alignment.value } } }),
         }] };
         const path = append(event, parallelAt ?? location);
         if (parallelFrame && parallelAt) sourceMap[path + '.parallel'] = parallelAt;
+        if (notation) {
+          sourceMap[path + '.notation'] = location;
+          sourceMap[path + '.operator'] = location;
+        }
         markPaints(path, paints.origins);
         sourceMap[path + '.operands.0'] = location;
         if (caption && guard) mapInlineDisplay(sourceMap, path + '.operands.0.guard', caption);

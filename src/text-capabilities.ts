@@ -90,6 +90,11 @@ export const textCapabilities = Object.freeze({
     field: 'parallel',
     reference: 'docs/sequence-parallel-frames.md',
   },
+  frameControlDialects: {
+    canonical: 'A Par fragment can specify notation par2 for its displayed tab.',
+    source: 'par2 shares Par operands, guards and styling. The spelling is case-insensitive.',
+    reference: 'docs/sequence-parallel-frames.md',
+  },
   sequenceParallelMessages: {
     source: ['& Sender -> Receiver : caption', '& return caption'],
     field: 'parallel',

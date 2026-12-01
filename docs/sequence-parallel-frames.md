@@ -48,3 +48,16 @@ control ends that shared frame alignment.
 Run `npm run examples -- sequence-shared-view-anchors` to align a
 Group with a message and a release notice with a divider.
 [Runnable dispatch example](../examples/sequence-shared-view-anchors.ink)
+
+## Historical Par tab
+
+[Historical Par tab](../examples/sequence-par2-tab.ink) uses `par2`
+in compact source. The tab shows `par2` and the canonical
+`operator` is still `par`. Use `notation: 'par2'` on a Par fragment
+in JSON or in a Sequence builder's `.fragment()` options. Both
+spellings use the same operands and rules for parallel interactions.
+Use `& par` to align the opening row with a previous frame.
+Run `npm run examples -- sequence-par2-tab`, or render the example
+with `inkstick render - --format utxt < examples/sequence-par2-tab.ink`.
+
+[PlantUML historical Par syntax](https://forum.plantuml.net/460/parallel-messages-in-sequence-diagram) · [OMG UML 2.5.1 §17.6.3.10](https://www.omg.org/spec/UML/2.5.1/PDF)

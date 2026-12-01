@@ -16497,6 +16497,10 @@
               "type": "boolean",
               "const": true
             },
+            "notation": {
+              "type": "string",
+              "const": "par2"
+            },
             "style": {
               "$ref": "#/$defs/Style"
             },

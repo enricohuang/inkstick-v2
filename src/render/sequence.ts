@@ -908,7 +908,7 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
         case 'fragment': {
           const geometry = beginFrame(event, false, eventPath);
           const label = numberedCaptions.get(event) ?? event.label;
-          const nested = measureSequenceBlockFrame(event.operator, event.operator, label, geometry.x, y, geometry.span, text, event);
+          const nested = measureSequenceBlockFrame(event.operator, event.notation ?? event.operator, label, geometry.x, y, geometry.span, text, event);
           geometry.align(nested);
           if (paged) Object.assign(nested, { startPage: page, index: frames.length });
           frames.push(nested);

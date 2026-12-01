@@ -1043,12 +1043,16 @@ export interface SequenceOperand<Event = SequenceEvent> {
   events: Event[];
   style?: SequenceBandStyle;
 }
-interface SequenceFragment<Event> extends SequenceFrameOptions {
-  type: 'fragment';
+export interface SequenceFragmentOptions extends SequenceFrameOptions {
   parallel?: boolean;
-  operator: (typeof fragmentOperators)[number];
   label?: string;
   viewOnly?: true;
+  /** Historical PlantUML tab caption for a UML Par CombinedFragment. */
+  notation?: 'par2';
+}
+interface SequenceFragment<Event> extends SequenceFragmentOptions {
+  type: 'fragment';
+  operator: (typeof fragmentOperators)[number];
   operands: SequenceOperand<Event>[];
 }
 
@@ -1085,9 +1089,11 @@ export const SequenceEventSchema: z.ZodType<SequenceEvent, SequenceEventInput> =
   sequenceGroupOptions.extend({ type: z.literal('group'), label: text, events: z.array(SequenceEventSchema) }),
   z.strictObject({
     type: z.literal('fragment'), operator: z.enum(fragmentOperators), label: text.optional(), parallel: z.boolean().optional(),
-    viewOnly: z.literal(true).optional(), ...SequenceFrameOptionsSchema.shape, operands: z.array(z.strictObject({
+    viewOnly: z.literal(true).optional(), notation: z.literal('par2').optional(), ...SequenceFrameOptionsSchema.shape, operands: z.array(z.strictObject({
       guard: text.optional(), events: z.array(SequenceEventSchema), style: sequenceBandStyle.optional(),
     })).min(1),
+  }).refine(event => event.notation === undefined || event.operator === 'par', {
+    path: ['notation'], message: 'par2 notation belongs to a par fragment; it does not introduce a different UML operator.',
   }),
 ]));
 export const SequenceViewSchema = z.strictObject({
