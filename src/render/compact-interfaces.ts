@@ -62,9 +62,11 @@ function overlaps(a: Bounds, b: Bounds): boolean {
  * and cuts are distances on its routed centerline, with room at the wall
  * and at the first bend for each terminal.
  * https://www.omg.org/spec/UML/2.5.1/PDF */
-export function placeCompactInterfaceGlyphs(nodes: readonly PlacedNode[], edges: readonly PlacedEdge[]): CompactInterfaceGlyph[] {
+export function placeCompactInterfaceGlyphs(
+  nodes: readonly PlacedNode[], edges: readonly PlacedEdge[], additionalObstacles: readonly Bounds[] = [],
+): CompactInterfaceGlyph[] {
   if (!edges.some(({ edge }) => edge.interfaces)) return [];
-  const obstacles: Bounds[] = edges.flatMap(edge => edge.labels);
+  const obstacles: Bounds[] = [...additionalObstacles, ...edges.flatMap(edge => edge.labels)];
   for (const node of nodes) {
     obstacles.push(node.hasChildren ? { ...node, height: node.headerHeight } : node, ...node.ports);
     for (const port of node.ports) if (port.caption) obstacles.push(port.caption);

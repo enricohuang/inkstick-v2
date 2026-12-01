@@ -277,6 +277,7 @@ const exampleEntries = [
   ['association-tether-ends', 'association-tether-ends.json'],
   ['association-box', 'association-box.json'],
   ['association-tether-paint', 'association-tether-paint.json'],
+  ['association-tether-interfaces', 'association-tether-interfaces.json'],
   ['association-tuple-source', 'association-tuple-source.ink'],
   ['class-json-data', 'class-json-data.json'],
   ['class-json-source', 'class-json-source.ink'],

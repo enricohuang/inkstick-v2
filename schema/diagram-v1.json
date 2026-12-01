@@ -2106,6 +2106,70 @@
                       "target",
                       "both"
                     ]
+                  },
+                  "interfaces": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "provided",
+                          "required",
+                          "assembly"
+                        ]
+                      },
+                      "middle": {
+                        "type": "string",
+                        "enum": [
+                          "provided",
+                          "assembly-left",
+                          "assembly-right",
+                          "assembly-both"
+                        ]
+                      },
+                      "target": {
+                        "type": "string",
+                        "enum": [
+                          "provided",
+                          "required",
+                          "assembly"
+                        ]
+                      },
+                      "fills": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "$ref": "#/$defs/InterfaceFill"
+                          },
+                          "middle": {
+                            "$ref": "#/$defs/InterfaceFill"
+                          },
+                          "target": {
+                            "$ref": "#/$defs/InterfaceFill"
+                          }
+                        },
+                        "additionalProperties": false
+                      }
+                    },
+                    "additionalProperties": false,
+                    "minProperties": 1,
+                    "anyOf": [
+                      {
+                        "required": [
+                          "source"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "middle"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "target"
+                        ]
+                      }
+                    ]
                   }
                 },
                 "required": [

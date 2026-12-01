@@ -3,6 +3,7 @@ import { associationBox } from '../association-box.js';
 import type { EdgeStyle, GraphDiagram } from '../model.js';
 import type { Point } from './canvas.js';
 import type { PlacedEdgeLabel } from './graph.js';
+import type { CompactInterfaceGlyph } from './compact-interfaces.js';
 
 export interface AssociationClassLink {
   edgeIndex: number;
@@ -10,6 +11,7 @@ export interface AssociationClassLink {
   points: Point[];
   style?: EdgeStyle;
   label?: PlacedEdgeLabel;
+  interfaceGlyphs?: CompactInterfaceGlyph[];
 }
 
 interface AssociationClassRoute {

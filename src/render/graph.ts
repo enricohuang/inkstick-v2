@@ -97,7 +97,7 @@ import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from '.
 import { drawOwnershipDot, ownershipDotRoute, placeOwnershipDots, type PlacedOwnershipDot } from './ownership-dots.js';
 import { associationClassRoutes, type AssociationClassLink } from './association-classes.js';
 import { placeAssociationAttachments } from './association-attachments.js';
-import { associationBox } from '../association-box.js';
+import { associationBox, associationTetherView } from '../association-box.js';
 import { attachQualifiers, drawQualifier, measureQualifiers, placeQualifiers, qualifierId, qualifierPort, type PlacedQualifier } from './qualifiers.js';
 import {
   classifierBody, drawTemplate, fitTemplateEndpoint, fitTemplateEnds, measureTemplate, templateCaption, templateOverhang,
@@ -582,7 +582,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     childIndexes.set(node.parent, children);
   }
   const hierarchy = diagram.nodes.some(node => node.parent !== undefined);
-  const compactInterfaces = diagram.edges.some(edge => edge.interfaces);
+  const compactInterfaces = diagram.edges.some(edge => edge.interfaces || edge.associationAttachment?.interfaces);
   const spacing = graphMinimumSpacing(diagram, diagram.spacing + graphRankPadding);
   const root: ElkNode = {
     id: 'root',
@@ -1082,24 +1082,35 @@ export function paintGraph(
       const edgeId = edge.id ?? String(link.edgeIndex);
       const owner = edge.associationClass ? 'data-association-class' : 'data-association-attachment';
       const attachment = edge.associationAttachment;
+      const annotation = associationTetherView(edge);
       // The annotation starts on the path and ends at the attached box.
       // Apply the shared end-symbol vocabulary to those two positions.
       // PlantUML Deployment, “Appendix: All type of arrow head or '0' arrow”.
       // https://plantuml.com/deployment-diagram
-      const marks = attachment && (attachment.endNotation || attachment.navigation !== undefined)
-        ? edgeNotation({ from: edge.from, to: attachment.node, kind: 'annotation',
-          endNotation: attachment.endNotation, navigation: attachment.navigation }) : undefined;
+      const marks = annotation && (annotation.endNotation || annotation.navigation !== undefined)
+        ? edgeNotation(annotation) : undefined;
       const markerAttrs = marks ? ` data-attachment-source-marker="${marks.source}" data-attachment-target-marker="${marks.target}"` : '';
       drawFocusContext(canvas, edgeOwners(edge), interactive, () =>
         canvas.group(`${owner}="${escapeXml(link.classifier)}" data-association="${escapeXml(edgeId)}"${markerAttrs}`, () => {
-          const { style, label } = link;
+          const { style, label, interfaceGlyphs } = link;
           if (style?.hidden) return;
           const key = `association-class-${link.edgeIndex}`;
           const fallback = attachment || style ? mutedInkFor(renderer, diagram) : undefined;
           const pen = { color: fallback, ...style, width: style?.width ?? (style?.line === 'bold' ? 4 : undefined) };
           if (pen.width !== 0) {
-            if (marks?.authoredEnds) canvas.arrow(link.points, marks.target, key, true, pen, marks.source, true);
-            else canvas.line(link.points, key, true, pen);
+            const parts = interfaceGlyphs?.length ? compactInterfaceRoute(link.points, interfaceGlyphs) : [link.points];
+            for (const [index, part] of parts.entries()) {
+              if (part.length < 2) continue;
+              const partKey = index ? key + ':part:' + index : key;
+              if (marks?.authoredEnds) canvas.arrow(part, index + 1 === parts.length ? marks.target : 'none', partKey,
+                true, pen, index === 0 ? marks.source : 'none', true);
+              else canvas.line(part, partKey, true, pen);
+            }
+          }
+          for (const glyph of interfaceGlyphs ?? []) {
+            canvas.group(`data-association-interface="${glyph.position}" data-interface-kind="${glyph.kind}"`, () =>
+              drawCompactInterface(canvas, glyph, edgeId, key + ':interface:' + glyph.position,
+                attachment?.interfaces?.fills?.[glyph.position], pen));
           }
           if (label) canvas.group('data-association-attachment-label="true"', () => drawRelationshipRows(canvas, label));
         }), true);

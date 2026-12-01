@@ -1,0 +1,14 @@
+{
+  "type": "class",
+  "title": "Seal record interfaces",
+  "nodes": [
+    { "id": "Dock", "kind": "class", "label": "Receiving dock" },
+    { "id": "Reader", "kind": "class", "label": "Seal reader" },
+    { "id": "Receipt", "kind": "class", "label": "Receipt archive" }
+  ],
+  "edges": [{ "id": "Scan", "from": "Dock", "to": "Reader", "kind": "association", "label": "scans",
+    "associationAttachment": { "node": "Receipt", "label": "seal archive",
+      "interfaces": { "source": "required", "middle": "provided", "target": "provided",
+        "fills": { "middle": { "background": "wheat", "fill": "solid" } } },
+      "style": { "color": "teal", "width": 3, "dash": [6, 4], "roughness": 0 } } }]
+}

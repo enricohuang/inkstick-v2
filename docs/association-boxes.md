@@ -24,6 +24,14 @@ contact with the primary relationship. The target is the attached box.
 Run `npm run examples -- association-tether-ends` for a tether with a
 cross at the relationship contact and a triangle at the box border.
 
+Use `associationAttachment.interfaces` to put provided or required
+interface symbols in the tether's `source`, `middle`, or `target` slot.
+The route leaves room for each glyph. Set `fills` to color a provided
+ball independently of the connector. Run `npm run examples --
+association-tether-interfaces` to see the three slots on one tether.
+
+[Interface glyph example](../examples/association-tether-interfaces.json) · [OMG UML 2.5.1 §§10.4.4 and 11.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
 Use `associationClass` to declare the formal UML association-class view.
 If a relationship has both fields, the two references must identify the
 same box. Removing an attached presentation box leaves the underlying
