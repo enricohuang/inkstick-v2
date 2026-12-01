@@ -37,7 +37,7 @@ import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
 import { packageShapeLabel } from './text-package-shape-label.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
-import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
+import { boxedClassifierKinds, containerKinds, isBoundaryPortOwner, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
 import { anonymousStateVertex, applyStateDisplayDeclarations, namedStateMarker, orderStateNodes, qualifiedStateHistory, stateDisplayMarker, stateTransition,
   stateTransitionAdornments, useNamedStateHistory, type QualifiedStateHistory, type StateDisplayDeclaration } from './text-state.js';
@@ -582,6 +582,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   let flatBoxStencil = false;
   let bareRectanglesOnly = true;
   let participantStencil = false;
+  let bracedParticipantStencil = false;
   let entityParticipant = false;
   let personDeclaration = false;
   let precedingParticipant = false;
@@ -706,6 +707,7 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
           personDeclaration = true;
         }
         boxStencilsUsed = true;
+        bracedParticipantStencil ||= isSequenceStencil(boxKeyword) && stencil.tail !== undefined;
         deploymentStencil ||= boxKeyword !== 'rectangle' && !isSequenceStencil(boxKeyword);
         flatBoxStencil ||= stencil.tail === undefined;
         bareRectanglesOnly &&= boxKeyword === 'rectangle' && stencil.tail === undefined;
@@ -847,7 +849,12 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   if (flatInterface && packages && !deployment && !useCase && !component && !boxStencilsUsed && !participantStencil)
     return packageScope ? 'class' : 'deployment';
   if (circleDeclared && packages || flatInterface && participantStencil) return 'deployment';
-  if (deploymentStencil && (component || useCase)) return 'deployment';
+  // PlantUML Deployment, “Declaring element” and “Port [port, portIn,
+  // portOut]”. A braced database or queue can also share a participant
+  // keyword. Actual owned ports select the Description variant.
+  // https://plantuml.com/deployment-diagram#76402ab93d6541bf
+  if ((deploymentStencil || bracedParticipantStencil && hasStructuralDirective(lines, isPortDeclaration)) &&
+    (component || useCase)) return 'deployment';
   if (personDeclaration && actor) return 'deployment';
   if (participantStencil && (packages || component || deployment || boxStencilsUsed || useCase)) return 'deployment';
   if (entityParticipant && (component || deployment || boxStencilsUsed || useCase || actor && packages)) return 'deployment';
@@ -865,11 +872,10 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
       !entityParticipant && !lines.some(line => isSequenceConversationLine(line.trim()))) return 'class';
 }
 
-/** PlantUML deployment/class mixing applies across a source document.
- * Shield notes, page styles, and classifier rows before recognizing it.
- * https://plantuml.com/deployment-diagram */
-function hasCompactMixing(lines: readonly string[]): boolean {
-  if (!lines.some(line => /^\s*allow_?mixing\s*$/i.test(line))) return false;
+/** Only structural rows can select source-wide directives. Notes, style
+ * blocks and classifier members may contain the same spelling literally. */
+function hasStructuralDirective(lines: readonly string[], matches: (line: string) => boolean): boolean {
+  if (!lines.some(line => matches(line.trim()))) return false;
   const statements = outsidePageStyleBlocks(outsideDocumentAnnotations(outsideGraphNoteBodies(lines)));
   let body = false;
   for (const raw of statements) {
@@ -878,11 +884,17 @@ function hasCompactMixing(lines: readonly string[]): boolean {
       if (line === '}') body = false;
       continue;
     }
-    if (/^allow_?mixing$/i.test(line)) return true;
+    if (matches(line)) return true;
     const map = readMapHeader(line, { line: 1, column: 1 });
     body = opensClassifierMembers(line) || Boolean(map && 'mapBody' in map && map.mapBody);
   }
   return false;
+}
+
+/** PlantUML Deployment, “Mixing Deployment ... within a Class or Object diagram”.
+ * https://plantuml.com/deployment-diagram */
+function hasCompactMixing(lines: readonly string[]): boolean {
+  return hasStructuralDirective(lines, line => /^allow_?mixing$/i.test(line));
 }
 
 export function compileStructural(lines: readonly string[], type: StructuralTextFamily, allowEmptyPage = false,
@@ -890,8 +902,15 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const sourceMap: SourceMap = { $: { line: 1, column: 1 } };
   const sizing = new TextExportSizing(lines, sourceMap);
   const mixed = (type === 'class' || type === 'object') && hasCompactMixing(lines);
-  const portReader = (mixed || type === 'component' || type === 'deployment')
-    && outsidePageStyleBlocks(lines).some(line => isPortDeclaration(line.trim()));
+  const portReader = hasStructuralDirective(lines, isPortDeclaration);
+  const nativeClassifierPorts = portReader && (type === 'class' || type === 'object' || type === 'state') &&
+    hasStructuralDirective(lines, value => {
+      const keyword = declarationKeyword(declarationHead.exec(value)?.[2]?.toLowerCase());
+      if (!keyword || !['class', 'object', 'interface', 'enum', 'datatype', 'state'].includes(keyword) &&
+        !sourceClassifierNotation(keyword)) return false;
+      const declaration = structuralDeclaration(value, true);
+      return declaration !== undefined && declaration.issue === undefined;
+    });
   const pageStyles = new TextPageStyles(lines, sourceMap, { borderSettings, ownedPorts: portReader, state: type === 'state' });
   const annotations = new TextDocumentAnnotations(lines, sourceMap);
   const mainframe = new TextMainframe(lines, sourceMap);
@@ -1055,6 +1074,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   let stateDescription: { mode: NonNullable<GraphDiagram['stateDescription']>; location: SourceLocation } | undefined;
   let mixedStateLocation: SourceLocation | undefined;
   let mixingDirective: SourceLocation | undefined;
+  let precedingBoundaryPort = false;
   let body: { index: number; location: SourceLocation } | undefined;
   const memberSeparators = new Map<number, LocatedMemberSeparator[]>();
   const defaultKind: NodeKind = type === 'deployment' ? 'device' : type === 'use-case' ? 'usecase' : type;
@@ -1793,6 +1813,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     // diagram” (https://plantuml.com/deployment-diagram) defines both spellings.
     if ((mixed || type === 'component' || type === 'deployment') && /^allow_?mixing$/i.test(value)) {
       if (!mixed && scope.length) return fail('Allow mixing at diagram scope.', 'Move allowmixing outside the element block.');
+      if (nativeClassifierPorts && precedingBoundaryPort && !mixingDirective && !hasHeader) return fail(
+        'The mixing directive must precede description/state declarations.',
+        'Move allowmixing before the first port, description or state declaration; it may follow ordinary class declarations.');
       mixingDirective = location;
       if (mixed) sourceMap.mixedView = location;
       continue;
@@ -1881,17 +1904,35 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (!parent) return fail('Ports must be declared inside an owning element block.',
         'Put port input inside a component/node block. Native Class-body port rows are members; use JSON/builders for Class-owned ports.');
       const owner = nodes[parent.index]!;
-      if (!portReader || !umlPortOwners.has(owner.kind)) return fail('This element does not support boundary port declarations.',
-        'Use a component/node block for an owned port.');
+      // PlantUML Deployment shares rectangle syntax with the Use Case
+      // reader. An actual owned port selects the visual contour on this
+      // scope. Other rectangles keep their established reader identity.
+      // https://plantuml.com/deployment-diagram#76402ab93d6541bf
+      if (owner.kind === 'system') {
+        owner.kind = 'group';
+        owner.descriptionShape = 'rectangle';
+        const key = `nodes.${parent.index}`;
+        sourceMap[`${key}.kind`] = sourceMap[`${key}.descriptionShape`] = parent.location;
+      }
+      const boundary = isBoundaryPortOwner(owner);
+      if (!portReader || !boundary && !umlPortOwners.has(owner.kind)) return fail('This element does not support boundary port declarations.',
+        'Use a Component or Node block for a UML Port, or a supported deployment container for a visual anchor.');
       if ('issue' in port) return fail(port.issue.message, port.issue.hint, { location: port.issue.location, code: port.issue.code });
+      if (boundary && nativeClassifierPorts && !hasHeader && !mixingDirective) {
+        if (!mixed) return fail('Container ports in Class/Object/State source require allowmixing.',
+          'Add allowmixing or allow_mixing before the first port/description/state declaration, or use a separate component/deployment diagram.');
+        precedingBoundaryPort = true;
+      }
       const reference = sourceNameId(port.identity);
       const prior = portNames.get(reference);
-      if (prior?.declarationOwner === owner && prior.keyword !== port.keyword) return fail('A reopened port must retain its declaration kind.',
+      if (prior && prior.keyword !== port.keyword && (prior.declarationOwner === owner || boundary || isBoundaryPortOwner(prior.owner)))
+        return fail('A reopened port must retain its declaration kind.',
         'Repeat the same port, portin or portout keyword, or use a distinct name.');
       const existing = ids.get(reference);
       if (existing !== undefined && declaredNodes.has(existing)) return fail(`Duplicate element/port alias "${port.identity}".`,
         'Use a distinct alias for each element and port.', { location: port.nameAt });
       const canonicalOwner = prior?.owner ?? owner;
+      const boundaryIdentity = isBoundaryPortOwner(canonicalOwner);
       const slot = prior?.index ?? canonicalOwner.ports.length;
       const previous = canonicalOwner.ports[slot];
       let id = previous?.id ?? port.id;
@@ -1906,7 +1947,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         ordered = single === undefined && marks.length > 0 ? marks.map(mark => mark.value) : undefined;
       }
       canonicalOwner.ports[slot] = {
-        id, side: port.side, ...(port.label && { label: port.label.display.text }),
+        id, side: port.side, ...(boundaryIdentity && { notation: 'boundary' }), ...(port.label && { label: port.label.display.text }),
         ...(port.paint?.style && { style: port.paint.style }),
         ...(tags.length && { tags }), ...(single !== undefined && { stereotype: single }),
         ...(ordered && { stereotypes: ordered }),
@@ -1918,6 +1959,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           || marks && (key === `${path}.stereotype` || key.startsWith(`${path}.stereotypes.`))) delete sourceMap[key];
       }
       sourceMap[path] = sourceMap[`${path}.side`] = location;
+      if (boundaryIdentity) sourceMap[`${path}.notation`] = location;
       sourceMap[`${path}.id`] = port.nameAt;
       if (port.label) {
         mapInlineDisplay(sourceMap, `${path}.label`, port.label.display);
@@ -3379,6 +3421,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   scope = beforeClauseScope;
   for (const { edge, end, supplier } of deferredClauseEnds) edge[end] = supplier.edge.to;
   const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
+  const boundaryEnd = (value: string, owner: DiagramNode) =>
+    value.includes('.') && owner.ports.some(port => port.notation === 'boundary' && value === `${owner.id}.${port.id}`);
   const stateStencil = (node: DiagramNode) => isStateFrame(node) || node.kind === 'group' && isStructuralStencil(node.descriptionShape);
   // Actor and Use Case retain their UML relationship kinds in the
   // Use Case view. Their silhouettes can also be used in Deployment.
@@ -3461,10 +3505,17 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       sourceMap[key + '.kind'] = at;
       continue;
     }
-    const stateViewConnection = kind === 'transition' && (stateStencil(from) || stateStencil(to));
+    // PlantUML Deployment “Port [port, portIn, portOut]” draws a
+    // connection to the square on a description container. Resolve
+    // the real anchor before choosing that visual relationship. UML
+    // 2.5.1 §11.3.3.1 defines the semantics of a formal Port separately.
+    // https://plantuml.com/deployment-diagram#76402ab93d6541bf
+    // https://www.omg.org/spec/UML/2.5.1/PDF
+    const boundaryConnection = boundaryEnd(edge.from, from) || boundaryEnd(edge.to, to);
+    const stateViewConnection = kind === 'transition' && (boundaryConnection || stateStencil(from) || stateStencil(to));
     const mixedDrawing = mixed && (mixedStateKinds.includes(from.kind) || mixedStateKinds.includes(to.kind) ||
       (Boolean(from.descriptionShape || to.descriptionShape) && !['generalization', 'realization'].includes(kind)));
-    const descriptionConnection = kind !== 'transition' && (mixedDrawing || opaqueDescription(from) || opaqueDescription(to));
+    const descriptionConnection = kind !== 'transition' && (boundaryConnection || mixedDrawing || opaqueDescription(from) || opaqueDescription(to));
     const packageConnection = structuralViewKinds.has(kind) && (from.kind === 'package' || to.kind === 'package');
     if (viewRelation && (stateViewConnection || descriptionConnection || packageConnection)) {
       // PlantUML Class “Packages” permits the declaration after a link.

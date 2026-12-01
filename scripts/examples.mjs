@@ -314,6 +314,7 @@ const exampleEntries = [
   ['canonical-port-classes', 'canonical-port-classes.json'],
   ['canonical-boundary-ports', 'canonical-boundary-ports.json'],
   ['boundary-anchor-faces', 'boundary-anchor-faces.json'],
+  ['compact-boundary-anchors', 'compact-boundary-anchors.ink'],
   ['port-source-urls', 'port-source-urls.ink'],
   ['deployment-owned-ports', 'deployment-owned-ports.ink'],
   ['composite-ports', 'composite-ports.json'],

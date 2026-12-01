@@ -26,6 +26,25 @@ when the Package frame is hidden with `style.packageFrame: false`.
 npm run examples -- boundary-anchor-faces
 ```
 
+The [compact intake example](../examples/compact-boundary-anchors.ink)
+uses the same anchor with a description container. Put `port`, `portin`,
+or `portout` inside its braces. A quoted caption can precede `as Alias`.
+Use the alias on either end of a connection, or as the target of a note.
+An anchor can belong to a package, artifact, action, card, cloud,
+database, file, folder, frame, hexagon, process, queue, rectangle,
+stack, or storage stencil. `portin` selects the west side. `port`
+and `portout` select the east side.
+
+In native source with Class, Object, or State declarations, put
+`allowmixing` or `allow_mixing` before the first description container
+that declares an anchor. A port-shaped row inside a Class member body
+remains an ordinary member row. Explicit Inkstick diagram headers use
+the selected family's canonical model rules.
+
+```sh
+npm run examples -- compact-boundary-anchors
+```
+
 A builder supplies the same fields as JSON. The anchor works in both
 UML 1.x and UML 2.x views that support visual connections.
 
