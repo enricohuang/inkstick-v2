@@ -17,6 +17,7 @@ import { hasGraphvizDiagnosticView } from './render/graphviz-diagnostic-view.js'
 import type { PreprocessOptions } from './preprocess/types.js';
 import type { SourceDocumentIdentity } from './render/document-exports.js';
 import type { RendererName } from './render/backend.js';
+import { resolvePngPresentation, type PngPresentation } from './render/png-presentation.js';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
 const sourceHash = (text: string) => hash(text.replace(/^\uFEFF/, '').replace(/\r\n|\r/g, '\n').replace(/^\n+|\n+$/g, ''));
@@ -66,6 +67,7 @@ export interface FreshnessOptions {
   readonly smetana?: SmetanaOptions;
   readonly graphviz?: GraphvizProcessOptions;
   readonly format?: 'svg' | 'png';
+  readonly pngPresentation?: PngPresentation;
   readonly scale?: number;
   readonly page?: number;
   readonly document?: SourceDocumentIdentity;
@@ -88,6 +90,7 @@ export function createRenderFingerprint(input: unknown, options: FreshnessOption
   const identity = document && (document.sourceId !== undefined ? 'id:' + document.sourceId
     : document.outputName !== undefined ? 'name:' + document.outputName : 'document:' + document.id);
   const format = options.format ?? 'svg';
+  const braille = resolvePngPresentation(options.pngPresentation) === 'braille';
   // A matching receipt records the request only. Computing it never
   // probes the installation or fails because a configured tool is gone.
   const live = hasGraphvizDiagnosticView(model);
@@ -101,7 +104,10 @@ export function createRenderFingerprint(input: unknown, options: FreshnessOption
     // The receipt stores a hash; native paths and runtime details stay private.
     engine: identities.length ? hash(stable([engineIdentity(), ...identities])) : engineIdentity(),
     model: hash(stable(model)),
-    renderer: options.renderer ?? 'inkstick',
+    // A fixed-dot receipt follows the measured backend. Keep the absent
+    // value for ordinary PNGs so existing version-1 receipts still match.
+    renderer: braille ? 'inkstick' : options.renderer ?? 'inkstick',
+    ...(braille && { pngPresentation: 'braille' }),
     format,
     scale: format === 'svg' ? 1 : options.scale ?? 1,
     ...(options.page !== undefined && { page: options.page }),

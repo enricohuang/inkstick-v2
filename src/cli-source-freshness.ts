@@ -61,7 +61,8 @@ export async function renderFreshFiles(
     }
     const model = plan.entry(sourceDocument.id).diagram;
     const fingerprint = createRenderFingerprint(model, {
-      renderer: options.renderer, smetana: options.smetana, graphviz: options.graphviz, format, scale, page, ...(collection && { document: sourceDocument }),
+      renderer: options.renderer, smetana: options.smetana, graphviz: options.graphviz, format, scale, page,
+      pngPresentation: options.pngPresentation, ...(collection && { document: sourceDocument }),
     });
     if (target && await existingFresh(target, fingerprint)) {
       report('Skipped fresh output → ' + target);
@@ -70,7 +71,8 @@ export async function renderFreshFiles(
 
     if (lastModel !== model) {
       lastModel = model;
-      measured = await render(model, { renderer: options.renderer, smetana: options.smetana, graphviz: options.graphviz, metadata: true });
+      measured = await render(model, { renderer: options.renderer, smetana: options.smetana, graphviz: options.graphviz,
+        pngPresentation: options.pngPresentation, metadata: true });
       measured.diagnostics.forEach(diagnostic);
     }
     let { svg } = page === undefined ? measured! : renderPageFromResult(measured!, page);

@@ -169,6 +169,7 @@ export async function renderMcpDocumentSet(
   const descriptions = encoded.map(({ data: _data, assets: _assets, diagnostics: _diagnostics, ...output }) => output);
   const result = {
     format, renderer, scale: format === 'png' || format === 'map' ? scale : 1,
+    ...(options.pngPresentation && { pngPresentation: options.pngPresentation }),
     model: authoredCollection ? model : model.documents[0]!.diagram, diagnostics,
     ...(!authoredCollection && {
       width: encoded[0]!.width, height: encoded[0]!.height, pageCount: encoded[0]!.artifact.count,

@@ -55,6 +55,7 @@ import { usesPreprocessor } from './text-preprocessing.js';
 import { checkImageFreshness } from './source-freshness.js';
 import { planFreshExports } from './freshness-plan.js';
 import { textExportFormats } from './render/text-export.js';
+import { braillePngOption, pngPresentations } from './render/png-presentation.js';
 import { FontsSchema } from './fonts.js';
 
 const maxEncodedArchiveBytes = Math.ceil(archiveLimits.bytes / 3) * 4;
@@ -366,6 +367,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         reference: 'docs/source-codecs.md', semantics: 'Passive UTF-8 transport; no source evaluation or rendering.',
       },
       exports: {
+        png: { presentations: pngPresentations, option: 'braille: true with format: png', reference: 'docs/braille-png.md' },
         formats: exportFormats,
         pdf: { reference: 'docs/pdf-export.md', vector: true, units: 'PDF points (1/72 inch)',
           metadata: 'Passive JSON attachments', text: 'Selectable authored captions' },
@@ -511,6 +513,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),
       format: z.enum(exportFormats).default('png'),
+      braille: z.boolean().default(false),
       renderer: z.enum(rendererNames).optional(),
       scale: z.number().positive().max(8).default(1),
       metadata: z.boolean().optional(),
@@ -523,10 +526,11 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       collisions: z.enum(['number', 'error', 'overwrite']).default('number'),
     }),
     annotations,
-  }, async ({ diagram, preprocess, format, renderer: requestedRenderer, scale, metadata: requestedMetadata, htmlOverview,
+  }, async ({ diagram, preprocess, format, braille, renderer: requestedRenderer, scale, metadata: requestedMetadata, htmlOverview,
     scxmlProfile, xmiDialect, document, page, pages, collisions }) => {
     let logs: SourceLog[] = [];
     try {
+      const pngPresentation = braillePngOption(format, braille);
       const { renderer = 'inkstick', metadata } = drawingExportOptions(format, { renderer: requestedRenderer, metadata: requestedMetadata });
       const prepared = prepareMcpText(diagram, preprocess, document !== undefined);
       logs = prepared?.logs ?? [];
@@ -535,7 +539,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       const source = prepared?.diagram ?? diagram;
       const sourceDiagnostics = prepared?.diagnostics ?? [];
       const authoredCollection = prepared?.collection === true || isDocumentSetInput(diagram) || document !== undefined;
-      const collectionOptions = { format, renderer, smetana, graphviz, scale, metadata, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
+      const collectionOptions = { format, renderer, smetana, graphviz, scale, metadata, pngPresentation, htmlOverview, scxmlProfile, xmiDialect, document, page, pages, collisions };
       if (format === 'html' || isTextExportFormat(format) || authoredCollection || page !== undefined || pages !== 'auto')
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, authoredCollection, sourceDiagnostics, logs);
       if (format === 'scxml' || format === 'xmi') {
@@ -566,7 +570,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       if (!result.ok || !result.diagram) throw new DiagramError(result.diagnostics);
       if (hasAutomaticVisualPages(result.diagram, format))
         return await renderMcpDocumentSet(prepared?.documentSet ?? source, collectionOptions, false, sourceDiagnostics, logs);
-      const image = await render(result.diagram, { renderer, metadata, smetana, graphviz });
+      const image = await render(result.diagram, { renderer, metadata, smetana, graphviz, pngPresentation });
       const traces = mcpLayoutTraces();
       const layoutTrace = traces.reference(image.layoutTrace);
       const encoded = await encodeSvgExport(image.svg, format, scale);
@@ -576,7 +580,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         throw new RangeError('MCP scene resources are limited to 64 million bytes. Select a smaller page.');
       const id = createHash('sha256').update(image.svg).digest('hex').slice(0, 16);
       const data = {
-        width: encoded.width, height: encoded.height, format, renderer,
+        width: encoded.width, height: encoded.height, format, renderer: image.renderer,
+        ...(pngPresentation && { pngPresentation }),
         scale: format === 'png' || format === 'map' ? scale : 1, diagnostics: [...result.diagnostics, ...image.diagnostics],
         model: result.diagram, document: image.document, ...(image.export && { export: image.export }),
         ...(layoutTrace && {layoutTrace}), ...(image.diagnosticReport && { diagnosticReport: image.diagnosticReport }),
@@ -613,6 +618,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
     description: 'Compare a supplied SVG or PNG render receipt against current diagram source, configuration snapshots, and selected export settings.',
     inputSchema: z.strictObject({
       format: z.enum(['svg', 'png']),
+      braille: z.boolean().default(false),
       image: z.string().max(22_000_000),
       diagram: z.union([DiagramSchema, DocumentSetSchema, z.string().max(maxTextLength)]),
       preprocess: preprocessingInput.optional(),
@@ -623,8 +629,9 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       pages: z.enum(['auto', 'all', 'whole']).optional(),
     }),
     annotations,
-  }, async ({ diagram, preprocess, image, format, renderer, scale, document, page, pages }) => {
+  }, async ({ diagram, preprocess, image, format, braille, renderer, scale, document, page, pages }) => {
     try {
+      const pngPresentation = braillePngOption(format, braille);
       const carried = mcpImage(image, format, 'freshness');
       const prepared = prepareMcpText(diagram, preprocess, document !== undefined);
       if (prepared && !prepared.ok) throw new DiagramError(prepared.diagnostics, prepared.logs);
@@ -645,7 +652,8 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       const selected = plan.descriptors().next().value!;
       const model = plan.entry(selected.sourceDocument.id).diagram;
       const freshness = checkImageFreshness(carried, model, {
-        format, renderer, smetana, graphviz, scale, page: selected.page, ...(collection && { document: selected.sourceDocument }),
+        format, renderer, smetana, graphviz, scale, pngPresentation, page: selected.page,
+        ...(collection && { document: selected.sourceDocument }),
       });
       return jsonResult({ ok: true, ...freshness });
     } catch (error) {

@@ -14,3 +14,15 @@ export function resolvePngPresentation(value: unknown): PngPresentation {
     hint: 'Use standard or braille. The braille presentation uses fixed dot metrics.',
   }]);
 }
+
+export function braillePngOption(format: string, requested: boolean): 'braille' | undefined {
+  if (!requested) return;
+  if (format === 'png') return 'braille';
+  throw new DiagramError([{
+    severity: 'error',
+    code: 'export-presentation',
+    path: 'format',
+    message: 'Braille presentation requires PNG output.',
+    hint: 'Use --format braille or --format png --braille. For MCP set format to png and braille to true.',
+  }]);
+}

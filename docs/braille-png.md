@@ -26,6 +26,18 @@ PNG scale and DPI options also apply. The dot presentation always uses
 fixed cell metrics and reports the `inkstick` renderer. Graph relationships
 and Sequence messages keep their measured contacts and semantic arrowheads.
 
+In a local installation, either CLI spelling produces a PNG file.
+
+```sh
+inkstick render examples/braille-parcel.ink --format braille -o parcel.png
+inkstick render examples/braille-parcel.ink --format png --braille --skip-fresh -o parcel.png
+```
+
+For MCP use `inkstick_render` with `format: "png"` and `braille: true`.
+Set `braille: true` on `inkstick_check_freshness` for a receipt produced
+by `--skip-fresh` with the dot presentation. Ordinary PNG and Braille PNG
+carry distinct render settings even when they share the same source.
+
 The six-dot Latin alphabet is uncased. Digits `0` through `9` use the
 patterns for `j` through `i`, and common punctuation has individual cells.
 Pre-encoded Unicode Braille patterns retain all eight dot positions. An

@@ -61,6 +61,7 @@ import { usesPreprocessor } from './text-preprocessing.js';
 import { configurationLimits } from './preprocess/configurations.js';
 import { validateAutomaticTextAsync } from './text-auto.js';
 import { renderFreshFiles } from './cli-source-freshness.js';
+import { braillePngOption } from './render/png-presentation.js';
 import { transferAuthoring } from './authoring-context.js';
 import { fontFamily, FontNameSchema, FontsSchema, maxFontFaceBytes, maxFontRegistryBytes, type FontFamily, type Fonts } from './fonts.js';
 
@@ -125,6 +126,7 @@ const usage = `Inkstick — declarative UML diagrams
     Appearance for validate, compile and render: --theme NAME, --seed NUMBER, --dark-mode.
     Use --responsive-colors to let the SVG switch between measured light/dark appearances.
     Source metadata: --metadata or --no-metadata. Use --skip-fresh to reuse a current SVG or PNG.
+    Braille PNG: --format braille or --format png --braille.
     XML options: --json. Choose --scxml-profile diagram|statechart,
       or --xmi-dialect standard|star|argo|script.
     HTML: --html-no-overview. An output named catalog.html creates catalog/index.html.
@@ -396,6 +398,7 @@ async function main(): Promise<void> {
       define: { type: 'string', short: 'D', multiple: true },
       verbose: { type: 'boolean', short: 'v' },
       format: { type: 'string' },
+      braille: { type: 'boolean' },
       metadata: { type: 'boolean' },
       'skip-fresh': { type: 'boolean' },
       'dot-path': { type: 'string' }, 'graphviz-timeout': { type: 'string' }, 'strict-graphviz': { type: 'boolean' },
@@ -508,6 +511,7 @@ async function main(): Promise<void> {
     process.stdout.write(usage);
     return;
   }
+  if (values.braille && command !== 'render') throw new Error('--braille applies to render.');
   const graphvizCommands = ['render', 'validate', 'compile', 'preprocess', 'obfuscate', 'check-graphviz'];
   if (values['dot-path'] !== undefined && !graphvizCommands.includes(command))
     throw new Error('--dot-path/-graphvizdot applies to render, validate, compile or check-graphviz.');
@@ -982,7 +986,12 @@ async function main(): Promise<void> {
   }
 
   const extension = values.output ? extname(values.output).slice(1) : 'svg';
-  const format = values.format ?? (extension === 'tex' ? 'latex' : extension);
+  const requestedFormat = values.format ?? (values.braille ? 'png' : extension === 'tex' ? 'latex' : extension);
+  // PlantUML 1.2026.8 accepts -tbraille. Keep PNG as the artifact
+  // format so aliases share normal pagination, filenames and raster scale.
+  // https://plantuml.com/command-line
+  const format = requestedFormat === 'braille' ? 'png' : requestedFormat;
+  const pngPresentation = braillePngOption(format, Boolean(values.braille) || requestedFormat === 'braille');
   const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
     writeRenderArtifact(artifact, target, (data, path) => writeOutput(data, path, values.overwrite));
   const writeTrace = async (trace: LayoutTrace | undefined, output?: string) => {
@@ -1098,7 +1107,7 @@ async function main(): Promise<void> {
     if (!checked.documentSet.documents.some(entry => entry.diagram.exportOptions?.layoutTrace)) {
       const path = values.output ?? (input === '-' ? undefined : input.replace(/\.[^./\\]+$/, '') + '.' + format);
       await renderFreshFiles(checked.documentSet, {
-        ...exportSelection(), format, renderer: values.renderer, smetana, graphviz, path,
+        ...exportSelection(), format, renderer: values.renderer, smetana, graphviz, path, pngPresentation,
         scale: values.scale === undefined ? 1 : Number(values.scale),
         outputDirectory: values['output-dir'], collection: packet, explicitOutput: values.output !== undefined,
       }, (bytes, path) => writeOutput(bytes, path, values.overwrite),
@@ -1125,7 +1134,7 @@ async function main(): Promise<void> {
     const target = values['output-dir'] ?? (values.output ? dirname(values.output) : input === '-' ? undefined : dirname(input));
     const name = values.output ?? (input === '-' ? 'diagram' : input);
     const options: DocumentExportOptions = {
-      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata, smetana, graphviz,
+      format: z.enum(exportFormats).parse(format), renderer: values.renderer, metadata, smetana, graphviz, pngPresentation,
       baseName: basename(name, extname(name)),
       overrideNames: values.output !== undefined,
       ...exportSelection(),
@@ -1243,7 +1252,7 @@ async function main(): Promise<void> {
   }
   if (!isSvgExportFormat(format))
     throw new Error('Output format must be ' + exportFormats.join(', ') + '.');
-  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata,smetana,graphviz }));
+  const image = await render(model, drawingExportOptions(format, { renderer: values.renderer, metadata, smetana, graphviz, pngPresentation }));
   for (const row of image.diagnostics.filter(row => row.code === 'graphviz-fallback')) process.stderr.write(formatDiagnostic(row) + '\n');
   const scale = values.scale === undefined ? 1 : Number(values.scale);
   const encoded = await encodeSvgExport(image.svg, format, scale);
