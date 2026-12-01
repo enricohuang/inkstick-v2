@@ -41,6 +41,26 @@ that declares an anchor. A port-shaped row inside a Class member body
 remains an ordinary member row. Explicit Inkstick diagram headers use
 the selected family's canonical model rules.
 
+The [intake review](../examples/boundary-intake-review.ink) combines
+a Component and a Use Case with a visual anchor. This compact source
+selects the Deployment view so all three identities remain available.
+
+```sh
+npm run examples -- boundary-intake-review
+```
+
+An explicit State view can connect a state to a visual anchor. In
+that drawing connection, the bracketed words are part of the caption.
+
+```text
+diagram state
+state Waiting
+card Station {
+  portin drop
+}
+Waiting --> drop : receive [signed copy]
+```
+
 ```sh
 npm run examples -- compact-boundary-anchors
 ```

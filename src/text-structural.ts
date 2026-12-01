@@ -849,6 +849,11 @@ export function structuralFamily(lines: readonly string[]): StructuralTextFamily
   if (flatInterface && packages && !deployment && !useCase && !component && !boxStencilsUsed && !participantStencil)
     return packageScope ? 'class' : 'deployment';
   if (circleDeclared && packages || flatInterface && participantStencil) return 'deployment';
+  // PlantUML Deployment, “Declaring element”. A document that uses
+  // both Use Case and Component declarations alongside owned ports
+  // needs a view that can retain all three identities.
+  // https://plantuml.com/deployment-diagram
+  if (component && useCase && hasStructuralDirective(lines, isPortDeclaration)) return 'deployment';
   // PlantUML Deployment, “Declaring element” and “Port [port, portIn,
   // portOut]”. A braced database or queue can also share a participant
   // keyword. Actual owned ports select the Description variant.
@@ -2240,11 +2245,12 @@ export function compileStructural(lines: readonly string[], type: StructuralText
 
     const visualScopeReader = !mixed && (type === 'class' || type === 'object' || type === 'package' && !hasHeader);
     const useCase = mixed || visualScopeReader || descriptionDiagram ? readUseCaseDeclaration(value) : undefined;
-    const typedDescriptionActor = type === 'deployment' && useCase?.kind === 'actor';
+    const typedDescriptionElement = type === 'deployment' &&
+      (useCase?.kind === 'actor' || portReader && useCase?.kind === 'usecase');
     const requireMixing = () => fail('Mixed classifiers/objects and description/state elements require allowmixing.',
       'Add allowmixing or allow_mixing before the first description/state declaration.');
     if (visualScopeReader && (useCase?.kind === 'usecase' || useCase?.businessOffset !== undefined)) return requireMixing();
-    if (useCase && (mixed || type === 'use-case' || peopleContours || typedDescriptionActor) &&
+    if (useCase && (mixed || type === 'use-case' || peopleContours || typedDescriptionElement) &&
         !(peopleContours && useCase.kind === 'system')) {
       const id = useCase.alias ?? sourceNameId(useCase.name);
       const retained = forwardMixedClass(id, useCase.alias ?? useCase.name);
@@ -2501,6 +2507,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       // Braces select the stencil footprint and its caption band.
       const plainRectangle = !mixed && box === 'rectangle' && tail === undefined && !visualScopeReader && !descriptionContours;
       const plainSequenceStencil = !mixed && isSequenceStencil(box) && !visualScopeReader && !sequenceStencilDescription;
+      // A declared State view can include visual boundary scopes. In
+      // native source, defer ownership to the actual port declaration
+      // so a missing mixing directive keeps the physical port location.
+      // https://plantuml.com/state-diagram
+      // https://plantuml.com/deployment-diagram#76402ab93d6541bf
+      const stateBoundaryScope = type === 'state' && portReader && tail !== undefined &&
+        isBoundaryPortOwner({ kind: 'group', descriptionShape: box });
       const stencil = plainRectangle || plainSequenceStencil ? undefined : box ?? (descriptionPackage ? 'package'
         : descriptionComponent ? 'component' : typedDescriptionInterface ? 'interface' : circleDeclaration && descriptionCircle ? 'circle'
         : visualStencil && (kind === 'component' || kind === 'artifact') ? kind : undefined);
@@ -2524,7 +2537,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       } else if (box && tail !== undefined && !descriptionShapeDefinitions[box].nestable) {
         return fail('This description shape cannot contain elements.',
           'Use a nestable shape such as cloud, folder, frame, rectangle or package.', { location: braceLocation(tail) });
-      } else if (box && (type === 'state' && !isSequenceStencil(box) && !isStructuralStencil(box) || visualScopeReader && !descriptionShapeDefinitions[box].nestable)) {
+      } else if (box && (type === 'state' && !stateBoundaryScope && !isSequenceStencil(box) && !isStructuralStencil(box) ||
+        visualScopeReader && !descriptionShapeDefinitions[box].nestable)) {
         return requireMixing();
       } else if (visualScopeReader && stencil) {
         if (tail === undefined) return fail('A visual container in Class/Object source requires a brace body.',

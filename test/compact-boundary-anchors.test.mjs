@@ -102,3 +102,40 @@ test('qualified boundary operands resolve through their full scope in arrows and
   assert.equal(wrongOwner.ok, false);
   assert.match(wrongOwner.diagnostics[0].message, /Unknown note target/);
 });
+
+test('a mixed Component and Use Case sheet keeps both roles in the Deployment view', async () => {
+  const source = await readFile(new URL('../examples/boundary-intake-review.ink', import.meta.url), 'utf8');
+  const parsed = compileText(source);
+  assert.equal(parsed.ok, true, JSON.stringify(parsed.diagnostics));
+  assert.equal(parsed.input.type, 'deployment');
+  assert.equal(validateModel(parsed.input).ok, true);
+  assert.deepEqual(parsed.input.nodes.map(node => [node.id, node.kind]), [
+    ['Approve', 'usecase'], ['Intake', 'component'], ['ReviewArea', 'group'],
+  ]);
+  assert.deepEqual(parsed.input.edges.map(edge => [edge.kind, edge.from, edge.to]), [
+    ['view-connection', 'Intake', 'ReviewArea.intake'], ['view-connection', 'ReviewArea.intake', 'Approve'],
+  ]);
+  for (const renderer of rendererNames) {
+    const result = await render(parsed.input, { renderer });
+    assert.match(result.svg, /data-port-owner="ReviewArea" data-port="intake"/);
+    assert.match(result.svg, /Approve dispatch/);
+  }
+});
+
+test('explicit State routes keep visual captions while native missing mixing points at the port', () => {
+  for (const shape of ['rectangle', 'card']) {
+    const source = `state Waiting\n${shape} Station {\n  portin drop\n}\nWaiting --> drop : receive [signed copy]`;
+    const explicit = compileText(`diagram state\n${source}`);
+    assert.equal(explicit.ok, true, JSON.stringify(explicit.diagnostics));
+    assert.equal(validateModel(explicit.input).ok, true);
+    assert.deepEqual(explicit.input.nodes.find(node => node.id === 'Station').ports,
+      [{ id: 'drop', side: 'west', notation: 'boundary' }]);
+    const [edge] = explicit.input.edges;
+    assert.deepEqual([edge.kind, edge.from, edge.to, edge.label, edge.guard],
+      ['view-connection', 'Waiting', 'Station.drop', 'receive [signed copy]', undefined]);
+    const native = compileText(source);
+    assert.equal(native.ok, false);
+    assert.deepEqual([native.diagnostics[0].location.line, native.diagnostics[0].location.column], [3, 3]);
+    assert.match(native.diagnostics[0].hint, /allowmixing/);
+  }
+});

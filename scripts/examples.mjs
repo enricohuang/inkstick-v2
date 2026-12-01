@@ -316,6 +316,7 @@ const exampleEntries = [
   ['boundary-anchor-faces', 'boundary-anchor-faces.json'],
   ['compact-boundary-anchors', 'compact-boundary-anchors.ink'],
   ['qualified-boundary-anchors', 'qualified-boundary-anchors.ink'],
+  ['boundary-intake-review', 'boundary-intake-review.ink'],
   ['port-source-urls', 'port-source-urls.ink'],
   ['deployment-owned-ports', 'deployment-owned-ports.ink'],
   ['composite-ports', 'composite-ports.json'],
