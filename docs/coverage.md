@@ -1004,3 +1004,7 @@ around the family drawing with body-local coordinates.
 
 [Source catalogs and themes](source-catalogs.md) support supplied theme modules, 44 stock names and theme discovery.
 [Named skins](skins.md) support four bundled palettes, complete local defaults, passive stylesheet fragments, and stylesheet variables.
+The `inkstick_notations` tool exposes compact syntax, rich caption resources,
+and model fields. Pass an `umlVersion` to select the edition before using
+its family-specific fields. The SDK's `textCapabilities` lists the compact
+reader features and their examples.

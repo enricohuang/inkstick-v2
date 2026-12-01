@@ -1,4 +1,5 @@
 import { mcpLayoutTraces } from './mcp-layout-traces.js';
+import { richTextDiscovery, timingDiscovery } from './mcp-source-discovery.js';
 import { graphvizProcessOptions, type GraphvizProcessOptions } from './render/graphviz-process.js';
 import type { SmetanaOptions } from './render/smetana-runtime.js';
 import { getNativeProfileCapabilities } from './semantic/profile-capabilities.js';
@@ -317,6 +318,29 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         },
       },
       types: umlVersion ? selected.profile.diagramTypes : diagramTypes,
+      commonNodes: ['note', 'group'],
+      commonEdges: ['annotation'],
+      sequenceEmptyView: {
+        field: 'emptyView', value: true, builder: 'diagram("sequence", {emptyView: true})',
+        semantics: 'An intentional empty Sequence retains its page and document fields.',
+        reference: 'docs/empty-interactions.md',
+      },
+      document: textCapabilities.document,
+      comments: textCapabilities.comments,
+      frameControlDialects: textCapabilities.frameControlDialects,
+      associationAttachments: textCapabilities.associationAttachments,
+      richText: richTextDiscovery,
+      monospacedFonts: { field: 'TextStyle.monospacedFont', ...textCapabilities.monospacedFonts },
+      ...(selected.profile.diagramTypes.includes('timing') && { timing: timingDiscovery }),
+      cliBatch: {
+        commands: ['render', 'validate'], patterns: ['*', '?', '**'], options: ['--exclude', '--recursive', '--output-dir'],
+        reference: 'docs/cli-batches.md', semantics: 'Select local files before compiling and exporting each input independently.',
+      },
+      limitations: [
+        'Diagram coverage follows the selected notation and UML edition.',
+        'Native UML, fUML and interchange capabilities each report their supported facets and profiles.',
+        'Full UML conformance requires more than matching the available diagram vocabulary.',
+      ],
       documentSets: {
         format: 'document-set', version: 1, schemaTool: 'inkstick_schema',
         input: ['JSON', 'named text envelopes'], selection: ['document', 'page'],

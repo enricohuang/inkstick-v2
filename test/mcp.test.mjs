@@ -30,6 +30,21 @@ test('the live MCP server exposes the diagram notation and input schema', async 
   assert.ok(alternatives.some(option => option.properties.type.const === 'sequence'));
 });
 
+test('live source notation discovery exposes resources and respects the selected Timing edition', async () => {
+  const legacy = (await call('notations', { umlVersion: '1.5' })).structuredContent;
+  const current = (await call('notations', { umlVersion: '2.5.1' })).structuredContent;
+  assert.equal(legacy.timing, undefined);
+  assert.deepEqual(current.timing.modes, ['robust', 'concise', 'rectangle', 'binary', 'clock', 'analog']);
+  assert.deepEqual(current.timing.pointFields, ['track', 'at']);
+  assert.deepEqual(current.commonNodes, ['note', 'group']);
+  assert.deepEqual(current.commonEdges, ['annotation']);
+  assert.equal(current.sequenceEmptyView.field, 'emptyView');
+  assert.ok(current.document.fields.includes('notices'));
+  assert.match(current.richText.images.loading, /preprocess\.images/);
+  assert.equal(current.richText.subdiagrams.limits.depth, 8);
+  assert.deepEqual(current.cliBatch.patterns, ['*', '?', '**']);
+});
+
 test('MCP validation and render refusals retain physical source diagnostics', async () => {
   const bad = '  participant ';
   const { ok, diagnostics } = validate(bad);
