@@ -1,0 +1,26 @@
+{
+  "type": "deployment",
+  "title": "Inspection handoff",
+  "nodes": [
+    { "id": "Desk", "kind": "component", "label": "Intake desk" },
+    {
+      "id": "Review",
+      "kind": "group",
+      "descriptionShape": "rectangle",
+      "label": "Review area",
+      "ports": [
+        { "id": "inbox", "notation": "boundary", "side": "west", "label": "Inspection inbox" }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "handoff",
+      "from": "Desk",
+      "to": "Review.inbox",
+      "kind": "view-connection",
+      "navigation": "target",
+      "label": "Send inspection sheet"
+    }
+  ]
+}

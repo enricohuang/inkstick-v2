@@ -20,7 +20,7 @@ import { fragmentLifetimeMode, lifetime, resolveSequenceLifetimes } from './sequ
 import { visibleSequenceParticipants } from './sequence-participants.js';
 import { DiagramError, type Diagnostic } from './diagnostics.js';
 import { DiagramSchema, type Diagram, type DiagramEdge, type GraphDiagram, type SequenceDiagram, type SequenceEvent, type TimingDiagram, type TimingValue } from './model.js';
-import { boxedClassifierKinds, containerKinds, umlPortOwners } from './registry.js';
+import { boxedClassifierKinds, containerKinds, isBoundaryPortOwner, umlPortOwners } from './registry.js';
 import { externalWorkflowNote, workflowLaneCells } from './workflow-swimlanes.js';
 import { validateWorkflowPartitions } from './workflow-partitions.js';
 import { memberSelectorOwner, selectedMember } from './members.js';
@@ -329,7 +329,8 @@ export function validateModel(input: unknown): ValidationResult {
           checkMultiplicity(member.multiplicity, `nodes.${index}.${compartment}.${memberIndex}.multiplicity`);
       }
     }
-    if (node.ports.length && !backend.profile.capabilities.ports)
+    const hasUmlPorts = node.ports.some(port => port.notation !== 'boundary');
+    if (hasUmlPorts && !backend.profile.capabilities.ports)
       add('uml-version-feature', `nodes.${index}.ports`, `Native UML ${diagram.umlVersion} port notation is not implemented.`,
         'Use an ordinary structural relationship, or request a separately supported UML 2 model.');
     const templatePath = `nodes.${index}.templateParameters`;
@@ -346,11 +347,15 @@ export function validateModel(input: unknown): ValidationResult {
     for (const [portIndex, port] of node.ports.entries()) {
       if (portIds.has(port.id)) add('duplicate-port', `nodes.${index}.ports.${portIndex}.id`, `Duplicate port "${port.id}".`);
       portIds.add(port.id);
+      if (port.notation === 'boundary' && (!isBoundaryPortOwner(node) || !allowsEdge('view-connection')))
+        add('invalid-boundary-port-owner', `nodes.${index}.ports.${portIndex}.notation`,
+          'Boundary anchors require a supported structural container or deployment stencil.',
+          'Use a package or artifact, or description(shape, ...) for a supported nestable deployment stencil; these anchors carry presentation semantics.');
       if (port.stereotype !== undefined && port.stereotypes !== undefined)
         add('stereotype-conflict', `nodes.${index}.ports.${portIndex}.stereotypes`,
           'A port cannot specify both single and ordered stereotype labels.', 'Use stereotype for one label or stereotypes for ordered labels.');
     }
-    if (node.ports.length && !umlPortOwners.has(node.kind)) {
+    if (hasUmlPorts && !umlPortOwners.has(node.kind)) {
       add('invalid-port-owner', `nodes.${index}.ports`, 'Ports require a class, component, part, or deployment node.',
         'For a presentation container use notation: boundary and view-connection relationships.');
     }
@@ -484,12 +489,20 @@ export function validateModel(input: unknown): ValidationResult {
     }
   });
 
-  const resolveEndpoint = (value: string, path: string) => {
-    const [id, port] = value.split('.');
+  const resolveEndpoint = (value: string, path: string, kind: DiagramEdge['kind']) => {
+    const [id, portId] = value.split('.');
     const node = nodes.get(id!);
     if (!node) add('unknown-endpoint', path, `Unknown node "${id}".`, 'Declare the node before rendering.');
-    else if (port && !node.ports.some(candidate => candidate.id === port)) {
-      add('unknown-port', path, `Unknown port "${value}".`, 'Declare it in the node’s ports array.');
+    else if (portId) {
+      const port = node.ports.find(candidate => candidate.id === portId);
+      if (!port) add('unknown-port', path, `Unknown port "${value}".`, 'Declare it in the node’s ports array.');
+      // UML 2.5.1 §11.3.3.1 supplies the semantic Port contract.
+      // Only presentation edges and Comment annotations target a visual anchor.
+      // https://www.omg.org/spec/UML/2.5.1/PDF
+      else if (port.notation === 'boundary' && kind !== 'view-connection' && kind !== 'annotation')
+        add('boundary-port-relationship', path,
+          'A presentation boundary anchor cannot be a semantic UML relationship endpoint.',
+          'Use view-connection for displayed arrows; use semantic element identities for UML relationships.');
     }
     return node;
   };
@@ -652,8 +665,8 @@ export function validateModel(input: unknown): ValidationResult {
     if (edge.kind !== 'annotation' && (nodes.get(edge.from)?.partitionGroup || nodes.get(edge.to)?.partitionGroup))
       add('partition-group-endpoint', path, 'A shared partition slice groups workflow elements.',
         'Connect the actions or control nodes inside the participating slices.');
-    const source = resolveEndpoint(edge.from, `${path}.from`);
-    const target = resolveEndpoint(edge.to, `${path}.to`);
+    const source = resolveEndpoint(edge.from, `${path}.from`, edge.kind);
+    const target = resolveEndpoint(edge.to, `${path}.to`, edge.kind);
     for (const [field, endpoint, owner] of [
       ['sourceHistory', edge.from, source], ['targetHistory', edge.to, target],
     ] as const) if (edge[field] !== undefined) {

@@ -1390,6 +1390,10 @@
                         "west"
                       ]
                     },
+                    "notation": {
+                      "type": "string",
+                      "const": "boundary"
+                    },
                     "tags": {
                       "minItems": 1,
                       "type": "array",

@@ -159,6 +159,8 @@ const nodeStyle = z.strictObject({
 
 export const PortSchema = z.strictObject({
   id, label: text.optional(), side: z.enum(['north', 'east', 'south', 'west']).default('east'),
+  /** The boundary spelling carries presentation identity and routing. */
+  notation: z.literal('boundary').optional(),
   tags: z.array(tagName).min(1).optional(),
   stereotype: text.optional(),
   stereotypes: z.lazy(() => z.array(StereotypeSchema).min(1).max(64)).optional(),

@@ -457,6 +457,8 @@ measured member compartments before laying out the parts. See the
 The [port example](../examples/composite-ports.json) links a supplied port to a
 component boundary and delegates it to an internal part. Ports can share local
 IDs across different owners, and ELK keeps their requested boundary sides.
+[Presentation boundary anchors](boundary-ports.md) attach visual routes to
+packages, artifacts and supported drawing stencils.
 Use [port caption styles](font-snapshots.md#port-captions) to control the size,
 color and slant of captions. Named labels can use inline captured faces.
 The [painted port example](../examples/painted-ports.json) uses an outline

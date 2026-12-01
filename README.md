@@ -400,6 +400,9 @@ Compact Deployment mixing and drawing XMI dialect selections also follow
 their publicly documented forms.
 [PlantUML Deployment syntax](https://plantuml.com/deployment-diagram) · [PlantUML XMI dialects](https://plantuml.com/xmi) · [PlantUML source encoding](docs/source-codecs.md) · [SVG and PNG source carriers](docs/source-metadata.md) · [PlantUML preprocessing](docs/preprocessing.md)
 
+Presentation boundary anchors draw compatible deployment routes in
+versioned JSON. [Boundary anchor guide](docs/boundary-ports.md)
+
 Compact workflow syntax follows PlantUML's documented Activity conditions,
 parallel and split branches, and connector circles.
 [PlantUML Activity syntax](https://plantuml.com/activity-diagram-beta) · [Workflow examples](docs/workflow-parallel-branches.md)

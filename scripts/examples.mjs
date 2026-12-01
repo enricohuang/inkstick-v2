@@ -312,6 +312,7 @@ const exampleEntries = [
   ['port-metadata', 'port-metadata.ink'],
   ['port-stereotype-styles', 'port-stereotype-styles.ink'],
   ['canonical-port-classes', 'canonical-port-classes.json'],
+  ['canonical-boundary-ports', 'canonical-boundary-ports.json'],
   ['port-source-urls', 'port-source-urls.ink'],
   ['deployment-owned-ports', 'deployment-owned-ports.ink'],
   ['composite-ports', 'composite-ports.json'],

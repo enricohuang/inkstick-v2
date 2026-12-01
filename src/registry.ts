@@ -14,6 +14,19 @@ export function isWorkflowFlow(kind: RelationKind): kind is typeof activityFlows
 }
 export const containerKinds = new Set<NodeKind>(['swimlane', 'group', 'region', 'package', 'component', 'class', 'part', 'artifact', 'device', 'execution-environment', 'database', 'system', 'state']);
 export const umlPortOwners = new Set<NodeKind>(['class', 'component', 'part', 'device', 'execution-environment']);
+const boundaryPortShapes: ReadonlySet<NonNullable<DiagramNode['descriptionShape']>> = new Set([
+  'action', 'artifact', 'card', 'cloud', 'database', 'file', 'folder', 'frame',
+  'hexagon', 'package', 'process', 'queue', 'rectangle', 'stack', 'storage',
+]);
+
+/** PlantUML Deployment, “Port [port, portin, portout]”. The named
+ * attachment points extend to visual stencils. Shape registration
+ * determines which owners have a presentation boundary.
+ * https://plantuml.com/deployment-diagram */
+export function isBoundaryPortOwner({ kind, descriptionShape }: Pick<DiagramNode, 'kind' | 'descriptionShape'>): boolean {
+  return kind === 'package' || kind === 'artifact' || descriptionShape !== undefined && boundaryPortShapes.has(descriptionShape);
+}
+
 export const boxedClassifierKinds = [
   'class', 'association-class', 'interface', 'enumeration', 'datatype', 'stereotype', 'metaclass', 'object',
 ] as const satisfies readonly NodeKind[];
