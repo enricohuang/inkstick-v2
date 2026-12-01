@@ -376,6 +376,7 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
         inlineJson: textCapabilities.inlineJson,
         packageStyles: textCapabilities.packageStyles,
         packagePromotions: textCapabilities.packagePromotions,
+        packageBindings: textCapabilities.packageBindings,
         arrowheads: textCapabilities.arrowheads,
         compactSymbolPaints: textCapabilities.compactSymbolPaints,
         nodePaint: textCapabilities.nodePaint,

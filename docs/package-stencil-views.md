@@ -94,3 +94,21 @@ node dist/cli.js compile examples/package-reopened-scope.ink
 
 [Runnable review scope](../examples/package-reopened-scope.ink) ·
 [PlantUML Package namespaces](https://plantuml.com/class-diagram) · [UML 2.5.1 §12.2.4](https://www.omg.org/spec/UML/2.5.1)
+
+## Retain earlier connections
+
+An `extends` clause can keep its triangle when one of its elements
+becomes a Package. That triangle uses a drawing connection. A valid
+`implements` clause uses a generic Realization when its Package endpoint
+no longer meets the typed InterfaceRealization rules. If a Map becomes
+a Package, its built-in row dependency connects to the whole Package and
+reports the discarded row reception at its original source location.
+
+```sh
+npm run examples -- package-retained-connections
+node dist/cli.js compile examples/package-retained-connections.ink
+```
+
+[Runnable package bindings](../examples/package-retained-connections.ink) ·
+[PlantUML Class clauses](https://plantuml.com/class-diagram) · [PlantUML Map syntax](https://plantuml.com/object-diagram) ·
+[UML 2.5.1 §§7.7.3.4 and 9.2.3.2](https://www.omg.org/spec/UML/2.5.1)

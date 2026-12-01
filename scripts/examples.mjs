@@ -377,6 +377,7 @@ const exampleEntries = [
   ['source-package-shape-labels', 'source-package-shape-labels.ink'],
   ['source-package-frame-suppression', 'source-package-frame-suppression.ink'],
   ['package-reopened-scope', 'package-reopened-scope.ink'],
+  ['package-retained-connections', 'package-retained-connections.ink'],
   ['compact-namespace-views', 'compact-namespace-views.json'],
   ['source-namespace-scopes', 'source-namespace-scopes.ink'],
   ['reopened-structural-headings', 'reopened-structural-headings.ink'],

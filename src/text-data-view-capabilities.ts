@@ -34,6 +34,11 @@ export const dataViewCapabilities = {
     diagnostics: 'Malformed flat replacements retain their source position. JSON-to-Package promotion carries the native render warning.',
     reference: 'docs/package-stencil-views.md#reopen-an-existing-identity',
   },
+  packageBindings: {
+    source: 'Earlier classifier clauses and intrinsic Map row links retain their owner identities when a braced Package becomes the final scope.',
+    canonical: 'A Package inheritance triangle uses view-connection. A valid generic Realization or Dependency keeps its own relation kind.',
+    reference: 'docs/package-stencil-views.md#retain-earlier-connections',
+  },
   visibilitySourceReaders: {
     source: 'The active source family interprets hide, remove and unlinked display selectors in its own context.',
     noops: 'Recognized inactive Sequence member controls report a located warning.',

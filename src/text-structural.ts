@@ -1076,7 +1076,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const stateLabelHides = new Map<string, SourceLocation>();
   const stateDisplays = new Map<DiagramNode, StateDisplayDeclaration>();
   const declaredNodes = new Set<number>();
-  let promotedPackage = false;
+  const promotedPackages = new Set<string>();
+  const mapRowLinks = new Set<DiagramEdge>();
   let promotedImplicitPackage = false;
   const implicitDescriptionRoles = new Map<number, 'classifier' | 'unspecified'>();
   const quotedDescriptionNodes = new Set<number>();
@@ -2432,11 +2433,13 @@ export function compileStructural(lines: readonly string[], type: StructuralText
           const self = id === target;
           const length = !self && shaftLength > 2 ? shaftLength : undefined;
           const edgePath = `edges.${edges.length}`;
-          edges.push({
+          const edge: DiagramEdge = {
             from: id, to: target, fromEntry: entry, kind: 'dependency', style: { line: 'solid' },
             layout: { direction: self || shaftLength === 1 ? 'right' : 'down', priority: 'normal',
               ...(length !== undefined && { length }) },
-          });
+          };
+          edges.push(edge);
+          mapRowLinks.add(edge);
           sourceMap[edgePath] = keyAt;
           for (const field of ['from', 'fromEntry', 'kind', 'trigger', 'guard', 'effect']) sourceMap[`${edgePath}.${field}`] = keyAt;
           sourceMap[`${edgePath}.to`] = targetAt;
@@ -2732,6 +2735,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const prior = ids.get(id);
       const earlier = prior === undefined ? undefined : nodes[prior]!;
       const previousNotation = earlier?.classifierNotation;
+      if (!earlier && declaration.kind === 'object' && earlierClauseSuppliers.has(localNameKey(currentOwner(), declaration.id)))
+        return redeclaration(id, 'classifier', { ...location, column: location.column + nameColumn });
       const packageDeclaration = declaration.kind === 'package';
       const packageScope = packageDeclaration && tail !== undefined;
       const packagePromotion = packageScope && earlier && earlier.kind !== 'package' &&
@@ -2863,7 +2868,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         !multilineHeading && !forward && !inferredNamespaceOwners.has(prior) && (kind === 'package' || circleDeclaration || classifierHeading));
       if (packagePromotion) {
         const index = prior!;
-        promotedPackage = true;
+        promotedPackages.add(id);
         promotedImplicitPackage ||= !declaredNodes.has(index);
         const prefix = `nodes.${index}.`;
         if (earlier.objectNotation === 'json') diagnostics.push(withSourceContext({
@@ -3808,11 +3813,14 @@ export function compileStructural(lines: readonly string[], type: StructuralText
         }
       }
     }
-    // PlantUML Object, “Map table or associative array”, retains the
-    // instance even when the clause draws an inheritance triangle.
+    // UML 2.5.1 §9.2.3.2 restricts Generalization to Classifiers.
+    // The written triangle can survive after the final identity becomes
+    // a Package. PlantUML also draws one on supported Object/Map views.
+    // https://www.omg.org/spec/UML/2.5.1/PDF
     // https://plantuml.com/object-diagram#map-table-or-associative-array
     const extendsView = edge.kind === 'generalization' &&
-      (client.kind === 'object' || supplier?.kind === 'object' || (mixed && supplier?.descriptionShape));
+      (client.kind === 'object' || supplier?.kind === 'object' || client.kind === 'package' || supplier?.kind === 'package' ||
+        (mixed && supplier?.descriptionShape));
     const opaqueSupplier = mixed && supplier && !genericRealizationEndpoint(supplier);
     if (extendsView || opaqueSupplier) lowerClauseView(clause);
     else if (edge.kind === 'realization')
@@ -3820,6 +3828,20 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   }
   scope = beforeClauseScope;
   for (const { edge, end, supplier } of deferredClauseEnds) edge[end] = supplier.edge.to;
+  // PlantUML Object “Map table or associative array”. A built-in row
+  // can create a dependency before its Map becomes a Package. The
+  // dependency retains the whole owner after the visual row disappears.
+  // https://plantuml.com/object-diagram#map-table-or-associative-array
+  for (const [index, edge] of edges.entries()) {
+    if (!mapRowLinks.has(edge) || !promotedPackages.has(edge.from) || edge.fromEntry === undefined) continue;
+    const path = `edges.${index}.fromEntry`;
+    diagnostics.push(withSourceContext({ severity: 'warning', code: 'text-notation-noop', path: '$', location: sourceMap[path],
+      message: `Map row ${JSON.stringify(edge.fromEntry)} has no displayed reception after its owner becomes a scope; the relationship attaches to the whole owner.`,
+      hint: 'Use the Package alias for a whole-owner connection.',
+    }, lines));
+    delete edge.fromEntry;
+    delete sourceMap[path];
+  }
   const endpointOwner = (value: string) => nodes[ids.get(value.split('.', 1)[0]!)!];
   const boundaryEnd = (value: string, owner: DiagramNode) =>
     value.includes('.') && owner.ports.some(port => port.notation === 'boundary' && value === `${owner.id}.${port.id}`);
@@ -4295,7 +4317,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   if (sheetDirection === 'right') for (const edge of edges) {
     if (edge.layout) edge.layout.direction = lateralHint[edge.layout.direction];
   }
-  const packageOnlyPromotion = promotedPackage && !hasHeader && !mixed &&
+  const packageOnlyPromotion = promotedPackages.size > 0 && !hasHeader && !mixed &&
     orderedNodes.every(node => node.kind === 'package' || node.kind === 'note');
   const outputType = attachmentOutputClass ? 'class' : packageOnlyPromotion ? 'package' : type;
   const placement = lowerLegacyImplementationPlacement({
