@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
+import { compileText, parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
 
 const entry = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
 const client = new Client({ name: 'text-capability-inventory', version: '1.0.0' });
@@ -32,4 +32,23 @@ test('the public MCP notations report carries the profile-filtered compact langu
   assert.ok(!legacy.sequence.includes('combined fragments'));
   assert.ok(!legacy.structural.some(topic => topic.startsWith('port ')));
   assert.deepEqual(Object.keys(legacy.examples), legacy.types);
+});
+
+test('the SDK and live MCP discover source defaults and use documented empty and diagnostic views', async () => {
+  const result = (await notations({ umlVersion: '2.5.1' })).structuredContent.text;
+  for (const capability of ['sourceDefaults', 'emptyPresentations', 'diagnosticViews']) {
+    assert.deepEqual(result[capability], textCapabilities[capability]);
+    await access(new URL('../' + result[capability].reference, import.meta.url));
+  }
+  assert.ok(result.sourceDefaults.cli.includes('-I/--include FILE_OR_STAR_PATTERN'));
+  const empty = compileText('@startuml\nskinparam backgroundColor #edf5ff\n@enduml');
+  assert.ok(empty.ok);
+  assert.equal(empty.input.emptyView, true);
+  assert.equal(empty.sourceMap.emptyView.line, 2);
+  assert.equal(compileText('@startuml\n\n@enduml').ok, false);
+  const live = compileText('testdot');
+  assert.ok(live.ok);
+  assert.deepEqual(live.input.diagnosticView, { kind: result.diagnosticViews.kind });
+  assert.equal(live.input.emptyView, true);
+  assert.equal(compileText('testdot invalid').ok, false);
 });

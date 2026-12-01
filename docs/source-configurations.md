@@ -86,6 +86,21 @@ The example's preinclude fragments set the message to “Scanned at the
 loading desk” before the configuration adds the page background.
 [PlantUML Command line, Input & preprocessing](https://plantuml.com/command-line)
 
+Use `-DNAME=VALUE` to set an initial variable. Use `-PKEY=VALUE` for
+a pragma and `-SKEY=VALUE` for a locked skin setting. Initial variables
+are available to the included files. The CLI applies pragma and skin
+defaults after configurations, in the order each key first appeared.
+A later value for the same key wins. Each named diagram starts with
+the same input defaults.
+
+```sh
+node dist/cli.js compile examples/configured-source/dispatch.ink \
+  -D'$status=Received' -SbackgroundColor='#fff8ed'
+```
+
+The SDK exposes these phases in `textCapabilities.sourceDefaults`.
+MCP reports the same source entry through `inkstick_notations`.
+
 `preprocess --json` shows emitted rows and source logs. `validate --json`
 reports the physical configuration file and line for errors. Use
 `--skip-fresh` to reuse an image when its effective configured model and
