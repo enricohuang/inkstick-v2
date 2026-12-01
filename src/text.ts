@@ -140,7 +140,8 @@ export function compileText(source: string, options?: PreprocessOptions): TextCo
   const input = readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length);
   const settings = { ...options, configurations: ready.transport.configurations };
   const libraries = new LibrarySession();
-  const expanded = preprocessInSession(input, settings, libraries, readerRows, definitionHeader === undefined);
+  const expanded = preprocessInSession(input, settings, libraries, readerRows,
+    definitionHeader === undefined ? sourceConstructor(settings) : undefined);
   return captureSourceImages(lowerText(source, ready, expanded, settings), source, settings, libraries);
 }
 
@@ -153,7 +154,7 @@ export async function compileTextAsync(source: string, options?: AsyncAuthoringO
   const libraries = new LibrarySession();
   const expanded = definitionHeader !== undefined || usesPreprocessor(reader, synchronous)
     ? await preprocessInSessionAsync(readerRows ? source : scopedReaderText(reader, lineOffset, ready.lines.length),
-      settings, libraries, readerRows, definitionHeader === undefined)
+      settings, libraries, readerRows, definitionHeader === undefined ? sourceConstructor(settings) : undefined)
     : undefined;
   // An explicit async loader takes part in the archive search after
   // an owning member and before the imported fallback libraries.
@@ -179,6 +180,17 @@ export function compileTextBody(
   runtime?: AsyncPreprocessOptions['runtime'], fonts?: Readonly<Fonts>, catalog?: SourceCatalog,
 ): TextCompilation {
   return compileChildTree(source, { count: 1, runtime, fonts, catalog }, 0, pageFamily, borderSettings);
+}
+
+export function sourceConstructor(options: AsyncPreprocessOptions): (source: string) => number {
+  return source => {
+    const compiled = compileTextBody(readerSource(source, options), undefined, undefined, options.runtime, options.fonts, options.catalog);
+    let first = Infinity;
+    for (const [path, location] of Object.entries(compiled.sourceMap ?? {})) {
+      if (/^(?:nodes|edges|participants|tracks|events)\.\d+(?:\.|$)/.test(path)) first = Math.min(first, location.line);
+    }
+    return first;
+  };
 }
 
 interface ChildTreeContext { count: number; runtime?: AsyncPreprocessOptions['runtime']; fonts?: Readonly<Fonts>; catalog?: SourceCatalog }

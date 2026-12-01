@@ -83,6 +83,8 @@ export interface PreprocessOptions {
   /** Ordered configuration fragments for each independent source program. */
   configurations?: readonly IncludeSource[];
   includeBehavior?: IncludeBehavior;
+  /** Discover a passive plantuml.skin through the supplied resource capabilities. */
+  implicitSkin?: boolean;
   limits?: Partial<PreprocessLimits>;
   runtime?: PreprocessRuntimeOptions;
 }

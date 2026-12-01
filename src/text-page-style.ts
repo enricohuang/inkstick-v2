@@ -3173,6 +3173,14 @@ export class TextPageStyles {
     const roles = annotationsForRole(role, Boolean(family));
     for (const diagram of family ?? [undefined]) {
       const pageBackground = role === 'root' ? parsed.style.background : undefined;
+      if (role === 'root' && (key.toLowerCase() === 'linecolor' || key.toLowerCase() === 'linethickness')) {
+        // The root pen also supplies the element layer. Page frame
+        // roles keep their own rules and may override these defaults.
+        // PlantUML Style Evolution, “Current Working Model”.
+        // https://plantuml.com/style-evolution
+        this.recordRoleStyle({ selector: { target: 'element', cascade: 'source-order', ...(diagram && { diagram }) },
+          style: parsed.style }, location, valueLocation);
+      }
       if (pageBackground !== undefined) this.recordBackground(pageBackground, parsed.stopOffsets, location, valueLocation, [diagram]);
       // A global root background selects the sheet and resets earlier
       // metadata fills. A family root still supplies its own legend fill.

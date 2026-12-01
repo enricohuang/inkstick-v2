@@ -15,7 +15,7 @@ import { captureLayoutSource, captureSequencePlacementSources, rememberAuthoring
 import { splitStructuralPages } from './text-source-pages.js';
 import type { TextPageBorderSettings } from './text-page-border.js';
 import { z } from 'zod';
-import { compileText, compileTextBody, maxTextLength, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
+import { compileText, compileTextBody, maxTextLength, sourceConstructor, sourceLines, sourceLocation, type SourceMap, type TextDiagramInput } from './text.js';
 import { scopedReaderText } from './text-source.js';
 import { extractSourceEnvelopes, locateSourceEnvelope } from './source-wrappers.js';
 import { validateModel } from './validate.js';
@@ -73,7 +73,7 @@ function* compilePacket(
   const expandedDocuments: PreprocessedSource[] = [];
   const logs: SourceLog[] = [];
   const sources = new Map<string, string>([[options.sourceName ?? '<input>', source]]);
-  const explicit = options.include || options.library || options.catalog || options.definitions || options.configurations || options.includeBehavior ||
+  const explicit = options.include || options.library || options.catalog || options.definitions || options.configurations || options.includeBehavior || options.implicitSkin ||
     options.limits || options.variables || options.image || options.images || options.runtime !== undefined || asynchronousImages ? options : undefined;
   const definitions = new Map<string, SourceDefinition>();
   for (const definition of options.definitions ?? []) {
@@ -220,7 +220,8 @@ export function compileDocumentSet(source: string, options: DocumentSetTextOptio
   let step = packet.next();
   while (!step.done) {
     const { source, rows, definitions, configurations, prepareStyles } = step.value;
-    step = packet.next(preprocessInSession(source, { ...options, definitions, configurations }, libraries, rows, prepareStyles));
+    step = packet.next(preprocessInSession(source, { ...options, definitions, configurations }, libraries, rows,
+      prepareStyles ? sourceConstructor(options) : undefined));
   }
   return step.value;
 }
@@ -232,7 +233,8 @@ export async function compileDocumentSetAsync(source: string, options: AsyncAuth
   let step = packet.next();
   while (!step.done) {
     const { source, rows, definitions, configurations, prepareStyles } = step.value;
-    step = packet.next(await preprocessInSessionAsync(source, { ...synchronous, definitions, configurations }, libraries, rows, prepareStyles));
+    step = packet.next(await preprocessInSessionAsync(source, { ...synchronous, definitions, configurations }, libraries, rows,
+      prepareStyles ? sourceConstructor(synchronous) : undefined));
   }
   const compiled = step.value;
   if (!compiled.ok || !image) return compiled;

@@ -1,7 +1,7 @@
 import { sourceSpanLocation, withSourceContext, type Diagnostic, type SourceLocation } from './diagnostics.js';
 import { runtimeBuiltinNames } from './preprocess/runtime.js';
 import { sourceFunctionNames } from './preprocess/scalar-expression.js';
-import { externalStyleSource } from './preprocess/style-resources.js';
+import { sourceStyleResource } from './preprocess/style-resources.js';
 import { svgCaptionCommand } from './text-svg-options.js';
 import { handwrittenOptionCommand } from './text-handwritten.js';
 import type { AsyncPreprocessOptions, PreprocessedSource, PreprocessResult } from './preprocess/types.js';
@@ -10,7 +10,7 @@ import { sourceLines, type SourceMap, type TextCompilation } from './text-source
 const builtinCall = new RegExp('(?:' + [...sourceFunctionNames, ...runtimeBuiltinNames].join('|') + ')\\(');
 
 export function usesPreprocessor(source: string, options?: AsyncPreprocessOptions): boolean {
-  return options !== undefined || externalStyleSource.test(source) || builtinCall.test(source) || svgCaptionCommand.test(source) || handwrittenOptionCommand.test(source) || /^[ \t]*\/'/m.test(source) ||
+  return options !== undefined || sourceStyleResource.test(source) || builtinCall.test(source) || svgCaptionCommand.test(source) || handwrittenOptionCommand.test(source) || /^[ \t]*\/'/m.test(source) ||
     /^[ \t]*![ \t]*(?:(?:final|unquoted)[ \t]+)*(?:function|procedure|definelong)(?=\s|$)/m.test(source) ||
     /^[ \t]*!(?:log|assert|dump_memory)(?!\w)/im.test(source) ||
     /^[ \t]*!(?:(?:include(?:url|_once|_many)?|includesub|includedef|import|theme|return|define|undef|log|if|ifdef|ifndef|elseif|else|endif|while|endwhile|foreach|endfor)(?=\s|$)|[ \t]*(?:(?:global|local)[ \t]+)?\$?[A-Za-z_]\w*[ \t]*\??=(?!=))/m.test(source);

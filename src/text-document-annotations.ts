@@ -62,6 +62,8 @@ function closingRole(line: string): Role | undefined {
   return closer.exec(line)?.[1]?.toLowerCase() as Role | undefined;
 }
 
+export const opensSourceHeader = (statement: string): boolean => opening(statement)?.role === 'header';
+
 /** Class members and Sequence annotations own their literal rows. Mask document
  * metadata and Timing note bodies for family inference while preserving rows. */
 export function outsideDocumentAnnotations(lines: readonly string[], preserveBraceBodies = true,

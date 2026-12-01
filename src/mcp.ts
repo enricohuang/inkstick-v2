@@ -83,6 +83,7 @@ const preprocessingInput = z.strictObject({
   archives: z.record(z.string().min(1).max(archiveLimits.nameCharacters), z.string().max(maxEncodedArchiveBytes)).optional(),
   fonts: FontsSchema.optional(),
   includeBehavior: z.enum(includeBehaviors).optional(),
+  implicitSkin: z.boolean().optional(),
   variables: z.record(z.string().min(1).max(8000), z.json()).optional(),
   configurations: z.array(z.strictObject({
     id: z.string().min(1).max(configurationLimits.nameCharacters),
@@ -167,7 +168,8 @@ function prepareMcpText(input: unknown, preprocess?: McpPreprocessing, forceColl
     }]);
   }
   return validateAutomaticText(input, {
-    sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, variables: preprocess?.variables, include,
+    sourceName: preprocess?.sourceName, includeBehavior: preprocess?.includeBehavior, implicitSkin: preprocess?.implicitSkin,
+    variables: preprocess?.variables, include,
     runtime: preprocess?.runtime, configurations: preprocess?.configurations, fonts: preprocess?.fonts,
     library: preprocess?.archives && suppliedArchives(preprocess.archives),
     catalog: preprocess?.catalog && suppliedCatalog(preprocess.catalog),

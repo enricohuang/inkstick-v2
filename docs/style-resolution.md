@@ -53,3 +53,6 @@ foreground colors, and measured connector examples.
 
 The [caption style guide](source-caption-style.md) covers links,
 stereotype labels, alignment, padding, and captured fonts.
+
+The [named skin guide](skins.md) covers complete defaults, external
+stylesheets, and variables shared across selectors.

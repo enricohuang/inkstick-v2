@@ -1,0 +1,17 @@
+root {
+  FontName "Inkstick diagram"
+  FontSize 14
+  FontStyle plain
+  FontColor #244564
+  LineColor #385a73
+  BackgroundColor #fafcff
+  LineThickness 1
+  HorizontalAlignment left
+}
+class {
+  BackgroundColor #d6e7f4
+  FontColor #244564
+}
+arrow {
+  FontColor #244564
+}

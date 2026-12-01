@@ -22,7 +22,8 @@ import { maxFontFaceBytes, maxFontFacesPerFamily, maxFontFamilies, maxFontRegist
 import type { SourceLibrary } from './archive-library.js';
 import { LibrarySession } from './library-session.js';
 import { maxLibraries, maxLibraryBytes } from './library-resolvers.js';
-import { externalStyleSource, styleResourceContents, styleResourceRows, styleResourceTarget } from './style-resources.js';
+import { missingSkinDefaults, scanStyleResources, sourceStyleResource, styleResourceContents,
+  type SourceConstructor } from './style-resources.js';
 import { includeBehaviors, type AsyncPreprocessOptions, type IncludeSource,
   type IncludeRequest, type PreprocessedSource, type PreprocessLimits, type PreprocessOptions, type PreprocessResult,
   type ExpandedLine, type SourceCallArgument, type SourceEmission, type SourceResource, type SourceResourceContext, type SourceWork } from './types.js';
@@ -149,7 +150,7 @@ function assertionParts(input: string): { expression: string; detail?: string; d
  * https://plantuml.com/preprocessing */
 function* expand(
   source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, selectedRows?: readonly PhysicalLine[],
-  prepareStyles = false,
+  firstConstructor?: SourceConstructor,
 ): SourceWork<PreprocessResult> {
   const root: SourceLocation = { line: 1, column: 1, ...(options.sourceName && { file: options.sourceName }) };
   if (source.length > 200_000) return { ok: false, diagnostics: [withSourceContext({
@@ -254,24 +255,35 @@ function* expand(
     return imported;
   }
 
-  function* applyExternalStyles(): SourceWork<void> {
-    if (!lines.some(row => externalStyleSource.test(row.raw))) return;
-    const visible = styleResourceRows(lines);
-    const output: ExpandedLine[] = [];
-    let size = outputSize;
-    let requests = 0;
-    for (const [index, row] of lines.entries()) {
-      const statement = visible[index]!.trim();
-      if (!externalStyleSource.test(statement)) {
-        output.push(row);
-        continue;
-      }
-      const location = firstToken(row);
-      if (++requests > 1000) failure('Style resources exceed the 1000-reference budget.', location, row.trace,
+  function* applySourceStyles(firstElement: SourceConstructor): SourceWork<void> {
+    if (!options.implicitSkin && !lines.some(row => sourceStyleResource.test(row.raw))) return;
+    const { requests, initializes } = scanStyleResources(lines);
+    if (requests.length > 1000) {
+      const row = lines[requests[1000]!.index]!;
+      failure('Style resources exceed the 1000-reference budget.', firstToken(row), row.trace,
         'text-unsupported', 'Reduce external style references.');
-      const target = styleResourceTarget(statement);
+    }
+    // Source notation admits implicit constructors (including message
+    // endpoints). Ask the family reader about those resolved elements,
+    // with resource commands masked at their original physical indices.
+    const hasNamed = requests.some(request => request.kind === 'skin');
+    const commands = new Set(requests.map(request => request.index));
+    const first = hasNamed ? Math.min(initializes, firstElement(lines.map((row, index) =>
+      commands.has(index) ? '' : row.raw).join('\n'))) : initializes;
+    let winner: typeof requests[number] | undefined;
+    for (const request of requests) if (request.kind === 'skin' && request.index + 1 < first) winner = request;
+    const replacements = new Map<number, ExpandedLine[]>();
+    let insertion: ExpandedLine[] = [];
+    let size = requests.reduce((total, request) => total - lines[request.index]!.raw.length - 1, outputSize);
+    const explicit = options.implicitSkin && !winner
+      ? [{ kind: 'skin' as const, target: 'plantuml.skin', index: -1 }, ...requests] : requests;
+    for (const item of explicit) {
+      const { kind, target, index } = item;
+      const row = lines[index];
+      const trace = row?.trace ?? [];
+      const location = row ? firstToken(row) : root;
       if (!target) failure('Malformed external style reference. Write <style file="styles.css"> on its own line.',
-        location, row.trace, 'text-syntax', 'Supply one quoted or unquoted style path and a closing >.');
+        location, trace, 'text-syntax', 'Supply one quoted or unquoted style path and a closing >.');
       const request = { target, from: resourceBase(location.file ?? options.sourceName), location };
       let resource: IncludeSource | undefined;
       try {
@@ -280,27 +292,56 @@ function* expand(
           throw new Error('Style resolver returned an invalid source.');
       } catch (error) {
         return failure(`Cannot load style ${target}: ${error instanceof Error ? error.message : String(error)}`,
-          location, row.trace, 'text-unsupported', 'Provide the resource through the configured include resolver, catalog or imported library.');
+          location, trace, 'text-unsupported', 'Provide the resource through the configured include resolver, catalog or imported library.');
       }
-      if (!resource) failure(`Style ${target} was not found.`, location, row.trace,
-        options.include || options.catalog || libraries.hasLibraries ? 'text-syntax' : 'text-unsupported',
-        'Provide the stylesheet through a source catalog, include resolver or imported archive.');
+      const implicit = index < 0;
+      if (!resource) {
+        if (implicit) continue;
+        failure(`Style ${target} was not found.`, location, trace,
+          kind === 'skin' || options.include || options.catalog || libraries.hasLibraries ? 'text-syntax' : 'text-unsupported',
+          target === 'strictuml.skin' ? 'Use skinparam style strictuml for strict UML notation, or provide a complete local strictuml.skin.'
+            : 'Provide the stylesheet through a source catalog, include resolver or imported archive.');
+      }
       if (!Object.hasOwn(sources, resource.id)) inputSize += resource.source.length;
-      if (inputSize > limits.inputCharacters) failure('Style resources exceed the input character budget.', location, row.trace,
+      if (inputSize > limits.inputCharacters) failure('Style resources exceed the input character budget.', location, trace,
         'text-unsupported', 'Reduce styles or raise limits.inputCharacters.');
       sources[resource.id] = resource.source;
-      if (!resource.source.trim()) failure('An external stylesheet cannot be empty.', location, row.trace,
+      if (!resource.source.trim()) failure('An external stylesheet cannot be empty.', location, trace,
         'text-syntax', 'Supply CSS selector declarations or remove the reference.');
       // CSS is passive. Feed newly loaded rows straight to the style
       // reader, preserving physical origins and skipping source execution.
-      const stylesheet = styleResourceContents(resource);
-      const illegal = stylesheet.find(line => /^\s*(?:!|@(?:start|end)uml\b)/i.test(line.raw));
+      const illegal = physicalLines(resource.source, resource.id).find(line =>
+        /^\s*(?:!|@(?:start|end)uml\b)/i.test(line.raw) || kind === 'skin' && /^\s*<\/?style\b/i.test(line.raw));
       if (illegal) failure('A style file must contain raw CSS declarations.', illegal.location, [],
         'text-syntax', 'Remove diagram wrappers and preprocessing directives. Supply variables through CSS --name declarations.');
-      size += stylesheet.reduce((total, line) => total + line.raw.length + 1, -row.raw.length - 1);
-      if (size > limits.outputCharacters) failure('Expanded styles exceed the output character budget.', root, [],
-        'text-unsupported', 'Reduce styles or raise limits.outputCharacters.');
-      for (const line of stylesheet) output.push(line);
+      if (kind === 'skin') {
+        const missing = missingSkinDefaults(resource.source);
+        if (missing.length) failure(`A named skin needs complete root defaults: missing ${missing.join(', ')}.`, location, trace,
+          'text-syntax', 'Define these root properties, or load a partial stylesheet with <style file="...">.');
+      }
+      if (implicit || kind === 'file' || item === winner) {
+        const incoming = styleResourceContents(resource);
+        size += incoming.reduce((total, row) => total + row.raw.length + 1, 0);
+        if (size > limits.outputCharacters + 1) failure('Expanded styles exceed the output character budget.', root, [],
+          'text-unsupported', 'Reduce styles or raise limits.outputCharacters.');
+        if (implicit) insertion = incoming;
+        else replacements.set(index, incoming);
+      } else {
+        replacements.set(index, []);
+        if (index + 1 >= first)
+          warn('source-skin-after-style', 'This skin is validated but has no effect because styling has already started.',
+            'Put the skin declaration before skinparam, style blocks, headers and diagram elements.', location, trace);
+      }
+    }
+    if (!insertion.length && !replacements.size) return;
+    const position = lines.findIndex(row => /^\s*@startuml(?:\s|$)/i.test(row.raw)) + 1;
+    const output: ExpandedLine[] = [];
+    const append = (rows: readonly ExpandedLine[]) => {
+      for (const row of rows) output.push(row);
+    };
+    for (let index = 0; index <= lines.length; index++) {
+      if (index === position) append(insertion);
+      if (index < lines.length) append(replacements.get(index) ?? [lines[index]!]);
     }
     lines = output;
   }
@@ -948,7 +989,7 @@ function* expand(
     }
     registerDefinitions();
     yield* visit(selectedRows ?? configuredRows(physicalLines(source, options.sourceName), configurations), []);
-    if (prepareStyles) yield* applyExternalStyles();
+    if (firstConstructor) yield* applySourceStyles(firstConstructor);
     return { ok: true, value: snapshot() };
   } catch (error) {
     if (!(error instanceof PreprocessFailure)) throw error;
@@ -961,9 +1002,9 @@ export function preprocessText(source: string, options: PreprocessOptions = {}):
 }
 
 export function preprocessInSession(
-  source: string, options: PreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[], prepareStyles = false,
+  source: string, options: PreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[], firstConstructor?: SourceConstructor,
 ): PreprocessResult {
-  const work = expand(source, options, libraries, rows, prepareStyles);
+  const work = expand(source, options, libraries, rows, firstConstructor);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;
@@ -988,9 +1029,9 @@ export function preprocessTextAsync(source: string, options: AsyncPreprocessOpti
 }
 
 export async function preprocessInSessionAsync(
-  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[], prepareStyles = false,
+  source: string, options: AsyncPreprocessOptions, libraries: LibrarySession, rows?: readonly PhysicalLine[], firstConstructor?: SourceConstructor,
 ): Promise<PreprocessResult> {
-  const work = expand(source, options, libraries, rows, prepareStyles);
+  const work = expand(source, options, libraries, rows, firstConstructor);
   let step = work.next();
   while (!step.done) {
     let resource: SourceResource | undefined;

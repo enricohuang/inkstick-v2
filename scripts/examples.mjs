@@ -421,6 +421,10 @@ const exampleEntries = [
     const file = new URL('../examples/source-styles/handoff.ink', import.meta.url);
     return parseText(await readFile(file, 'utf8'), { sourceName: fileURLToPath(file), include: createFileIncludeResolver() });
   }],
+  ['source-custom-skin', async () => {
+    const file = new URL('../examples/source-styles/intake.ink', import.meta.url);
+    return parseText(await readFile(file, 'utf8'), { sourceName: fileURLToPath(file), include: createFileIncludeResolver() });
+  }],
   ['description-box-prose', 'description-box-prose.json'],
   ['description-rectangles', 'description-rectangles.json'],
   ['description-caption-typography', 'description-caption-typography.json'],

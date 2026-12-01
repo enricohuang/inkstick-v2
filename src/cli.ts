@@ -837,6 +837,7 @@ async function main(): Promise<void> {
     if (cliDefaults) configurations = [...(configurations ?? []), cliDefaults];
     return {
       sourceName: file === '-' ? undefined : resolve(file),
+      implicitSkin: file !== '-',
       configurations,
       fonts: await readCliFonts(values.font),
       includeBehavior: z.enum(includeBehaviors).optional().parse(values['include-behavior']),
@@ -1246,7 +1247,7 @@ async function main(): Promise<void> {
     // A plain stdin diagram follows direct validation so its metadata
     // matches the corresponding SDK drawing export byte for byte.
     const automatic = typeof source === 'string' &&
-      (transport?.format !== undefined || command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
+      (input !== '-' || transport?.format !== undefined || command === 'obfuscate' || overrideAppearance || localPreprocess || selectGraphviz || usesPreprocessor(source) || /<img(?::|\s+src=)/.test(source))
       ? await validateAutomaticTextAsync(source, await authoringOptions(input), requestedPacket,
         overrideAppearance && (diagram => applyAppearance(diagram, overrideAppearance)))
       : undefined;
