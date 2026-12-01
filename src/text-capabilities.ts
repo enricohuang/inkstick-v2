@@ -8,6 +8,7 @@ import { descriptionCapabilities } from './text-description-capabilities.js';
 import { documentExportCapabilities } from './text-document-export-capabilities.js';
 import { graphLayoutCapabilities } from './text-graph-layout-capabilities.js';
 import { namespaceCapabilities } from './text-namespace-capabilities.js';
+import { structuralLinkCapabilities } from './text-structural-link-capabilities.js';
 
 const examples = {
   sequence: 'Clerk -> Desk: request receipt\nDesk --> Clerk: confirm pickup',
@@ -37,6 +38,7 @@ export const textCapabilities = Object.freeze({
   ...descriptionCapabilities,
   ...graphLayoutCapabilities,
   ...documentExportCapabilities,
+  ...structuralLinkCapabilities,
   types: textDiagramTypes,
   familySelection: 'Structural declarations select their diagram family. Bare headed arrows select Sequence. Use diagram FAMILY when an input could select more than one reader.',
   wrapper: '@startuml / @enduml optional paired lines',

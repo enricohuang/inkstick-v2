@@ -1,5 +1,8 @@
 # Compact relationship end captions
 
+Use the [structural link guide](structural-link-source.md) for runnable
+examples of arrow captions, named styles, notes, and port addresses.
+
 Put a quoted caption between the classifier name and its relationship arrow.
 Use either end independently.
 

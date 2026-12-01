@@ -314,3 +314,29 @@ test('document export discovery describes physical sizing, framing, SVG and colo
   assert.ok(validated.ok, JSON.stringify(validated.diagnostics));
   assert.equal(validated.diagram.exportOptions.svg.responsiveColorScheme, true);
 });
+
+test('structural link discovery describes port ownership, relation views and canonical captions', async () => {
+  const graphTopics = ['structuralEnds', 'relationshipLabels', 'namedNoteConnections', 'realizations',
+    'clauseClients', 'clauseSuppliers', 'mixedClauses', 'portIdentities', 'portCaptions', 'portMetadata'];
+  const topics = [...graphTopics, 'portAngleGroups', 'objectLinks', 'relationshipVisibility',
+    'relationshipCaptions', 'linkStyleClasses'];
+  for (const topic of topics) if (textCapabilities[topic].reference) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of graphTopics) assert.deepEqual(structuredContent.graph[topic], textCapabilities[topic]);
+    assert.deepEqual(structuredContent.relationshipCaptions, textCapabilities.relationshipCaptions);
+  }
+  const ports = await readExample('port-metadata');
+  const reading = await readExample('relationship-reading');
+  const classes = await readExample('graph-relationship-classes');
+  const clauses = await readExample('source-classifier-clauses');
+  const notes = await readExample('source-relationship-notes');
+  assert.equal(ports.edges[0].to, 'Classifier.intake');
+  assert.deepEqual(ports.nodes[0].ports.map(port => port.label), ['Incoming parcel', 'Dispatch notice']);
+  assert.deepEqual(reading.edges.map(edge => [edge.from, edge.to, edge.labelDirection]),
+    [['Reader', 'Loan', 'target'], ['Copy', 'Loan', 'target']]);
+  assert.deepEqual(classes.edges[0].styleClasses, ['priority', 'retention']);
+  assert.ok(clauses.edges.some(edge => edge.kind === 'realization' && edge.realizationType === 'interface'));
+  assert.ok(notes.nodes.some(node => node.kind === 'note' && node.attachment.edge));
+});
