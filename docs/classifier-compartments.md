@@ -52,3 +52,14 @@ Run `npm run examples -- source-member-compartments` for the
 UML 2.5.1 §9.2.4.1 defines the classifier box and its compartments.
 The separator variants follow PlantUML Class, “Advanced class body”.
 [OMG UML 2.5.1](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class diagrams](https://plantuml.com/class-diagram)
+
+## Compact row alignment
+
+End a field, method or literal row with `\l` or `\r` to align its
+caption left or right. The same controls can break a caption into lines.
+The final control sets the alignment of the whole row. A doubled
+backslash displays a literal backslash. Use `textStyle.alignment` for a
+typed canonical member and `bodyTextStyles` for an opaque body row.
+
+Run `npm run examples -- classifier-row-controls` for a Class and
+Enumeration with independently aligned rows. [Compact parcel review example](../examples/classifier-row-controls.ink) · [PlantUML Newline](https://plantuml.com/newline)

@@ -1287,19 +1287,35 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     }
     if (node.kind === 'state') {
       sourceMap[`nodes.${index}.body.${node.body.length}`] = location;
-      node.body.push(value);
+      node.body.push(readInlineDisplay(value, location).text);
       return;
     }
     const linked = node.kind === 'enumeration' ? undefined
       : readMemberHyperlink(value, offset => ({ ...location, column: location.column + offset }));
     if (linked && 'issue' in linked) return linked;
-    const marked = boxed ? lowerMarkedMember(linked?.text ?? value, node.kind === 'object', linked?.link) : undefined;
+    // PlantUML “Newline” specifies the display break and alignment
+    // escapes. Remove terminal caption breaks before classifying a
+    // property or operation, and carry the final alignment separately.
+    // https://plantuml.com/newline
+    const display = readInlineDisplay(linked?.text ?? value, location);
+    const rowText = display.text.trim();
+    if (!rowText) return;
+    const rowStyle = display.alignment && { alignment: display.alignment.value };
+    const marked = boxed ? lowerMarkedMember(rowText, node.kind === 'object', linked?.link) : undefined;
     const marker = marked?.markerOffset === undefined ? undefined
       : { ...location, column: location.column + marked.markerOffset };
-    if (node.kind === 'enumeration' && (marker || value.includes('[[[') || lowerClassMember(value).field === 'attributes')) {
+    // The compact Enumeration body is a list of literals. A literal
+    // can contain parentheses without declaring an Operation.
+    if (node.kind === 'enumeration') {
       const rowIndex = node.body.length;
       sourceMap[`nodes.${index}.body.${rowIndex}`] = location;
-      node.body.push(value);
+      node.body.push(display.text);
+      if (rowStyle) {
+        (node.bodyTextStyles ??= {})[rowIndex] = rowStyle;
+        const key = `nodes.${index}.bodyTextStyles.${rowIndex}`;
+        sourceMap[key] = location;
+        sourceMap[key + '.alignment'] = display.alignment!.location;
+      }
       if (marker && marked) {
         (node.bodyPresentations ??= {})[rowIndex] = { display: marked.caption, mandatory: true, displayKind: marked.displayKind,
           ...(marked.member.literalPrefix && { literalPrefix: true }), ...(marked.member.static && { static: true }),
@@ -1310,9 +1326,9 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       return;
     }
-    const { field, member } = marked ?? (linked ? lowerLinkedClassMember(linked.text, linked.link, node.kind === 'object') : node.kind === 'object'
-      ? { field: 'attributes' as const, member: value }
-      : lowerClassMember(value));
+    const { field, member } = marked ?? (linked ? lowerLinkedClassMember(rowText, linked.link, node.kind === 'object') : node.kind === 'object'
+      ? { field: 'attributes' as const, member: rowText }
+      : lowerClassMember(rowText));
     const rows = node[field];
     const key = `nodes.${index}.${field}.${rows.length}`;
     sourceMap[key] = location;
@@ -1323,7 +1339,11 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       if (bracket >= 0) sourceMap[key + '.multiplicity'] = { ...location, column: location.column + bracket + 1 };
     }
     if (linked) pageStyles.bindHyperlink(key + '.link', linked.link, linked.location, 'member');
-    rows.push(member);
+    if (rowStyle) {
+      sourceMap[key + '.textStyle'] = location;
+      sourceMap[key + '.textStyle.alignment'] = display.alignment!.location;
+      rows.push(typeof member === 'string' ? { name: member, display: member, textStyle: rowStyle } : { ...member, textStyle: rowStyle });
+    } else rows.push(member);
   };
 
   for (let index = 0; index < lines.length; index++) {

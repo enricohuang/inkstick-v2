@@ -25,6 +25,7 @@
 [Compact circle paints](compact-circle-paints.md) select State and Activity terminal marks while keeping their control-flow roles.
 [State History paint](compact-circle-paints.md#state-history) measures the H and H* glyphs with the active font.
 [Compact symbol shadows](compact-circle-paints.md#compact-symbol-shadows) accept canonical model and compact stylesheet distances, retain graph routes and reserve export bounds.
+[Classifier row alignment](classifier-compartments.md#compact-row-alignment) reads compact caption break controls into typed and opaque row styles.
 [Classifier corners](classifier-corners.md) shape Class and Object boxes from canonical distances and scoped RoundCorner declarations.
 [Classifier shadows](classifier-corners.md#classifier-shadows) accept canonical and scoped Class/Object stylesheet distances, preserving the silhouettes and connector routes.
 [Caption inspection](caption-inspection.md) reads plain text from SDK layout rows and derived rich text content.

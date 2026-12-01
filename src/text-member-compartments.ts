@@ -47,7 +47,8 @@ export function lowerMemberCompartments(nodes: readonly DiagramNode[],
       ...node.operations.map((member, i) => locatedRow('operations', i, { kind: 'operation', member })),
       ...node.body.map((member, i) => {
         const presentation = node.bodyPresentations?.[i];
-        return locatedRow('body', i, { kind: 'literal', member, ...(presentation && { presentation }) });
+        const textStyle = node.bodyTextStyles?.[i];
+        return locatedRow('body', i, { kind: 'literal', member, ...(presentation && { presentation }), ...(textStyle && { textStyle }) });
       }),
     ].sort((a, b) => a.at.line - b.at.line || a.at.column - b.at.column);
     const sections: MemberCompartment[] = [{ separator: 'none', rows: [] }];
@@ -65,6 +66,8 @@ export function lowerMemberCompartments(nodes: readonly DiagramNode[],
         renamedRows.set(event.key, key + '.member');
         if (event.row.kind === 'literal' && event.row.presentation)
           renamedRows.set(`${owner}.bodyPresentations.${event.rowIndex}`, key + '.presentation');
+        if (event.row.kind === 'literal' && event.row.textStyle)
+          renamedRows.set(`${owner}.bodyTextStyles.${event.rowIndex}`, key + '.textStyle');
         rows.push(event.row);
       }
     }
@@ -73,6 +76,7 @@ export function lowerMemberCompartments(nodes: readonly DiagramNode[],
     node.operations = [];
     node.body = [];
     delete node.bodyPresentations;
+    delete node.bodyTextStyles;
   }
   if (!renamedRows.size) return;
   for (const [key, at] of Object.entries(sourceMap)) {

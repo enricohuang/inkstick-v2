@@ -196,6 +196,7 @@ const exampleEntries = [
   ['relationship-notes', 'relationship-notes.json'],
   ['ordered-classifier-compartments', 'ordered-classifier-compartments.json'],
   ['source-member-compartments', 'source-member-compartments.ink'],
+  ['classifier-row-controls', 'classifier-row-controls.ink'],
   ['member-note-receptions', 'member-note-receptions.json'],
   ['source-member-note-targets', 'source-member-note-targets.ink'],
   ['member-relationship-receptions', 'member-relationship-receptions.json'],
