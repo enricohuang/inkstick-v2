@@ -325,6 +325,11 @@ export const QualifierSchema = z.strictObject({
 });
 export type Qualifier = z.infer<typeof QualifierSchema>;
 
+/** PlantUML State, “Specific SkinParameter”, Edge Label Style. An
+ * inline caption is a drawing placement and keeps the relationship ends.
+ * https://plantuml.com/state-diagram */
+const edgeLabelPlacement = z.enum(['adjacent', 'node']).optional();
+
 export const EdgeSchema = z.strictObject({
   id: id.optional(),
   /** Presentation classes for the relationship's paint and caption. */
@@ -338,7 +343,7 @@ export const EdgeSchema = z.strictObject({
   toMember: text.min(1).optional(),
   kind: z.enum(relationKinds),
   label: text.optional(),
-  labelPlacement: z.enum(['adjacent', 'node']).optional(),
+  labelPlacement: edgeLabelPlacement,
   labelPresentation: RelationshipLabelPresentationSchema.optional(),
   labelFrameStyle: z.lazy(() => FrameStyleSchema).optional(),
   link: HyperlinkSchema.optional(),
@@ -623,7 +628,9 @@ const scopeRequiresBoundary = {
   if: { required: ['workflowScope'] }, then: { properties: { target: { enum: workflowBoundaryRoles } } },
 };
 const spotLabel = z.lazy(() => SpotSchema.shape.label).optional();
-export const StyleSelectorSchema = workflowScopedSelector.extend({ spotLabel, visibility: VisibilitySchema.optional() })
+export const StyleSelectorSchema = workflowScopedSelector.extend({
+  spotLabel, visibility: VisibilitySchema.optional(), labelPlacement: edgeLabelPlacement,
+})
   .refine(selector => selector.spotLabel === undefined || selector.target === 'spot',
     'Mark-label selectors belong to spot rules.')
   .refine(selector => selector.visibility === undefined || selector.target === 'visibility-icon',
@@ -687,7 +694,7 @@ export const StyleRuleSchema = z.union([
       'Frame caption rules use style.text. Use the body or tab role for paints.')
     .meta({ allOf: [{ properties: { style: { properties: { text: {} }, additionalProperties: false } } }] }),
   styleRuleBase.extend({ selector: styleSelectorFields.extend({
-    target: z.literal('edge'), labelPlacement: z.enum(['adjacent', 'node']).optional(),
+    target: z.literal('edge'), labelPlacement: edgeLabelPlacement,
   }), style: ArrowShaftSchema.omit({ hidden: true }).extend({ text: TextStyleSchema.optional() }) })
     .refine(rule => rule.style.headColor === undefined || !['sequence', 'timing'].includes(rule.selector.diagram ?? ''),
       'Head colors belong to graph edge rules; use ordinary line paints on other surfaces.'),

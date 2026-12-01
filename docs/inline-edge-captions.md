@@ -62,7 +62,9 @@ its relationship.
 
 An edge style selector can include `labelPlacement: "node"` or
 `labelPlacement: "adjacent"`. Omitted placement matches the adjacent
-selector. Explicit `style.text` on an edge takes precedence over its rules.
+selector. `StyleSelectorSchema` accepts the placement field and
+`StyleRuleSchema` checks that its target is `edge`. Explicit `style.text`
+on an edge takes precedence over its rules.
 Run `npm run examples -- styled-inline-edge-captions` for
 [different lettering on the two placements](../examples/styled-inline-edge-captions.json).
 

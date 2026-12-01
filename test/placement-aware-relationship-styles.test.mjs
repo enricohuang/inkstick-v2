@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { render, validate } from '@inkstick/core';
+import { render, StyleRuleSchema, StyleSelectorSchema, validate } from '@inkstick/core';
 
 const fixture = JSON.parse(await readFile(new URL('../examples/styled-inline-edge-captions.json', import.meta.url)));
 
@@ -29,4 +29,16 @@ test('explicit edge text wins and caption-placement selectors belong to graph ed
     selector: { target: 'node-header', labelPlacement: 'node' }, style: { text: { size: 18 } },
   }] });
   assert.equal(invalid.ok, false);
+});
+
+test('the exported selector preserves placement and the complete rule checks its role', () => {
+  for (const labelPlacement of ['adjacent', 'node']) {
+    const selector = { target: 'edge', diagram: 'state', labelPlacement };
+    assert.deepEqual(StyleSelectorSchema.parse(selector), selector);
+    assert.deepEqual(StyleRuleSchema.parse({ selector, style: { text: { size: 19 } } }).selector, selector);
+  }
+  const nonEdge = { target: 'node-header', labelPlacement: 'node' };
+  assert.equal(StyleSelectorSchema.safeParse(nonEdge).success, true);
+  assert.equal(StyleRuleSchema.safeParse({ selector: nonEdge, style: { text: { size: 19 } } }).success, false);
+  assert.equal(StyleSelectorSchema.safeParse({ target: 'edge', labelPlacement: 'inline' }).success, false);
 });
