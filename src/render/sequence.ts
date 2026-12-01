@@ -1,4 +1,4 @@
-import { orderedDiagramRules, resolvePageStyle } from './page-style.js';
+import { boxInsets, orderedDiagramRules, resolvePageStyle } from './page-style.js';
 import type { Diagnostic } from '../diagnostics.js';
 import { scopeParallelPlacements, type MessageBandMetrics, type NoteBandMetrics } from './sequence-message-bands.js';
 import type { ExternalMessageEndpoint, Message, MessageEndpoint, Participant, SequenceDiagram, SequenceEvent, SequenceNote, Style, TextAlignment, TextStyle } from '../model.js';
@@ -276,6 +276,20 @@ export function placeSequence(source: SequenceDiagram, text: TextMetrics): Seque
         formatStereotypeLabel(value, diagram.stereotypeDelimiters), wrapWidth, text, stereotypeSize, stereotypeTypography, false,
       ))
       : [];
+    // A participant name and its stereotypes share inherited insets.
+    // Explicitly different stereotype insets keep their own footprint.
+    if (style?.padding !== undefined && JSON.stringify(style.padding) === JSON.stringify(stereotypeStyle?.padding)) {
+      const inset = boxInsets(style.padding);
+      const rows = diagram.view?.stereotypePosition === 'bottom' ? [...captions, ...stereotypes] : [...stereotypes, ...captions];
+      rows.forEach((row, index) => {
+        const current = row.captionPadding;
+        if (!current || row.height === undefined) return;
+        const top = index === 0 ? inset.top : 0;
+        const bottom = index === rows.length - 1 ? inset.bottom : 0;
+        row.height += (top + bottom) - (current.top + current.bottom);
+        row.captionPadding = { ...current, top, bottom };
+      });
+    }
     const head = sequenceHeadGeometry[participant.kind];
     const padding = 30 + head.widthPadding + spotWidth;
     const boxed = ['participant', 'collections', 'queue'].includes(participant.kind);

@@ -88,7 +88,13 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
   const frameStyle = { ...legacyFrame, ...block.frameStyle };
   const linkPaint = scopedLinkPaint(style, frameStyle.background);
   const padding = framed ? 16 : 0;
-  const inner = boxInsets(authoredPadding ?? padding);
+  const frameInsets = boxInsets(authoredPadding ?? padding);
+  const textPadding = metrics.terminal ? undefined : style?.padding;
+  const textInsets = boxInsets(textPadding);
+  const inner = {
+    top: frameInsets.top + textInsets.top, right: frameInsets.right + textInsets.right,
+    bottom: frameInsets.bottom + textInsets.bottom, left: frameInsets.left + textInsets.left,
+  };
   const rowHeights = rows.map(row => Math.max(minimumRow, row.height ?? 0));
   // A width-only annotation keeps the tallest baseline interval for its
   // continuation rows. Authored typography gives each row its own metrics.
@@ -101,7 +107,7 @@ function measureDocumentBox(role: TextBlock['role'], block: DocumentText | undef
     height: inner.top + inner.bottom + rowHeights.reduce((total, height) => total + height, 0),
     alignment: block.alignment, textAlignment: block.textAlignment ?? style?.alignment ?? (role === 'legend' ? 'left' : block.alignment),
     ...(Object.keys(frameStyle).length && { frameStyle }),
-    ...(authoredPadding !== undefined && { paddingInsets: inner }),
+    ...((authoredPadding !== undefined || textPadding !== undefined) && { paddingInsets: inner }),
     ...(authoredMargin !== undefined && { marginInsets: boxInsets(authoredMargin) }),
     ...(typography && { typography }),
     ...(linkPaint && { linkPaint }),

@@ -5803,6 +5803,9 @@
         "wrapWidth": {
           "type": "number",
           "minimum": 0
+        },
+        "padding": {
+          "$ref": "#/$defs/BoxSpacing"
         }
       },
       "additionalProperties": false

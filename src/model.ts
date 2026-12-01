@@ -514,6 +514,8 @@ export const TextStyleSchema = z.strictObject({
   tabSize: z.number().int().min(1).max(2147483647).optional(),
   alignment: TextAlignmentSchema.optional(),
   wrapWidth: z.number().nonnegative().optional(),
+  /** Insets around one caption, including all wrapped rows. */
+  padding: BoxSpacingSchema.optional(),
 }).meta({ id: 'TextStyle' });
 export type TextStyle = z.infer<typeof TextStyleSchema>;
 export const SpotStyleSchema = FrameStyleSchema.extend({

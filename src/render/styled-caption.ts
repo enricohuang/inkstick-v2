@@ -1,12 +1,14 @@
-import type { BackgroundPaint, TextColor, TextStyle } from '../model.js';
+import type { BackgroundPaint, Insets, TextColor, TextStyle } from '../model.js';
 import type { RichStyle } from '../rich-text.js';
 import type { DrawingSurface, ScopedLinkPaint } from './canvas.js';
+import { boxInsets } from './page-style.js';
 import { styledCaption, wrapStyledCaption } from './rich-layout.js';
 import { captionRowsHeight, FONT_SIZE, LINE_HEIGHT, type CaptionRow, type TextMetrics } from './text.js';
 
 export interface StyledCaptionRow extends CaptionRow {
   italic?: boolean;
   underline?: boolean;
+  captionPadding?: Insets;
   appearance?: { style: TextStyle; typography: RichStyle; size: number };
 }
 
@@ -26,10 +28,23 @@ export function measureStyledCaption(
   const wrapWidth = style.wrapWidth ?? limit;
   const block = allowBlocks ? text.richBlock?.(value, size, typography, style.wrapWidth) : undefined;
   const rows = block ? [value] : wrapStyledCaption(value, wrapWidth, text, size, typography);
-  return rows.map(textValue => {
+  const padding = !text.terminal && style.padding !== undefined ? boxInsets(style.padding) : undefined;
+  return rows.map((textValue, index) => {
     const layout = block ?? styledCaption(textValue, text, size, typography);
-    const height = Math.max(LINE_HEIGHT, layout.lines.reduce((sum, line) => sum + line.height, 0));
-    return { ...emphasis, underline, text: textValue, width: layout.width, height, structured: Boolean(block), appearance: { style, typography, size } };
+    // CSS Box Model Level 3 §2.1 places padding around the measured
+    // caption. Wrapped rows share one top and one bottom inset.
+    // https://www.w3.org/TR/css-box-3/#box-edges
+    const captionPadding = padding && {
+      ...padding, top: index === 0 ? padding.top : 0,
+      bottom: index === rows.length - 1 ? padding.bottom : 0,
+    };
+    const width = layout.width + (captionPadding ? captionPadding.left + captionPadding.right : 0);
+    const height = Math.max(LINE_HEIGHT, layout.lines.reduce((sum, line) => sum + line.height, 0))
+      + (captionPadding ? captionPadding.top + captionPadding.bottom : 0);
+    return {
+      ...emphasis, underline, text: textValue, width, height, structured: Boolean(block),
+      appearance: { style, typography, size }, ...(captionPadding && { captionPadding }),
+    };
   });
 }
 
@@ -43,11 +58,13 @@ export function drawStyledCaption(
   alignment: 'left' | 'center' | 'right', background?: BackgroundPaint,
   ink: { color?: TextColor; halo?: BackgroundPaint | true } = {},
 ): void {
-  const { text, underline, italic, structured, appearance } = row;
+  const { text, underline, italic, structured, appearance, captionPadding } = row;
   const align = appearance?.style.alignment ?? alignment;
-  const x = align === 'left' ? left : align === 'right' ? right : (left + right) / 2;
+  const contentLeft = left + (captionPadding?.left ?? 0);
+  const contentRight = right - (captionPadding?.right ?? 0);
+  const x = align === 'left' ? contentLeft : align === 'right' ? contentRight : (contentLeft + contentRight) / 2;
   const color = appearance?.style.color ?? ink.color;
-  canvas.text(text, x, top, appearance?.size, align, {
+  canvas.text(text, x, top + (captionPadding?.top ?? 0), appearance?.size, align, {
     italic, underline, structured, typography: appearance?.typography ?? (ink.color === undefined ? undefined : {}),
     wrapWidth: structured ? appearance?.style.wrapWidth : undefined,
     halo: ink.halo,
