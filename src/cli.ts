@@ -13,7 +13,8 @@ import {
   planDocumentExports, validateDocumentSet, defaultUmlVersion, supportedUmlVersions, umlProfiles,
   type DocumentExportOptions, type NativeStaticValidationOptions, type SourceLog,
 } from './index.js';
-import { DiagramThemeSchema, diagramThemeNames } from './model.js';
+import { DiagramThemeSchema, diagramThemeNames, diagramTypes } from './model.js';
+import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
 import { parseNativeSequenceIdentity } from './semantic/sequence-workspace.js';
 import { parseNativeStateIdentity } from './semantic/state-workspace.js';
@@ -94,6 +95,9 @@ const usage = `Inkstick — declarative UML diagrams
     Use --java-path PROGRAM or --smetana-timeout SECONDS for a supplied runtime.
     The INKSTICK_SMETANA_JAR environment setting supplies a caller default.
   inkstick versions [--json]
+  inkstick version [--json]
+  inkstick about [--json]
+  inkstick types [--json]
   inkstick keywords [--json]
   inkstick language [--json]
   inkstick stdlib [--stdlib-path DIR] [--extract-stdlib DIR] [--charset NAME] [--json]
@@ -359,6 +363,7 @@ async function main(): Promise<void> {
     ['-graphvizdot', '--dot-path'], ['--graphvizdot', '--dot-path'],
     ['-testdot', 'check-graphviz'], ['--check-graphviz', 'check-graphviz'],
     ['--list-keywords', 'keywords'], ['--language', 'language'], ['-language', 'language'],
+    ['--version', 'version'], ['--author', 'about'],
   ]);
   const args = argv.flatMap((token, index) => {
     if (positionalOnly !== -1 && index >= positionalOnly) return [token];
@@ -512,6 +517,24 @@ async function main(): Promise<void> {
     return;
   }
   if (values.braille && command !== 'render') throw new Error('--braille applies to render.');
+  if (command === 'version' || command === 'about') {
+    if (positionals.length !== 1) throw new Error(`${command} takes no input files.`);
+    const { name, version, license } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    const authors = 'Inkstick contributors';
+    const node = process.version;
+    if (values.json) process.stdout.write(JSON.stringify({ name, version, license, authors, node }) + '\n');
+    else if (command === 'version') process.stdout.write(`Inkstick ${version} (${node})\n`);
+    else process.stdout.write(`${authors}\n${license} license\nSee LICENSE and THIRD_PARTY_NOTICES.md.\n`);
+    return;
+  }
+  if (command === 'types') {
+    if (positionals.length !== 1) throw new Error('types takes no input files.');
+    const entries = diagramTypes.map(type => type === 'sequence' || type === 'timing'
+      ? { type, layout: type === 'sequence' ? 'chronological' : 'time-scale' }
+      : { type, ...notation[type] });
+    process.stdout.write(values.json ? JSON.stringify(entries, null, 2) + '\n' : diagramTypes.join('\n') + '\n');
+    return;
+  }
   const graphvizCommands = ['render', 'validate', 'compile', 'preprocess', 'obfuscate', 'check-graphviz'];
   if (values['dot-path'] !== undefined && !graphvizCommands.includes(command))
     throw new Error('--dot-path/-graphvizdot applies to render, validate, compile or check-graphviz.');

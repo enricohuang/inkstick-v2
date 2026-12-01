@@ -136,6 +136,9 @@ node dist/cli.js versions --json
 node dist/cli.js compile examples/deployment-legacy.ink
 ```
 
+The installed CLI also reports its own package version, notice files, and
+diagram families. [Local discovery commands](docs/local-cli-discovery.md)
+
 ## Use Case diagrams
 
 The [parcel locker example](examples/use-case.ink) places three use cases
