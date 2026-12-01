@@ -3249,23 +3249,29 @@ export class TextPageStyles {
     const roles = annotationsForRole(role, Boolean(family));
     for (const diagram of family ?? [undefined]) {
       const pageBackground = role === 'root' ? parsed.style.background : undefined;
-      if (role === 'root' && (key.toLowerCase() === 'linecolor' || key.toLowerCase() === 'linethickness')) {
-        // The root pen also supplies the element layer. Page frame
-        // roles keep their own rules and may override these defaults.
-        // PlantUML Style Evolution, “Current Working Model”.
-        // https://plantuml.com/style-evolution
-        this.recordRoleStyle({ selector: { target: 'element', cascade: 'source-order', ...(diagram && { diagram }) },
-          style: parsed.style }, location, valueLocation);
-      }
-      if (pageBackground !== undefined) this.recordBackground(pageBackground, parsed.stopOffsets, location, valueLocation, [diagram]);
+      // In PlantUML 1.2026.8 the scoped Object root selects its boxes.
+      // https://plantuml.com/object-diagram
+      const objectRoot = role === 'root' && diagram === 'object';
+      if (pageBackground !== undefined && !objectRoot)
+        this.recordBackground(pageBackground, parsed.stopOffsets, location, valueLocation, [diagram]);
       // A global root background selects the sheet and resets earlier
       // metadata fills. A family root still supplies its own legend fill.
       // PlantUML “Style (or CSS like style)”, Current Working Model.
       // https://plantuml.com/style-evolution
       const clearsFrames = pageBackground !== undefined && !family;
       const style: FrameStyle = clearsFrames ? { background: 'transparent' } : parsed.style;
-      for (const target of roles) this.recordFrame(target, style, location, valueLocation, diagram ? { diagram } : {},
+      for (const target of objectRoot ? [] : roles) this.recordFrame(target, style, location, valueLocation, diagram ? { diagram } : {},
         clearsFrames ? undefined : parsed.stopOffsets);
+      // The root selector establishes element paint as well as page
+      // and annotation paint. A family root keeps these scopes local.
+      // PlantUML Style Evolution, “Current Working Model”.
+      // https://plantuml.com/style-evolution
+      if (role === 'root' && ['backgroundcolor', 'linecolor', 'linethickness', 'linestyle'].includes(key.toLowerCase())) {
+        const selector = { target: 'element' as const, cascade: 'source-order' as const, ...(diagram && { diagram }),
+          ...(objectRoot && { kind: 'object' }),
+          ...((!diagram || diagram === 'class' || diagram === 'state') && { excludeKinds: ['initial', 'final', 'choice'] }) };
+        this.recordRoleStyle({ selector, style: parsed.style }, location, valueLocation);
+      }
     }
   }
 

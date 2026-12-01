@@ -2,12 +2,19 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { DOMParser } from '@xmldom/xmldom';
-import { compileText, createMemoryIncludeResolver, parseDiagram, render, validate } from '@inkstick/core';
+import { applyStyleRules, compileText, createMemoryIncludeResolver, parseDiagram, render, validate } from '@inkstick/core';
 
 const css = text => `<style>\n${text}\n</style>\n`;
 const fields = 'title Review\nheader Internal\nfooter Locked\ncaption Stock\nlegend Confirm';
 const roles = ['title', 'header', 'footer', 'caption', 'legend'];
 const rule = (target, style, diagram) => ({ selector: { target, cascade: 'source-order', ...(diagram && { diagram }) }, style });
+const element = (style, diagram) => ({
+  ...rule('element', style, diagram),
+  selector: {
+    ...rule('element', style, diagram).selector,
+    ...((diagram === undefined || diagram === 'class') && { excludeKinds: ['initial', 'final', 'choice'] }),
+  },
+});
 const tags = (root, name) => Array.from(root.getElementsByTagName(name));
 const svg = view => new DOMParser().parseFromString(view.svg, 'image/svg+xml');
 const sheet = view => tags(svg(view), 'rect')[0].getAttribute('fill');
@@ -20,7 +27,7 @@ test('Root background paints the sheet and clears earlier fills in each annotati
   const source = css('title { BackgroundColor Gold; }\nroot { BackgroundColor Ivory; }') + fields;
   const model = parseDiagram(source);
   assert.deepEqual(model.styleRules, [rule('title-frame', { background: 'gold' }), rule('page', { background: 'ivory' }),
-    ...roles.map(role => rule(`${role}-frame`, { background: 'transparent' }))]);
+    ...roles.map(role => rule(`${role}-frame`, { background: 'transparent' })), element({ background: 'ivory' })]);
   const view = await render(source);
   assert.equal(sheet(view), '#fffff0');
   assert.equal(view.document.blocks.find(row => row.role === 'title').framed, false);
@@ -46,14 +53,16 @@ test('Global root stroke defaults apply field by field to every ordinary annotat
   }
 });
 
-test('Family root selects the page and legend while leaving other annotation paints alone', async () => {
+test('Family root selects the page, family elements and legend while leaving other annotations alone', async () => {
   const source = css('classDiagram { root { BackgroundColor Blue; LineColor Red; } }');
   const model = parseDiagram(source + 'class Stock\n' + fields);
   const configured = ['class', 'package', 'profile', 'composite-structure'];
   assert.deepEqual(model.styleRules, [
-    ...configured.flatMap(diagram => [rule('page', { background: 'blue' }, diagram), rule('legend-frame', { background: 'blue' }, diagram)]),
-    ...configured.map(diagram => rule('legend-frame', { color: '#ff0000' }, diagram)),
+    ...configured.flatMap(diagram => [rule('page', { background: 'blue' }, diagram), rule('legend-frame', { background: 'blue' }, diagram),
+      element({ background: 'blue' }, diagram)]),
+    ...configured.flatMap(diagram => [rule('legend-frame', { color: '#ff0000' }, diagram), element({ color: '#ff0000' }, diagram)]),
   ]);
+  assert.deepEqual(applyStyleRules(model).nodes[0].style, { background: 'blue', color: '#ff0000' });
   const classView = await render(model);
   const sequence = await render(source + 'Source -> Target: Stage\n' + fields);
   assert.equal(sheet(classView), '#0000ff');
@@ -70,6 +79,14 @@ test('Root page and outline gradients retain their separate axes', async () => {
   const view = await render(source);
   assert.ok(sheet(view).startsWith('url('));
   assert.ok(paths(view, 'title').some(path => path.getAttribute('stroke').startsWith('url(')));
+});
+
+test('Object root paints boxes with the canonical element role', () => {
+  const source = css('objectDiagram { root { BackgroundColor Wheat; LineColor Red; LineThickness 2; } }');
+  const model = parseDiagram(source + 'object Stock\nlegend Confirm');
+  const projected = applyStyleRules(model);
+  assert.deepEqual(projected.nodes[0].style, { background: 'wheat', color: '#ff0000', width: 2 });
+  assert.equal(projected.pageStyle?.background, undefined);
 });
 
 test('A conditional root stroke keeps the located unsupported diagnostic', () => {
