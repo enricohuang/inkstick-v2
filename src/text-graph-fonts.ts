@@ -50,6 +50,23 @@ export function graphSkinFontRules(key: string, font: string, stereotype?: strin
   return textRules({ font }, classFontTargets.get(key) ?? [], scope, classKinds);
 }
 
+/** PlantUML Class “Skinned Stereotypes” and Skinparam, “Font color,
+ * name and size”. In 1.2026.8 an explicit ClassStereotype size keeps
+ * priority over the raw DefaultFontSize fallback in either order.
+ * Ordinary name and member sizes follow the usual declaration order.
+ * https://plantuml.com/class-diagram
+ * https://plantuml.com/skinparam */
+export function graphClassSizeRules(key: string, text: TextStyle, stereotype?: string): StyleRule[] {
+  const scope = { diagram: 'class' as const,
+    ...(stereotype !== undefined && { stereotype: stereotype.trim() || stereotype, stereotypeCase: 'insensitive' as const }) };
+  const targets = classFontTargets.get(key.replace(/size$/, 'name')) ?? [];
+  const rules = textRules(text, targets, scope, classKinds);
+  if (key === 'classstereotypefontsize') {
+    for (const { selector } of rules) selector.cascade = 'specificity';
+  }
+  return rules;
+}
+
 interface CssFontScope {
   role?: 'class' | 'object' | 'arrow';
   stereotype?: string;

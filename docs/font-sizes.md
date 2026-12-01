@@ -22,3 +22,18 @@ npm run examples -- class-default-font-size
 ```
 
 [Runnable dispatch example](../examples/class-default-font-size.ink) · [PlantUML Skinparam, Font color, name and size](https://plantuml.com/skinparam)
+
+## Size individual classifier captions
+
+Use `ClassFontSize` for the classifier name and `ClassAttributeFontSize`
+for the name, member rows and attached qualifier captions. The ordinary
+caption declarations compete in source order. `ClassStereotypeFontSize`
+styles the stereotype caption and takes priority over its global fallback
+in either order. Append a qualifier such as `<<Verified>>` to scope a
+setting to matching classifiers. Object captions have their own roles.
+
+```sh
+npm run examples -- class-role-font-sizes
+```
+
+[Runnable Class caption sizes](../examples/class-role-font-sizes.ink) · [PlantUML Class, Skinned stereotypes](https://plantuml.com/class-diagram)
