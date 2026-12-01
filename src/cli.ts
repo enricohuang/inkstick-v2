@@ -18,6 +18,7 @@ import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
 import { selectCliInputs } from './cli-input-selection.js';
 import { cliJobLimit, orderedCliJobs } from './cli-jobs.js';
+import { CliRunStatistics } from './cli-run-statistics.js';
 import { readCliPipeSource } from './cli-pipe-source.js';
 import { cliDiagnostic, selectCliReport } from './cli-reports.js';
 import type { Diagnostic } from './diagnostics.js';
@@ -137,6 +138,10 @@ const usage = `Inkstick — declarative UML diagrams
     --check-before-run validates every selected source before rendering.
     --stop-on-error ends the run after the first failed input.
     --jobs N|auto bounds concurrent inputs. --threads is an alias.
+    --progress-bar lists completed input attempts. --duration prints the elapsed time.
+    --enable-stats reports this command's input counts and timings.
+    --stats-format text|json|html|xml selects a report. --stats-output PATH writes it to a file.
+    --realtime-stats reports completions. --loop-stats also reports periodically.
     --report default|single|verbose selects a diagnostic report.
     For render -, @@@format can select PNG, SVG, ATXT or UTXT.
     --pipe-delimiter TEXT separates complete stdout artifacts. --pipe-no-stderr keeps errors quiet.
@@ -391,6 +396,9 @@ async function main(): Promise<void> {
     ['--threads', '--jobs'],
     ['-failfast', '--stop-on-error'], ['-failfast2', '--check-before-run'],
   ]);
+  const statisticsAliases = new Map([
+    ['--export-stats', 'text'], ['--export-stats-html', 'html'], ['--html-stats', 'html'], ['--xml-stats', 'xml'],
+  ]);
   const args = argv.flatMap((token, index) => {
     if (positionalOnly !== -1 && index >= positionalOnly) return [token];
     // PlantUML Standard Library documents both compatibility commands.
@@ -398,6 +406,8 @@ async function main(): Promise<void> {
     // PlantUML Command line, “Output format (choose one)” and “Available
     // formats”. Both spellings select the canonical JSON conversion here.
     // https://plantuml.com/command-line
+    const statistics = statisticsAliases.get(token);
+    if (statistics) return ['--stats-format', statistics];
     if (token.startsWith('--threads=')) return ['--jobs=' + token.slice('--threads='.length)];
     if (token === '--obfuscate') return ['--format', 'obfuscate'];
     if (token === '-stdrpt' || token === '-stdrpt:2') return ['--report', 'single'];
@@ -414,6 +424,14 @@ async function main(): Promise<void> {
       recursive: { type: 'boolean' },
       report: { type: 'string' },
       jobs: { type: 'string' },
+      duration: { type: 'boolean' },
+      'progress-bar': { type: 'boolean' },
+      'enable-stats': { type: 'boolean' },
+      'disable-stats': { type: 'boolean' },
+      'stats-format': { type: 'string' },
+      'stats-output': { type: 'string' },
+      'realtime-stats': { type: 'boolean' },
+      'loop-stats': { type: 'boolean' },
       'stop-on-error': { type: 'boolean' },
       'check-before-run': { type: 'boolean' },
       'pipe-delimiter': { type: 'string' },
@@ -559,6 +577,16 @@ async function main(): Promise<void> {
   const batchCommand = command === 'render' || command === 'validate';
   if (values.jobs !== undefined && !batchCommand) throw new Error('--jobs/--threads applies to render or validate.');
   const jobs = cliJobLimit(values.jobs);
+  const statisticsFlags = ['duration', 'progress-bar', 'enable-stats', 'disable-stats', 'stats-format', 'stats-output', 'realtime-stats', 'loop-stats'];
+  const statisticsOutput = values['stats-output'];
+  if (statisticsOutput !== undefined && values.output !== undefined && resolve(statisticsOutput) === resolve(values.output))
+    throw new Error('--stats-output must differ from the diagram output path.');
+  const observe = (files: readonly string[]) => new CliRunStatistics(files, {
+    enable: values['enable-stats'], disable: values['disable-stats'],
+    format: values['stats-format'], output: statisticsOutput,
+    duration: values.duration, progress: values['progress-bar'], realtime: values['realtime-stats'], loop: values['loop-stats'],
+  }, stderr);
+  const completeRun = (run: CliRunStatistics) => run.finish((report, file) => writeOutput(report, file, values.overwrite));
   const report = selectCliReport(values.report);
   if (values.json && values.report !== undefined) throw new DiagramError([
     { severity: 'error', code: 'cli', path: '$', message: 'Choose --json or --report for diagnostics.' },
@@ -794,18 +822,25 @@ async function main(): Promise<void> {
     return { ...await sourceOptions(file), image: request => local(request) ?? web(request) };
   };
   if (command === 'preprocess') {
-    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags];
+    const allowed = ['json', 'output', 'overwrite', 'charset', 'include-path', 'include-behavior', 'theme-path', 'stdlib-path', 'source-theme', 'config', 'pragma', 'skinparam', 'dot-path', 'strict-graphviz', 'font', 'define', 'verbose', 'smetana-jar', 'java-path', 'smetana-timeout', ...runtimeFlags, ...statisticsFlags];
     if (!input || positionals.length !== 2 ||
         Object.entries(values).some(([key, value]) => value !== false && !allowed.includes(key)))
       throw new Error('preprocess requires one text input file or "-" for stdin.');
-    const authored = values.config || cliDefaults || values.font ? await readSource(input, sourceDecoder) : await readSourceText(input, sourceDecoder);
-    if (typeof authored !== 'string') throw new Error((values.config ? '--config' : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') : '--font') + ' requires text input.');
-    const checked = await preprocessTextAsync(authored, await sourceOptions(input));
-    writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
-    if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
-    const { source, diagnostics, logs } = checked.value;
-    await writeOutput(values.json ? JSON.stringify({ ok: true, source, diagnostics, logs }, null, 2) + '\n' : source,
-      values.output, values.overwrite);
+    const statistics = observe([input]);
+    try {
+      await statistics.track(input, 'execute', async () => {
+        const authored = values.config || cliDefaults || values.font ? await readSource(input, sourceDecoder) : await readSourceText(input, sourceDecoder);
+        if (typeof authored !== 'string') throw new Error((values.config ? '--config' : cliDefaults ? (values.pragma ? '--pragma' : '--skinparam') : '--font') + ' requires text input.');
+        const checked = await preprocessTextAsync(authored, await sourceOptions(input));
+        writeSourceLogs(checked.ok ? checked.value.logs : checked.logs, values.verbose ?? false, true);
+        if (!checked.ok) throw new DiagramError(checked.diagnostics, checked.logs);
+        const { source, diagnostics, logs } = checked.value;
+        await writeOutput(values.json ? JSON.stringify({ ok: true, source, diagnostics, logs }, null, 2) + '\n' : source,
+          values.output, values.overwrite);
+      });
+    } finally {
+      await completeRun(statistics);
+    }
     return;
   }
   if (command === 'versions') {
@@ -1386,7 +1421,9 @@ async function main(): Promise<void> {
   };
 
   if (!batchCommand) {
-    await runInput(input);
+    const statistics = observe([input]);
+    try { await statistics.track(input, 'execute', () => runInput(input)); }
+    finally { await completeRun(statistics); }
     return;
   }
   const selection = await selectCliInputs(positionals.slice(1), { exclude: values.exclude, recursive: values.recursive });
@@ -1401,61 +1438,68 @@ async function main(): Promise<void> {
     const origin = location && { ...location, file: !location.file || location.file === file ? cliSourceId(file) : location.file };
     return cliDiagnostic(report === 'default' || !origin ? row : { ...row, location: origin }, report);
   }).join('\n');
-  if (command === 'render' && values['check-before-run']) {
-    if (input === '-') throw new Error('--check-before-run requires local files. Use validate - before piping a render.');
-    let valid = true;
-    // Check every input before opening any output path, including when
-    // stop-on-error also applies to the subsequent render pass.
-    // https://plantuml.com/command-line
-    const attempts = orderedCliJobs(selection.files, jobs, file => runInput(file, outputFor(file), true));
-    for await (const { input: file, result: checked } of attempts) {
-      const result: Validation = checked.status === 'fulfilled' ? checked.value!
-        : { kind: 'diagram', ok: false, diagnostics: inputDiagnostics(checked.reason) };
-      if (result.ok) continue;
-      valid = false;
-      stderr((values.json ? JSON.stringify({ ok: false, file, diagnostics: result.diagnostics }) :
-        reportText(file, result.diagnostics)) + '\n');
-    }
-    if (!valid) {
-      process.exitCode = 1;
-      return;
-    }
-  }
-  const results: { file: string; ok: boolean; diagnostics: Diagnostic[] }[] = [];
-  const attempts = orderedCliJobs(selection.files, values['stop-on-error'] ? 1 : jobs,
-    (file, beforeWrite) => runInput(file, outputFor(file), false, beforeWrite));
-  for await (const { input: file, result: attempt } of attempts) {
-    let result: Validation | undefined;
-    if (attempt.status === 'fulfilled') result = attempt.value;
-    else {
-      const error = attempt.reason;
-      if (!selection.batch && (values.json || report === 'default')) throw error;
-      const diagnostics = inputDiagnostics(error);
-      if (command === 'render') {
+  const statistics = observe(selection.files);
+  try {
+    if (command === 'render' && values['check-before-run']) {
+      if (input === '-') throw new Error('--check-before-run requires local files. Use validate - before piping a render.');
+      let valid = true;
+      // Check every input before opening any output path, including when
+      // stop-on-error also applies to the subsequent render pass.
+      // https://plantuml.com/command-line
+      const attempts = orderedCliJobs(selection.files, jobs, file => statistics.track(file, 'preflight',
+        () => runInput(file, outputFor(file), true), result => result?.ok === true));
+      for await (const { input: file, result: checked } of attempts) {
+        const result: Validation = checked.status === 'fulfilled' ? checked.value!
+          : { kind: 'diagram', ok: false, diagnostics: inputDiagnostics(checked.reason) };
+        if (result.ok) continue;
+        valid = false;
+        stderr((values.json ? JSON.stringify({ ok: false, file, diagnostics: result.diagnostics }) :
+          reportText(file, result.diagnostics)) + '\n');
+      }
+      if (!valid) {
         process.exitCode = 1;
-        stderr(values.json ? JSON.stringify({ ok: false, file, diagnostics }) + '\n' :
-          (report === 'default' ? file + ': ' : '') + reportText(file, diagnostics) + '\n');
-        if (values['stop-on-error']) break;
-        continue;
+        return;
       }
-      result = { kind: 'diagram', ok: false, diagnostics };
     }
-    if (!result) continue;
-    const { ok, diagnostics, kind } = result;
-    if (!ok) process.exitCode = 1;
-    if (selection.batch) results.push({ file, ok, diagnostics });
-    if (values.json && !selection.batch) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');
-    else if (!values.json) {
-      if (report !== 'default' && diagnostics.length) process.stdout.write(reportText(file, diagnostics) + '\n');
+    const results: { file: string; ok: boolean; diagnostics: Diagnostic[] }[] = [];
+    const attempts = orderedCliJobs(selection.files, values['stop-on-error'] ? 1 : jobs,
+      (file, beforeWrite) => statistics.track(file, 'execute',
+        () => runInput(file, outputFor(file), false, beforeWrite), result => result?.ok ?? true));
+    for await (const { input: file, result: attempt } of attempts) {
+      let result: Validation | undefined;
+      if (attempt.status === 'fulfilled') result = attempt.value;
       else {
-        if (ok || selection.batch) process.stdout.write(`${selection.batch ? file + ': ' : ''}${ok ? 'Valid' : 'Invalid'} ${kind}\n`);
-        if (!ok) stderr(reportText(file, diagnostics) + '\n');
+        const error = attempt.reason;
+        if (!selection.batch && (values.json || report === 'default')) throw error;
+        const diagnostics = inputDiagnostics(error);
+        if (command === 'render') {
+          process.exitCode = 1;
+          stderr(values.json ? JSON.stringify({ ok: false, file, diagnostics }) + '\n' :
+            (report === 'default' ? file + ': ' : '') + reportText(file, diagnostics) + '\n');
+          if (values['stop-on-error']) break;
+          continue;
+        }
+        result = { kind: 'diagram', ok: false, diagnostics };
       }
+      if (!result) continue;
+      const { ok, diagnostics, kind } = result;
+      if (!ok) process.exitCode = 1;
+      if (selection.batch) results.push({ file, ok, diagnostics });
+      if (values.json && !selection.batch) process.stdout.write(JSON.stringify({ ok, diagnostics }, null, 2) + '\n');
+      else if (!values.json) {
+        if (report !== 'default' && diagnostics.length) process.stdout.write(reportText(file, diagnostics) + '\n');
+        else {
+          if (ok || selection.batch) process.stdout.write(`${selection.batch ? file + ': ' : ''}${ok ? 'Valid' : 'Invalid'} ${kind}\n`);
+          if (!ok) stderr(reportText(file, diagnostics) + '\n');
+        }
+      }
+      if (!ok && values['stop-on-error']) break;
     }
-    if (!ok && values['stop-on-error']) break;
+    if (values.json && selection.batch && command === 'validate')
+      process.stdout.write(JSON.stringify({ ok: results.every(row => row.ok), results }, null, 2) + '\n');
+  } finally {
+    await completeRun(statistics);
   }
-  if (values.json && selection.batch && command === 'validate')
-    process.stdout.write(JSON.stringify({ ok: results.every(row => row.ok), results }, null, 2) + '\n');
 }
 
 await main().catch((error: unknown) => {

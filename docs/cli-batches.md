@@ -58,6 +58,29 @@ report or `--json` for each invocation.
 
 [PlantUML Command line, Wildcards and Excluded files](https://plantuml.com/command-line)
 
+## Progress and statistics
+
+Use `--progress-bar` to see completed attempts and `--duration` for
+elapsed milliseconds. `--enable-stats` adds a final text report.
+`--stats-format text|json|html|xml` selects a report format, and
+`--stats-output PATH` sends the report to its own file. The report
+includes selected and completed counts, the inputs in their selected
+order, each input's success or failure, and elapsed time.
+
+```sh
+mkdir -p output
+node dist/cli.js validate 'examples/association-tether-*.json' --jobs 3 \
+  --progress-bar --stats-format json --stats-output output/tether-validation.json
+```
+
+Preflight records appear if any input fails before rendering. With
+`--stop-on-error`, the final report contains only attempted inputs.
+Use `--realtime-stats` for JSON lines after completions or
+`--loop-stats` for periodic snapshots. Each flag uses the error
+stream, leaving drawing and structured report stdout usable.
+
+[PlantUML Command line, Statistics](https://plantuml.com/command-line)
+
 ## Stdin transport
 
 Use `render -` for input from a pipe. A row such as `@@@format svg`
