@@ -27,6 +27,17 @@ await renderSvg(receipt);
 Run `npm run examples -- workflow-signal-actions` for
 [signal delivery with an object flow and a timed action](../examples/workflow-signal-actions.json).
 
+Use `headerTextStyle` or a `node-header` style rule to choose the
+action caption font. The same measured rows size the action, reserve
+the caption band above a time event, and supply the visible text.
+ControlFlow guards use their own edge-caption rules.
+
+```sh
+npm run examples -- workflow-action-typography
+```
+
+[Styled release and time-event captions](../examples/workflow-action-typography.json)
+
 ## Workflow stencils
 
 Use `activityShape` on an Activity or Interaction Overview action or a

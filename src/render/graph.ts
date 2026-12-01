@@ -93,7 +93,7 @@ import { restoreSingleSwimlane, singleSwimlaneView } from './single-swimlane.js'
 import { shareWorkflowNoteRanks, workflowBoundaryScope, workflowLaneCells } from '../workflow-swimlanes.js';
 import { drawLocalContainer, localContainerShape, measureLocalContainer } from './local-containers.js';
 import { placeWorkflowCaptions, reserveWorkflowCaptions, type WorkflowCaptionFootprint, type WorkflowAnnotation } from './outgoing-labels.js';
-import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, paintedCompactSymbols, workflowShapes, workflowWirePaint } from './workflow.js';
+import { drawWorkflow, fitWorkflowEnds, isSplitJunction, measureWorkflow, workflowMergeLine, paintedCompactSymbols, workflowCaptionKinds, workflowShapes, workflowWirePaint } from './workflow.js';
 import { isStateHistory, measureHistoryMark } from './state-pseudostates.js';
 import { associationMarker, associationNavigation, associationTerminalDisplay, drawAssociationTerminals, placeAssociationLabels, type AssociationEnd } from './association-ends.js';
 import { drawAssociationHub, fitAssociationHubs, measureAssociationHub } from './association-hubs.js';
@@ -390,9 +390,10 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     const captionLimit = useCase || node.classifierNotation || node.objectNotation === 'map' ? 330 : 340;
     const arrangedLane = diagram.swimlanes?.includes(node.id);
     const containerShape = arrangedLane ? undefined : localContainerShape(node);
-    const condition = (node.kind === 'decision' || node.kind === 'merge') &&
+    const workflowCaption = workflowCaptionKinds.has(node.kind) &&
       (diagram.type === 'activity' || diagram.type === 'flowchart' || diagram.type === 'interaction-overview');
-    const styles = (classifier || useCase || scope || node.kind === 'state' || isDescriptionNode(node) || containerShape || condition) && !text.terminal
+    const condition = workflowCaption && (node.kind === 'decision' || node.kind === 'merge');
+    const styles = (classifier || useCase || scope || node.kind === 'state' || isDescriptionNode(node) || containerShape || workflowCaption) && !text.terminal
       ? classifierTextStyles(node, node.kind === 'swimlane' && !arrangedLane ? partitionRules : diagramRules, scope) : undefined;
     const nameText = styles?.['node-header'];
     if (condition && nameText) {

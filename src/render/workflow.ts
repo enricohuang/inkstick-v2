@@ -27,6 +27,9 @@ export function isSplitJunction(kind: DiagramNode['kind']): kind is 'split' | 's
 export const workflowShapes = new Set<DiagramNode['kind']>([
   'process', 'terminator', 'decision', 'merge', 'input-output', 'document', 'action', 'object-node', 'choice', 'split', 'split-merge', 'flow-connector', ...boundaries, ...syncBars, ...smallStateSymbols,
 ]);
+export const workflowCaptionKinds = new Set<DiagramNode['kind']>([
+  'process', 'terminator', 'decision', 'merge', 'input-output', 'document', 'action', 'object-node',
+]);
 const slope = 18;
 const predicate = (node: DiagramNode) => node.kind === 'decision' || node.kind === 'merge' || node.kind === 'choice';
 function conditionView(node: DiagramNode) {
@@ -101,15 +104,23 @@ export function measureWorkflow(
     const size = node.kind === 'initial' ? 24 : 32;
     return { node, header: [], width: size, height: size, headerHeight: size, compartments: [] };
   }
+  // PlantUML Activity “Change shape” keeps the action caption on the
+  // chosen contour. Use the measured rows for the header band and its
+  // reception size, including captions above a time-event icon.
+  // https://plantuml.com/activity-diagram-beta
+  const measuredCaption = workflowCaptionKinds.has(node.kind);
+  const defaultSize = inside(node) ? 15 : undefined;
+  const labelWidth = Math.max(0, ...header.map(row => (measuredCaption ? row.width : undefined) ?? text.measure(row.text, defaultSize)));
+  const labelHeight = measuredCaption ? captionRowsHeight(header) : header.length * LINE_HEIGHT;
   const shape = activityViewShape(node);
   if (shape === 'time-event') {
-    const headerHeight = header.length * LINE_HEIGHT + 10;
-    return { node, header, width: Math.max(50, ...header.map(row => text.measure(row.text) + 24)),
+    const headerHeight = labelHeight + 10;
+    return { node, header, width: Math.max(50, labelWidth + 24),
       height: headerHeight + 38, headerHeight, compartments: [] };
   }
   if (shape === 'icon') {
-    const height = Math.max(28, header.length * LINE_HEIGHT + 8);
-    return { node, header, width: Math.max(35, ...header.map(row => text.measure(row.text) + 16)),
+    const height = Math.max(28, labelHeight + 8);
+    return { node, header, width: Math.max(35, labelWidth + 16),
       height, headerHeight: height, compartments: [] };
   }
   if (workflowMergeLine(node)) {
@@ -122,10 +133,6 @@ export function measureWorkflow(
     return { node, header, width, height, headerHeight: height, compartments: [] };
   }
   if (externalConditionCaption(node)) return { node, header, width: 46, height: 46, headerHeight: 46, compartments: [] };
-  const condition = node.kind === 'decision' || node.kind === 'merge';
-  const defaultSize = inside(node) ? 15 : undefined;
-  const labelWidth = Math.max(0, ...header.map(row => (condition ? row.width : undefined) ?? text.measure(row.text, defaultSize)));
-  const labelHeight = condition ? captionRowsHeight(header) : header.length * LINE_HEIGHT;
   let width = Math.max(144, labelWidth + 40);
   let height = labelHeight + 24;
   if (inside(node)) {
@@ -212,12 +219,12 @@ export function drawWorkflow(canvas: DrawingSurface, node: PlacedNode, visibleJu
     if (externalConditionCaption(node.node)) return;
     const captionHeight = kind === 'document' ? height - documentWaveBand : height;
     let top = shape === 'time-event' ? y + 5 : y + (captionHeight - captionRowsHeight(node.header)) / 2;
-    const measuredCondition = kind === 'decision' || kind === 'merge';
+    const measuredCaption = workflowCaptionKinds.has(kind);
     for (const row of node.header) {
-      if (measuredCondition && row.appearance)
+      if (measuredCaption && row.appearance)
         drawStyledCaption(canvas, row, x + 18, x + width - 18, top, 'center', node.node.style?.background);
       else canvas.text(row.text, x + width / 2, top, inside(node.node) ? 15 : undefined);
-      top += measuredCondition ? row.height ?? LINE_HEIGHT : LINE_HEIGHT;
+      top += measuredCaption ? row.height ?? LINE_HEIGHT : LINE_HEIGHT;
     }
   }, node.node.link, node);
 }

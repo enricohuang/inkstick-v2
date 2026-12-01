@@ -1,0 +1,23 @@
+{
+  "type": "activity",
+  "title": "Release after a cooling period",
+  "seed": 41,
+  "nodes": [
+    { "id": "start", "kind": "initial" },
+    { "id": "request", "kind": "action", "label": "Request release" },
+    { "id": "pause", "kind": "action", "actionType": "accept-time-event", "label": "Let the seal set\nTwo hours",
+      "headerTextStyle": { "size": 27, "color": "#5d1239" } },
+    { "id": "confirm", "kind": "action", "label": "Confirm pickup" },
+    { "id": "finish", "kind": "final" }
+  ],
+  "edges": [
+    { "from": "start", "to": "request", "kind": "control-flow" },
+    { "from": "request", "to": "pause", "kind": "control-flow" },
+    { "from": "pause", "to": "confirm", "kind": "control-flow", "guard": "ready" },
+    { "from": "confirm", "to": "finish", "kind": "control-flow" }
+  ],
+  "styleRules": [
+    { "selector": { "target": "node-header", "kind": "action" },
+      "style": { "text": { "font": "mono", "size": 23, "color": "#365676" } } }
+  ]
+}
