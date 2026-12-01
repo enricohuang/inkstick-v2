@@ -1,4 +1,6 @@
-# Class font sizes in compact source
+# Font sizes in compact source
+
+## Set Class caption sizes
 
 `skinparam DefaultFontSize 23` sets the default size for Class names,
 members, relationship captions and stereotype captions. The title,
@@ -80,3 +82,17 @@ npm run examples -- state-default-font-size
 ```
 
 [Runnable State caption sizes](../examples/state-default-font-size.ink) · [PlantUML State, Edge Label Style](https://plantuml.com/state-diagram)
+
+## Set Sequence caption sizes
+
+`DefaultFontSize` sets the ordinary size for participants, stereotypes,
+messages, notes, dividers, delays, participant boxes and nested interaction
+frames. Role font settings compete in source order. A stereotype qualifier
+such as `<<Checked>>` narrows the default to matching text. The document
+title and the outer `mainframe` keep their own sizes.
+
+```sh
+npm run examples -- sequence-default-font-size
+```
+
+[Runnable Sequence caption sizes](../examples/sequence-default-font-size.ink) · [PlantUML Sequence, Mainframe](https://plantuml.com/sequence-diagram)

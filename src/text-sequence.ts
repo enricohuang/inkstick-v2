@@ -1827,7 +1827,8 @@ function readSequence(lines: readonly string[], mode: 'direct' | 'operand' | 'di
       if (label.delimiters !== undefined) sourceMap[path + '.delimiters'] = at;
     }
   }
-  if (!pageStyles.error) pageStyles.finishParticipantTypography(nodes, view?.stereotypes !== false);
+  if (!pageStyles.error) pageStyles.finishParticipantTypography(nodes, view?.stereotypes !== false, events,
+    boxes.some(box => box.caption.text && box.members.size && box.style?.text?.size === undefined));
   for (const frame of frames) if (frame.kind === 'fragment') endOperandExecutions(frame);
   if (sourceMap.executionOrder) sourceWarnings.unshift(displayExecutionWarning(lines, sourceMap.executionOrder));
   const warnings = sourceWarnings.flatMap(warning => {

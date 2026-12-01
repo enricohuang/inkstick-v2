@@ -129,6 +129,8 @@ const legacyClassSizeName = 'class(?:attribute|stereotype)?fontsize';
 const legacyClassSizeKey = new RegExp(`^${legacyClassSizeName}$`);
 const flatLegacyClassSize = new RegExp(String.raw`^skinparam(?:locked)?\s+(${legacyClassSizeName})(?:<<([^<>]+)>>)?(?:\s+(.*))?$`, 'id');
 const workflowDefaultSizeParts = ['node-header', 'node-member', 'node-stereotype', 'edge', 'note'] as const;
+const sequenceDefaultSizeParts = ['participant', 'participant-stereotype', 'message', 'note', 'reference-label',
+  'reference-header', 'divider', 'delay', 'frame-header', 'frame-label', 'operand', 'box'] as const;
 type GraphSizeFamily = 'class' | 'object' | 'package' | 'component' | 'deployment' | 'use-case' | 'state';
 type SwimlaneSizingKey = 'swimlanewidth' | 'swimlanewraptitlewidth';
 type SwimlaneSizingValue = { value: string; at: SourceLocation; qualified: boolean };
@@ -314,6 +316,7 @@ export class TextPageStyles {
   private timingRulerVisible = false;
   private readonly overflowingFontSizes = new Map<SourceLocation, StyleRule[]>();
   private workflowDefaultSizeRule?: StyleRule;
+  private readonly sequenceDefaultSizeErrors = new Set<SourceLocation>();
   private readonly classifierDefaultSizes: { origin: SourceLocation; rawOverflow: boolean }[] = [];
   private readonly graphSizeErrors = new Set<SourceLocation>();
   private graphEdges: readonly DiagramEdge[] = [];
@@ -758,7 +761,7 @@ export class TextPageStyles {
         { ...location, column: location.column + captionFont.indices![3]![0] }, stereotype);
       return true;
     }
-    const defaultSize = (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize) && flatDefaultSize.exec(statement);
+    const defaultSize = (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize || this.options.sequence) && flatDefaultSize.exec(statement);
     if (defaultSize) {
       const [, stereotype, value] = defaultSize;
       if (value === undefined) this.error = this.missingFont(location);
@@ -1661,7 +1664,7 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && legacyCaptionFontKey.test(key)) {
         this.assignLegacyCaptionFont(key, value, origin, at, group.stereotype ?? property[2]);
-      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize)) {
+      } else if (!role && key === 'defaultfontsize' && (this.options.workflowMargin || this.options.classicActivity || this.options.graphFontSize || this.options.sequence)) {
         this.assignDefaultSize(value, origin, at, group.stereotype ?? property[2]);
       } else if (!role && this.options.graphFontSize === 'class' && legacyClassSizeKey.test(key)) {
         this.assignClassRoleSize(key, value, origin, at, group.stereotype ?? property[2]);
@@ -3739,6 +3742,10 @@ export class TextPageStyles {
   }
 
   private assignDefaultSize(value: string, origin: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
+    if (this.options.sequence) {
+      this.assignSequenceDefaultSize(value, origin, valueLocation, stereotype);
+      return;
+    }
     const diagram = this.options.graphFontSize;
     if (!diagram) {
       this.assignWorkflowDefaultSize(value, origin, valueLocation, stereotype);
@@ -3777,6 +3784,25 @@ export class TextPageStyles {
     }
     if (!parsed.overflow) return;
     this.graphSizeErrors.add(origin);
+    this.overflowingFontSizes.set(origin, rules);
+  }
+
+  /** PlantUML Skinparam, “Font color, name and size”, and Sequence,
+   * “Mainframe”. In 1.2026.8 the legacy size reaches the interaction
+   * body. Document annotations and the outer mainframe have their own
+   * caption sizes, even when the compact body contains a nested frame.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/sequence-diagram */
+  private assignSequenceDefaultSize(value: string, origin: SourceLocation, valueLocation: SourceLocation, stereotype?: string): void {
+    const { text, overflow } = this.readLegacyConsumerTypography('fontsize', value, origin)!;
+    const scope = { cascade: 'source-order' as const, diagram: 'sequence' as const,
+      ...(stereotype !== undefined && { stereotype, stereotypeCase: 'insensitive' as const }) };
+    const rules = sequenceDefaultSizeParts.map(target => this.recordRoleStyle({
+      selector: { target, ...scope, ...((target === 'frame-header' || target === 'frame-label') && { excludeKinds: ['mainframe'] }) },
+      style: { text },
+    } as StyleRule, origin, valueLocation));
+    if (!overflow) return;
+    this.sequenceDefaultSizeErrors.add(origin);
     this.overflowingFontSizes.set(origin, rules);
   }
 
@@ -3928,7 +3954,8 @@ export class TextPageStyles {
     }
   }
 
-  finishParticipantTypography(participants: readonly Participant[], showStereotypes: boolean): void {
+  finishParticipantTypography(participants: readonly Participant[], showStereotypes: boolean,
+    events: readonly SequenceEventInput[], titledBoxes: boolean): void {
     const participantRules = this.rules.filter(rule => participantFontTarget(rule.selector.target));
     if (!participantRules.length) return;
     const subjects = participants.map(participant => ({ participant,
@@ -3951,14 +3978,58 @@ export class TextPageStyles {
       const stereotype = matched.filter(rule => rule.selector.target === 'participant-stereotype').at(-1) ?? header;
       if (stereotype) active.add(stereotype);
     }
+    if (this.sequenceDefaultSizeErrors.size) this.selectSequenceBodyFontSizes(events, titledBoxes, candidates, active);
     for (const [location, rules] of overflow) {
       if (rules.some(rule => active.has(rule))) {
         this.error = this.syntax('FontSize digits exceed the native signed 32-bit integer range.', location,
-          'Use digits whose concatenated value is at most 2147483647.');
+          this.sequenceDefaultSizeErrors.has(location)
+            ? 'Use digits whose concatenated value is at most 2147483647; signs, decimal points and units are removed before this check.'
+            : 'Use digits whose concatenated value is at most 2147483647.');
         return;
       }
       this.warning('This overflowing FontSize is unused or replaced before a matching text surface consumes it.', location);
     }
+  }
+
+  private selectSequenceBodyFontSizes(events: readonly SequenceEventInput[], titledBoxes: boolean,
+    candidates: readonly StyleRule[], active: Set<StyleRule>): void {
+    const read = (target: StyleSelector['target'], subject: Parameters<typeof matchingStyleRules>[1] = {}) => {
+      const matches = candidates.filter(rule => rule.selector.target === target);
+      const winning = matchingStyleRules(matches, subject).at(-1);
+      if (winning) active.add(winning);
+    };
+    if (titledBoxes) read('box');
+    const visit = (rows: readonly SequenceEventInput[]) => {
+      for (const row of rows) {
+        if (row.type === 'message') {
+          if (row.label && row.style?.text?.size === undefined && !row.style?.hidden)
+            read('message', { id: row.id, kind: row.kind ?? 'sync', stereotypes: row.styleClasses, styleClasses: row.styleClasses });
+        } else if (row.type === 'note') {
+          if (row.label && row.style?.text?.size === undefined)
+            read('note', { noteShape: row.shape ?? 'folded', stereotypes: row.styleClasses, styleClasses: row.styleClasses });
+        } else if (row.type === 'reference') {
+          if (row.style?.text?.size !== undefined) continue;
+          if (row.headerStyle?.text?.size === undefined) read('reference-header');
+          if (row.label && row.labelTextStyle?.size === undefined) read('reference-label');
+        } else if (row.type === 'divider' || row.type === 'delay' || row.type === 'section') {
+          if (row.label && row.style?.text?.size === undefined)
+            read(row.type === 'section' ? 'operand' : row.type, row.type === 'section' ? { kind: 'section' } : {});
+        } else if (row.type === 'group' || row.type === 'fragment') {
+          const subject = { kind: row.type === 'group' ? 'group' : row.operator,
+            notation: row.type === 'group' && row.notation ? row.notation : 'interaction-frame' } as const;
+          if (row.style?.text?.size === undefined) {
+            if (row.headerStyle?.text?.size === undefined) read('frame-header', subject);
+            if (row.label && row.labelTextStyle?.size === undefined) read('frame-label', subject);
+          }
+          if (row.type === 'group') visit(row.events);
+          else for (const operand of row.operands) {
+            if (operand.guard && operand.style?.text?.size === undefined) read('operand', subject);
+            visit(operand.events);
+          }
+        }
+      }
+    };
+    visit(events);
   }
 
   private fontSizeRules(type: DiagramType): StyleRule[] {
