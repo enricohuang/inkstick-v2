@@ -1,4 +1,6 @@
-import { componentStyles, styleTargets, timingModes, type MemberPresentation } from './model.js';
+import { componentStyles, styleTargets, timingModes, VisibilitySchema, type MemberPresentation } from './model.js';
+import { classifierNotations } from './classifier-notations.js';
+import { classifierSymbols, nodeNotations } from './classifier-symbols.js';
 import { preprocessingCapabilities } from './preprocess/index.js';
 import { boundaryPortOwnerShapes } from './registry.js';
 import { sourceLanguage, textDiagramTypes } from './source-language.js';
@@ -111,6 +113,42 @@ export const textCapabilities = Object.freeze({
     canonical: 'Use the same presentation fields on member rows, bodyPresentations and literal compartments. Object slots keep their identity. Their glyphs and per-visibility filters can use different roles.',
     source: 'Lowercase {method} takes priority over {field}. Other kind-marker casing leaves parentheses-based inference active and emits a located warning. Escaped visibility signs stay in the caption.',
     reference: 'docs/member-presentation.md',
+  },
+  classifierNotations: {
+    values: classifierNotations,
+    field: 'classifierNotation',
+    semantics: 'Annotation and Protocol use Interface identity. Other language boxes use Class identity. Source selectors retain notation identity. An explicit spot can override the derived mark. Entity bodies select the Class reader; bare entity can declare a Sequence participant.',
+    reference: 'docs/classifier-notations.md',
+  },
+  classifierSymbols: {
+    values: classifierSymbols,
+    field: 'classifierSymbol',
+    nodeKinds: { circle: 'interface (provided-interface in component views)', diamond: 'association' },
+    styleNotations: nodeNotations,
+    semantics: 'A named circle keeps its Interface identity and authored relationship markers. An association diamond is an unlabeled junction with independent spokes. A dotted box-to-junction link can bind the AssociationClass view. Anonymous stems have their own interface occurrences.',
+    reference: 'docs/classifier-symbols.md',
+  },
+  classifierVisibility: {
+    values: VisibilitySchema.options,
+    field: 'visibility',
+    prefixes: ['+', '-', '#', '~'],
+    semantics: 'A prefix before a boxed declaration supplies classifier visibility and a measured heading glyph. Members keep independently authored visibility. Compact symbols diagnose prefixes that have no visible effect.',
+    reference: 'docs/classifier-visibility.md',
+  },
+  genericViews: {
+    values: ['box', 'inline'],
+    canonical: 'Graph templateDisplay supplies the default. A node can override it and preserve authored signature punctuation in templateCaption alongside templateParameters.',
+    source: 'The final unqualified skinparam genericDisplay selects inline captions with old and boxed captions with new. Root blocks also work. Unknown or quoted spellings select the boxed fallback with a diagnostic.',
+    targets: 'Quoted clause targets are display names. Refer to a declared generic classifier by its alias.',
+    layout: 'Both drawing styles measure signatures and preserve semantic ends, member rows and attachments.',
+    reference: 'docs/generic-classifier-captions.md',
+  },
+  classifierSizing: {
+    fields: ['style.minimumWidth', 'layoutOptions.uniformClassifierWidth'],
+    source: 'Use skinparam minClassWidth or scoped MinimumWidth to reserve measured width. The final global sameClassWidth true equalizes boxed type classifier bodies.',
+    canonical: 'Minimum widths are finite and nonnegative. Uniform width includes removed candidates and leaves ordinary Object views, maps and compact symbols on independent widths. Template overhang and connector receptions stay measured.',
+    reference: 'docs/graph-layout-options.md#share-measured-classifier-body-widths',
+    evidence: 'examples/source-uniform-classifier-width.ink',
   },
   anonymousInterfaces: {
     fields: ['interfaceNotation', 'labelPresentation'],

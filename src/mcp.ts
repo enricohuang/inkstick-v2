@@ -325,6 +325,11 @@ export function createDiagramServer(options: DiagramServerOptions = {}): McpServ
       },
       graphNotation: umlVersion ? selectedGraph : notation,
       graph: {
+        classifierNotation: textCapabilities.classifierNotations,
+        classifierSymbol: textCapabilities.classifierSymbols,
+        classifierVisibility: textCapabilities.classifierVisibility,
+        genericViews: textCapabilities.genericViews,
+        classifierSizing: textCapabilities.classifierSizing,
         memberFields: ['name', 'type', 'visibility', 'mandatory', 'static', 'abstract', 'value', 'parameters', 'multiplicity',
           'display', 'literalPrefix', 'filterAsField', 'displayKind', 'textStyle', 'visibilityIconStyle', 'mandatoryIconStyle',
           'link'] as const satisfies readonly (keyof Exclude<Member, string>)[],

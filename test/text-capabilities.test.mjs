@@ -4,7 +4,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { compileText, MemberPresentationSchema, MemberSchema, parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
+import { classifierNotations, classifierSymbols, compileText, MemberPresentationSchema, MemberSchema, nodeNotations, parseText, sourceLanguage, textCapabilities, textDiagramTypes } from '@inkstick/core';
 
 const entry = fileURLToPath(new URL('../dist/mcp-cli.js', import.meta.url));
 const client = new Client({ name: 'text-capability-inventory', version: '1.0.0' });
@@ -101,4 +101,37 @@ test('anonymous Class interface discovery reports runnable stems in SDK and live
       assert.deepEqual(model.edges[0].labelPresentation, { visibility: 'public' });
     }
   }
+});
+
+test('classifier view descriptors match the SDK vocabulary and live MCP graph discovery', async () => {
+  const topics = {
+    classifierNotations: 'classifierNotation', classifierSymbols: 'classifierSymbol', classifierVisibility: 'classifierVisibility',
+    genericViews: 'genericViews', classifierSizing: 'classifierSizing',
+  };
+  assert.equal(textCapabilities.classifierNotations.values, classifierNotations);
+  assert.equal(textCapabilities.classifierSymbols.values, classifierSymbols);
+  assert.equal(textCapabilities.classifierSymbols.styleNotations, nodeNotations);
+  for (const capability of Object.keys(topics)) {
+    const { reference, evidence } = textCapabilities[capability];
+    await access(new URL('../' + reference, import.meta.url));
+    if (evidence) await access(new URL('../' + evidence, import.meta.url));
+  }
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { graph, text } = (await notations({ umlVersion })).structuredContent;
+    for (const [source, canonical] of Object.entries(topics)) {
+      assert.deepEqual(text[source], textCapabilities[source]);
+      assert.deepEqual(graph[canonical], textCapabilities[source]);
+    }
+  }
+  for (const [index, prefix] of textCapabilities.classifierVisibility.prefixes.entries()) {
+    const model = parseText(`${prefix}class Parcel`);
+    assert.equal(model.nodes[0].visibility, textCapabilities.classifierVisibility.values[index]);
+  }
+  const model = parseText('skinparam genericDisplay old\nskinparam minClassWidth 205\nclass Parcel<T>\nprotocol Recorder\ncircle Reader\ndiamond Exchange');
+  assert.equal(model.templateDisplay, 'inline');
+  assert.deepEqual(model.nodes[0].templateParameters, ['T']);
+  assert.ok(model.styleRules.some(rule => rule.selector.target === 'node' && rule.style.minimumWidth === 205));
+  assert.equal(model.nodes[1].classifierNotation, 'protocol');
+  assert.equal(model.nodes[1].kind, 'interface');
+  assert.deepEqual(model.nodes.slice(2).map(node => node.classifierSymbol), classifierSymbols);
 });
