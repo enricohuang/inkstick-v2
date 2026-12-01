@@ -2,6 +2,10 @@
 
 Inkstick is a TypeScript toolkit for authoring UML diagrams.
 
+<img src="docs/previews/class.png" alt="Class diagram showing Article as a specialization of Entry" width="240">
+
+[Browse rendered examples](docs/examples.md) with runnable text and JSON sources.
+
 ## Development
 
 Use Node.js 22 or later.
@@ -96,6 +100,8 @@ Use [compact Object text](examples/object.ink) or JSON with the renderer.
 node dist/cli.js render examples/object.ink -o output/object.svg
 ```
 
+[Object preview](docs/examples.md#object)
+
 ## Package diagrams
 
 Use a parent ID to place classes and packages inside a measured package frame.
@@ -105,6 +111,8 @@ scopes. A [JSON example](examples/package-diagram.json) is also available.
 ```sh
 node dist/cli.js render examples/package.ink -o output/package.svg
 ```
+
+[Package preview](docs/examples.md#package)
 
 ## Component diagrams
 
@@ -116,6 +124,8 @@ uses named ball and socket symbols for the provided and required interfaces.
 npm run examples -- component component-interfaces
 ```
 
+[Component preview](docs/examples.md#component) · [Provided and required interfaces](docs/examples.md#component-interfaces)
+
 ## Composite Structure and Deployment
 
 The [port example](examples/composite-ports.json) connects a public port to a
@@ -126,6 +136,8 @@ between devices.
 ```sh
 npm run examples -- composite-ports deployment
 ```
+
+[Composite Structure preview](docs/examples.md#composite-structure) · [Deployment preview](docs/examples.md#deployment)
 
 ## UML editions
 
@@ -151,6 +163,8 @@ verification and may be extended by a help request. The
 npm run examples -- use-case use-case-text
 ```
 
+[Use Case preview](docs/examples.md#use-case)
+
 ## Sequence diagrams
 
 [Sequence JSON](examples/sequence.json) records the participants and ordered
@@ -167,6 +181,8 @@ or JSON to standalone SVG.
 ```sh
 node dist/cli.js render examples/sequence.ink -o output/sequence.svg
 ```
+
+<img src="docs/previews/sequence.png" alt="Sequence diagram showing Reader sending lookup to Library and Library replying found" width="440">
 
 Render compact examples of [nested branches](examples/sequence-branches.ink),
 [a paged reference frame](examples/sequence-references.ink), and
@@ -201,6 +217,8 @@ roles for a stereotype definition.
 npm run examples -- profile
 ```
 
+[Activity preview](docs/examples.md#activity) · [State preview](docs/examples.md#state) · [Interaction Overview preview](docs/examples.md#interaction-overview) · [Communication preview](docs/examples.md#communication) · [Timing preview](docs/examples.md#timing) · [Profile preview](docs/examples.md#profile)
+
 ## PNG output
 
 Render a diagram as PNG by choosing a `.png` output path.
@@ -219,6 +237,8 @@ Select the Excalidraw renderer for the same diagram model.
 ```sh
 node dist/cli.js render examples/class.ink --renderer excalidraw -o output/class-excalidraw.svg
 ```
+
+<img src="docs/previews/class-excalidraw.png" alt="Excalidraw-style Class diagram showing Article as a specialization of Entry" width="240">
 
 Use `{ renderer: 'excalidraw' }` with `renderSvg` or `renderPng` in the SDK.
 Export the measured scene as an editable `.excalidraw` file with
