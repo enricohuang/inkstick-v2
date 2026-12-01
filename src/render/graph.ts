@@ -323,9 +323,9 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
     if (packageFrameHidden(node)) return { node, width: 1, height: 1, header: [], headerHeight: 0, compartments: [] };
     if (node.kind === 'association') return measureAssociationHub(node, text);
     if (node.kind === 'note') return measureGraphNote(node, text, diagram.stereotypeDelimiters);
-    if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
-      text.terminal ? undefined : classifierTextStyles(node, diagramRules));
     const view = diagram.viewRules && classifierView(node, diagram.viewRules, projection.unlinkedAtRule);
+    if (node.descriptionShape) return measureDescriptionStencil(node, node.descriptionShape, text, diagram.stereotypeDelimiters,
+      text.terminal ? undefined : classifierTextStyles(node, diagramRules), node.kind !== 'package' || view?.stereotype !== false);
     const label = node.label ?? node.id;
     const templateDisplay = node.templateDisplay ?? diagram.templateDisplay;
     const suffix = node.templateParameters && templateDisplay === 'inline' ? '<' + templateCaption(node) + '>' : '';

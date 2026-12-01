@@ -822,6 +822,8 @@ stencils with the same ownership and Dependency ends. Set
 `style.packageFrame: false` to omit the frame and its caption while
 keeping its children and measured connection bounds.
 [Package views](package-stencil-views.md)
+In compact source, use a single shape label such as `<<Folder>>`
+to choose the Package stencil and hide that label’s caption.
 
 Component, Deployment and Use Case compact source also accept named
 outer heads. A bare `-->` in Component and Deployment source gives a

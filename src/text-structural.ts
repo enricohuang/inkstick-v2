@@ -34,6 +34,7 @@ import { readRelationshipPaint } from './text-relationship-paint.js';
 import { readLinkStyleClasses, type LinkClassIssue, type LinkStyleClasses } from './text-link-style-classes.js';
 import { lowerLinkStyleSnapshots } from './text-link-style-snapshots.js';
 import { assignStructuralEndCaption, endCaptionPattern, mapStructuralDisplay, readStructuralEndCaption, type StructuralEndCaption } from './text-structural-ends.js';
+import { packageShapeLabel } from './text-package-shape-label.js';
 import { applyComponentStyle, readComponentStyle, type ComponentStyleRule } from './text-component-style.js';
 import { boxedClassifierKinds, containerKinds, isStateFrame, umlPortOwners } from './registry.js';
 import { isBusinessUseCaseEndpoint, readUseCaseDeclaration, useCaseCaption, useCaseDescriptionShape, useCaseEndpoint, useCaseEndpointKind, useCaseRelation } from './text-use-case.js';
@@ -371,8 +372,8 @@ function structuralDeclaration(value: string, linked = false, literalDots = fals
   // PlantUML Deployment “Appendix: Test of stereotype with style on all element”.
   // https://plantuml.com/deployment-diagram
   const stencil = isSequenceStencil(boxStencilName(kind));
-  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond', 'state'].includes(kind)
-    ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || stencil && kind !== 'entity') : undefined;
+  const labels = stencil || sourceClassifierNotation(kind) || ['class', 'object', 'interface', 'enum', 'datatype', 'diamond', 'state', 'package'].includes(kind)
+    ? readClassifierLabels(metadata.text, annotationsEnd, kind === 'object' || kind === 'package' || stencil && kind !== 'entity') : undefined;
   if (labels?.issue) return { issue: labels.issue };
   const end = labels?.end ?? annotationsEnd;
   const ignoredDiamondPaint = kind === 'diamond' ? /^\s*#\S+(?:\s+##\S+)?/.exec(metadata.text.slice(end))?.[0] : undefined;
@@ -951,6 +952,8 @@ export function compileStructural(lines: readonly string[], type: StructuralText
   const flatPackages: { index: number; location: SourceLocation }[] = [];
   const diagnostics: Diagnostic[] = [];
   const componentStyles: ComponentStyleRule[] = [];
+  const packageShapes = new Map<DiagramNode, { value: NonNullable<ReturnType<typeof packageShapeLabel>>['value'];
+    at: SourceLocation; hideCaption: boolean }>();
   const expanded = new Set<number>();
   const ids = new Map<string, number>();
   let envelope: 'none' | 'open' | 'closed' = 'none';
@@ -2528,8 +2531,19 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       }
       if (!diamondDeclaration && !stateOnlyMarker && labels && (labels.groups.length || labels.spot)) {
         const node = nodes[index]!;
-        classifierLabels.set(node, { labels, location });
-        applyClassifierLabels(node, index, labels, location, sourceMap);
+        const shape = kind === 'package' ? packageShapeLabel(labels) : undefined;
+        const previous = classifierLabels.get(node);
+        // A reopened Package keeps a prior ordinary caption when a
+        // later label selects just its stencil. A different named
+        // stencil replaces the prior stencil and its consumed label.
+        const retainCaption = Boolean(shape && previous && !packageShapeLabel(previous.labels));
+        if (shape) packageShapes.set(node, { value: shape.value,
+          at: { ...location, column: location.column + shape.offset }, hideCaption: !retainCaption });
+        else if (packageShapes.has(node)) packageShapes.get(node)!.hideCaption = false;
+        if (!retainCaption) {
+          classifierLabels.set(node, { labels, location });
+          applyClassifierLabels(node, index, labels, location, sourceMap);
+        }
         if (stencil && isSequenceStencil(stencil) && node.stereotype !== undefined && labels.firstContent !== undefined)
           sourceMap[`nodes.${index}.stereotype`] = { ...location, column: location.column + labels.firstContent };
       }
@@ -3585,6 +3599,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
     resolvePortView, namedPackageScope && !mixingDirective ? namespaceSeparator : undefined);
   diagnostics.push(...graphViews.diagnostics);
   if (graphViews.diagnostics.some(row => row.severity === 'error')) return { ok: false, diagnostics };
+  for (const [index, node] of orderedNodes.entries()) {
+    const shape = packageShapes.get(node);
+    if (node.kind !== 'package' || !shape) continue;
+    node.style = { ...node.style, packageStyle: shape.value };
+    sourceMap[`nodes.${index}.style.packageStyle`] = shape.at;
+    if (shape.hideCaption) {
+      sourceMap[`viewRules.${graphViews.rules.length}`] = shape.at;
+      graphViews.rules.push({ action: 'hide', area: 'stereotype', selector: { kind: 'id', value: node.id } });
+    }
+  }
   for (const [id, at] of stateLabelHides) {
     sourceMap[`viewRules.${graphViews.rules.length}`] = at;
     graphViews.rules.push({ action: 'hide', area: 'stereotype', selector: { kind: 'id', value: id } });

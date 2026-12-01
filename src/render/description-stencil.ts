@@ -19,7 +19,7 @@ const proseInset = (shape: DescriptionShape) => isOval(shape) || ['action', 'clo
 
 export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionShape, text: TextMetrics,
   delimiters: GraphDiagram['stereotypeDelimiters'],
-  typography?: Record<'node-header' | 'node-stereotype', TextStyle | undefined>) {
+  typography?: Record<'node-header' | 'node-stereotype', TextStyle | undefined>, showStereotypes = true) {
   const style = componentView(node);
   const external = descriptionShapeDefinitions[shape].externalLabel;
   const tallHeader = ['artifact', 'database', 'folder', 'node', 'package'].includes(shape)
@@ -34,7 +34,7 @@ export function measureDescriptionStencil(node: DiagramNode, shape: DescriptionS
     : measureCaptionRows(value, 280, text).map(row => ({ ...row, underline: false }));
   const stereotypeText = typography?.['node-stereotype'];
   const header = [
-    ...nodeStereotypeLabels(node, delimiters).flatMap(label => rows(label, stereotypeText, stereotypeText?.italic ?? true)),
+    ...(showStereotypes ? nodeStereotypeLabels(node, delimiters) : []).flatMap(label => rows(label, stereotypeText, stereotypeText?.italic ?? true)),
     ...rows(node.label ?? node.id, typography?.['node-header']),
     ...node.constraints.flatMap(value => rows(`{${value}}`)),
   ];

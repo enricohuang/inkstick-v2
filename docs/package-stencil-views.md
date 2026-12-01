@@ -42,3 +42,17 @@ npm run examples -- source-package-style-capture
 ```
 
 [Capture a Package style before a multiline scope](../examples/source-package-style-capture.ink) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)
+
+## Choose a stencil with a single label
+
+A Package label such as `<<Folder>>` selects that stencil and hides
+its own caption. The label remains in canonical JSON. With several
+labels, each caption stays visible and the Package uses its default
+stencil. A reopened Package can add a stencil choice and keep its
+earlier ordinary stereotype caption.
+
+```sh
+npm run examples -- source-package-shape-labels
+```
+
+[Tool library stencil and label choices](../examples/source-package-shape-labels.ink) · [PlantUML Class, Packages style](https://plantuml.com/class-diagram)
