@@ -27,6 +27,7 @@ import { DiagramError, type Diagnostic } from '../diagnostics.js';
 import { locatedLayoutDiagnostics } from '../authoring-context.js';
 import { createSmetanaLayout } from './smetana-layout.js';
 import { layoutMeasuredScopes } from './measured-scopes.js';
+import { associationTetherRanks, fitAssociationTetherRanks } from './association-tether-layout.js';
 import { layoutMeasuredGraphviz } from './graphviz-measured-layout.js';
 import { graphMinimumSpacing } from './graph-spacing.js';
 import { graphViewEdgeHidden, projectGraphView, type GraphView } from '../graph-view.js';
@@ -689,9 +690,14 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   const affinityUnits = groupMeasuredAffinities(root, diagram.layoutGroups, ids, noteUnits);
   const conditionalUnits = groupConditionalPredicates(root, diagram, ids);
   const measuredUnits = noteUnits.size > 0 || affinityUnits.size > 0 || conditionalUnits.wrappers.size > 0;
-  const result = await layoutOvalScopes(root, ovalScopes, measuredUnits || scoped && measured
-    ? node => layoutMeasuredScopes(node, measuredUnits ? async scope =>
-      packVerticalConditionalRows(scope, conditionalUnits) ?? packGraphNoteScope(scope, noteUnits, layoutUnits) : layoutUnits)
+  const tetherRanks = associationTetherRanks(diagram, root, ids);
+  const measureScope = async (scope: ElkNode) => {
+    const layout = packVerticalConditionalRows(scope, conditionalUnits) ?? await packGraphNoteScope(scope, noteUnits, layoutUnits);
+    const requests = tetherRanks.get(scope.id);
+    return requests ? fitAssociationTetherRanks(layout, requests, diagram.spacing) : layout;
+  };
+  const result = await layoutOvalScopes(root, ovalScopes, measuredUnits || tetherRanks.size || scoped && measured
+    ? node => layoutMeasuredScopes(node, measuredUnits || tetherRanks.size ? measureScope : layoutUnits)
     : layoutUnits);
   const positions = new Map<string, { box: ElkNode; point: Point; depth: number }>();
   const routes = new Map<string, { edge: ElkExtendedEdge; scope: Point }>();
@@ -776,7 +782,7 @@ async function placeGraphGeometry(projection: GraphView, flow: ReturnType<typeof
   // https://plantuml.com/layout-engines
   for (const [edgeIndex, placed] of edges.entries()) {
     const edge = placed.edge;
-    const independentAttachment = edge.associationAttachment?.rankConstraint === false;
+    const independentAttachment = edge.associationAttachment?.rankConstraint === false || edge.associationAttachment?.layout !== undefined;
     if (!independentAttachment && !independent.has(edgeIndex)) continue;
     const box = associationBox(edge);
     const classifier = box && nodeIndex.get(box);

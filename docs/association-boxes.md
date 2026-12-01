@@ -47,6 +47,17 @@ tether between two packages.
 
 [Independent rank example](../examples/association-tether-rank.json) · [PlantUML Layout Engines and Options, norank](https://plantuml.com/layout-engines)
 
+Set `associationAttachment.layout.direction` to place the attached box
+relative to the relationship's endpoints. Separate packages move as
+measured units. Larger `length` values reserve more space, and an
+explicit `strong` priority takes precedence over a conflicting
+`normal` hint. The tether meets the same measured relationship path.
+When `rankConstraint` is false, the renderer ignores these placement
+hints. Run `npm run examples -- association-tether-layout` to put the
+archive package left of the intake package.
+
+[Directional attachment example](../examples/association-tether-layout.json)
+
 In compact Class or Object source, declare both endpoints, then write
 `(Sender, Receiver) .. Box` with a space before the tether. An optional
 colon caption labels the tether. Use dots for dashed ink or hyphens for

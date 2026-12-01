@@ -2174,6 +2174,36 @@
                   "rankConstraint": {
                     "type": "boolean",
                     "const": false
+                  },
+                  "layout": {
+                    "type": "object",
+                    "properties": {
+                      "direction": {
+                        "type": "string",
+                        "enum": [
+                          "right",
+                          "down",
+                          "left",
+                          "up"
+                        ]
+                      },
+                      "length": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 8000
+                      },
+                      "priority": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "strong"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "direction"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [

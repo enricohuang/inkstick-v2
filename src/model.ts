@@ -366,6 +366,7 @@ export const EdgeSchema = z.strictObject({
     endNotation: AssociationEndNotationSchema.optional(), navigation: z.enum(navigationDirections).optional(),
     interfaces: InterfaceSymbolsSchema.optional(),
     rankConstraint: z.literal(false).optional(),
+    layout: EdgeLayoutSchema.optional(),
   }).optional()
     .describe('A presentation box attached to the path of a structural relationship.'),
   sourceQualifiers: z.array(QualifierSchema).min(1).optional(),

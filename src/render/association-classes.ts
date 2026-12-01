@@ -32,7 +32,8 @@ export function associationClassRoutes(
   const boxes = new Map(nodes.map(node => [node.id, node]));
   for (const [index, edge] of diagram.edges.entries()) {
     const box = associationBox(edge);
-    if (!box || edge.rankConstraint === false || edge.associationAttachment?.rankConstraint === false) continue;
+    if (!box || edge.rankConstraint === false || edge.associationAttachment?.rankConstraint === false ||
+      edge.associationAttachment?.layout) continue;
     const junction = `association-junction-${index}`;
     // UML 2.5.1 §11.5.4. The link must hit the Association path.
     // Route through an invisible junction in the box's scope, then join the two

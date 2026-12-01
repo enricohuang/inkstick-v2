@@ -1,0 +1,20 @@
+{
+  "type": "class",
+  "title": "Parcel archive placement",
+  "direction": "right",
+  "nodes": [
+    { "id": "Intake", "kind": "package" },
+    { "id": "Archive", "kind": "package" },
+    { "id": "Parcel", "kind": "class", "parent": "Intake" },
+    { "id": "Scan", "kind": "class", "parent": "Intake" },
+    { "id": "Receipt", "kind": "class", "parent": "Archive" }
+  ],
+  "edges": [
+    {
+      "from": "Scan", "to": "Parcel", "kind": "association",
+      "associationAttachment": {
+        "node": "Receipt", "label": "archive record", "layout": { "direction": "left", "length": 4, "priority": "strong" }
+      }
+    }
+  ]
+}
