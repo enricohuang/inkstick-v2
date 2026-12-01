@@ -15,11 +15,13 @@ export function readWorkflowContainer(value: string): {
   title: Segment;
   colors: Segment[];
   literalQuote?: number;
+  noticeTitle?: string;
 } | undefined {
   const head = workflowContainerHead.exec(value);
   if (!head) return;
   const shape = head[1]!.toLowerCase() as Shape;
-  const header = value.endsWith('{') ? value.slice(0, -1).trimEnd() : value;
+  const braced = value.endsWith('{');
+  const header = braced ? value.slice(0, -1).trimEnd() : value;
   const colors: Segment[] = [];
   const rest = header.slice(head[0].length).trimStart();
   let start = header.length - rest.length;
@@ -34,12 +36,17 @@ export function readWorkflowContainer(value: string): {
   if (quoted && /^(?:\s*#\S+)?\s*$/.test(label.slice(quoted[0].length))) {
     const color = /#\S+/.exec(label.slice(quoted[0].length));
     if (color) colors.push({ value: color[0], offset: start + quoted[0].length + color.index });
-    return { shape, title: { value: quoted[1]!, offset: start + 1 }, colors };
+    const title = { value: quoted[1]!, offset: start + 1 };
+    // The plain migration text keeps written inline markup and \n escapes.
+    // Quotes and escaped backslashes are the only quote delimiters removed.
+    const noticeTitle = braced ? undefined : title.value.replace(/\\(["\\])/g, '$1');
+    return { shape, title, colors, noticeTitle };
   }
   const trailing = /(?:^|\s)(#\S+)$/d.exec(label);
   if (trailing) colors.push({ value: trailing[1]!, offset: start + trailing.indices![1]![0] });
+  const title = { value: (trailing ? label.slice(0, trailing.index) : label).trimEnd(), offset: start };
   return {
-    shape, title: { value: (trailing ? label.slice(0, trailing.index) : label).trimEnd(), offset: start }, colors,
+    shape, title, colors, noticeTitle: braced ? undefined : title.value,
     ...(label[0] === '"' && { literalQuote: start }),
   };
 }

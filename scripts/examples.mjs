@@ -75,6 +75,7 @@ const exampleEntries = [
   ['source-terminal-branch-paint', 'source-terminal-branch-paint.ink'],
   ['workflow-local-containers', 'workflow-local-containers.json'],
   ['source-local-workflow-containers', 'source-local-workflow-containers.ink'],
+  ['workflow-container-notices', 'workflow-container-notices.ink'],
   ['source-workflow-jumps', 'source-workflow-jumps.ink'],
   ['source-while-review', 'source-while-review.ink'],
   ['source-while-exit-caption', 'source-while-exit-caption.ink'],

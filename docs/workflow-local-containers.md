@@ -47,5 +47,18 @@ stop
 Run `npm run examples -- source-local-workflow-containers` for
 [braced, nested and empty compact scopes](../examples/source-local-workflow-containers.ink).
 
+Modern Activity also accepts a container with an omitted opening brace.
+It adds a migration message to the page while retaining the container
+and its flow. The notice shows the written title as plain text and
+keeps the first occurrence of each identical message. Add the opening
+brace to use the documented spelling. An isolated empty `partition`
+has no executable context and produces no container notice.
+
+```sh
+npm run examples -- workflow-container-notices
+```
+
+[Return desk with braced and bare containers](../examples/workflow-container-notices.ink)
+
 [OMG UML 2.5.1 §§15.6.3.1 and 15.6.4.1 Activity Partitions](https://www.omg.org/spec/UML/2.5.1/PDF)
 · [PlantUML Activity grouping](https://plantuml.com/activity-diagram-beta#772273da3919bcd1)

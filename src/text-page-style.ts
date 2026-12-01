@@ -29,6 +29,7 @@ import { withSourceContext, type Diagnostic, type SourceLocation } from './diagn
 import { hasHyperlinkScheme, supportedHyperlinkTarget, type Hyperlink } from './hyperlinks.js';
 import { BoxSpacingSchema, HyperlinkUnderlineSchema, SvgLinkTargetSchema, VisibilityIconsSchema, VisibilitySchema, actorStyles, packageStyles, participantKinds, timingModes, type PackageStyle, type BackgroundPaint, type BoxSpacing, type ColorMode, type Diagram, type DiagramEdge, type DiagramNode, type DiagramType, type ExportOptions, type FrameStyle, type GraphDiagram, type GraphLayoutOptions, type HyperlinkOptions, type PageStyle, type Participant, type SequenceEventInput, type Style, type StyleRule, type StyleSelector, type SvgExportOptions, type TextStyle, type VisibilityIcons } from './model.js';
 import { reorderIndexedLocations, type SourceMap } from './text-source.js';
+import { sourceNoticeBlocks } from './text-source-notices.js';
 import type { TextDocumentAnnotations } from './text-document-annotations.js';
 import { readSvgWidthPragma, svgSizePragma } from './text-width-pragma.js';
 import { FontNameSchema } from './fonts.js';
@@ -1098,7 +1099,7 @@ export class TextPageStyles {
     } else if (qualified) {
       this.warning('Qualified handwritten skin parameters have no native effect.', at, hint);
     } else {
-      this.recordNotice("Please use '!option handwritten true' to enable handwritten", at);
+      this.recordSourceNotice("Please use '!option handwritten true' to enable handwritten", at);
       this.warning('The legacy handwritten skin parameter displays a native migration notice instead of setting drawing style.', at, hint);
     }
   }
@@ -1113,8 +1114,8 @@ export class TextPageStyles {
   private assignLegacyTextSpacing(key: string, value: string, location: SourceLocation,
     at: SourceLocation, qualified: boolean, direct: boolean): void {
     if (direct && !qualified) {
-      if (key === 'padding') this.recordNotice('Please use CSS style instead of skinparam padding', location);
-      if (key === 'participantpadding') this.recordNotice('Please use CSS style instead of skinparam ParticipantPadding', location);
+      if (key === 'padding') this.recordSourceNotice('Please use CSS style instead of skinparam padding', location);
+      if (key === 'participantpadding') this.recordSourceNotice('Please use CSS style instead of skinparam ParticipantPadding', location);
     }
     if (key !== 'padding' || qualified) {
       this.warning(`Skinparam ${key} has no native box-spacing effect in this scope.`, at,
@@ -1132,24 +1133,8 @@ export class TextPageStyles {
     this.legacyTextPadding = { value: distance ?? 0, at };
   }
 
-  private recordNotice(text: string, at: SourceLocation): void {
+  recordSourceNotice(text: string, at: SourceLocation): void {
     if (!this.sourceNoticeRows.has(text)) this.sourceNoticeRows.set(text, at);
-  }
-
-  private legacyNotices(): Diagram['notices'] {
-    const rows = Array.from(this.sourceNoticeRows);
-    if (!rows.length) return;
-    this.map['notices.0'] = this.map['notices.0.text'] = rows[0]![1];
-    for (const [index, [, at]] of rows.entries()) this.map[`notices.0.text.$display.${index}`] = at;
-    return [{
-      text: rows.map(([text]) => text).join('\n'),
-      alignment: 'left', textAlignment: 'left', textFormat: 'plain',
-      style: {
-        padding: 3, color: '#ffdd88', background: '#ffffcc', fill: 'solid',
-        width: 3, cornerRadius: 2.5, roughness: 0,
-        text: { font: 'mono', size: 10, color: '#000000', padding: 0, bold: false, italic: false },
-      },
-    }];
   }
 
   /** PlantUML Skinparam “Nested” and “Font color, name and size”,
@@ -2093,9 +2078,9 @@ export class TextPageStyles {
     this.finishPackageStyles(this.graphNodes ?? []);
     const withTrace = layoutTrace === undefined ? sizing : { ...sizing,layoutTrace };
     const exportOptions = Object.keys(this.svg).length ? { ...withTrace, svg: { ...sizing?.svg, ...this.svg } } : withTrace;
-    const notices = this.legacyNotices();
+    const notices = sourceNoticeBlocks(this.sourceNoticeRows, this.map);
     return {
-      ...(notices && { notices }),
+      ...(notices.length && { notices }),
       ...(this.theme !== undefined && { theme: this.theme }),
       ...(this.colorMode !== undefined && { colorMode: this.colorMode }),
       ...(this.rules.length && { styleRules: this.rules }),

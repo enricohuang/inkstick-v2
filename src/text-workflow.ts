@@ -174,6 +174,7 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   let selectedLane: string | undefined;
   const laneAliases = new Map<string, { id: string; index: number; location: SourceLocation }>();
   const partitionGroups: NonNullable<GraphInput['partitionGroups']> = [];
+  const containerNotices: { text: string; at: SourceLocation }[] = [];
   let lastVertex: string | undefined;
   const conditionalChains: NonNullable<GraphInput['conditionalChains']> = [];
   const fixedConditionViews = new Set<string>();
@@ -729,6 +730,10 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
     if (scope) {
       const at = (offset: number) => ({ ...location, column: location.column + offset });
       const title = readInlineDisplay(scope.title.value, at(scope.title.offset));
+      if (type === 'activity' && scope.noticeTitle !== undefined) containerNotices.push({
+        text: `You should use a bracket ({) when defining your container '${scope.shape}' ${scope.noticeTitle}`,
+        at: location,
+      });
       // A local boundary only supplies parentage. The same live
       // actions and conditions connect across opening and closing it.
       // UML 2.5.1 §15.6.3.1 describes ActivityPartition membership.
@@ -1174,6 +1179,14 @@ export function compileWorkflow(lines: readonly string[], type: WorkflowFamily):
   const headLimit = pageStyles.finishGraphHeadPaint(type, edges);
   if (headLimit) return { ok: false, diagnostics: [...pageStyles.diagnostics, headLimit] };
   const exportOptions = sizing.finish();
+  // PlantUML Activity, “Grouping” and “Partition”. The missing-opening-
+  // brace notice is a modern reader effect. Bare partition-only source
+  // can still declare a view but has no executable Activity context.
+  // Observed in PlantUML MIT 1.2026.8.
+  // https://plantuml.com/activity-diagram-beta#772273da3919bcd1
+  if (laneAliases.size || flowView.flowAnchors?.length || nodes.some(node => node.kind !== 'swimlane')) {
+    for (const { text, at } of containerNotices) pageStyles.recordSourceNotice(text, at);
+  }
   const documentStyle = pageStyles.finish(type, annotations.fields, exportOptions, laneAliases.size > 0, nodes);
   const conditionViews = pageStyles.workflowConditionViews;
   const chained = new Set(conditionalChains.flatMap(chain => chain.decisions));
