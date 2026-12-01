@@ -638,6 +638,8 @@ measured callout to one destination and preserve separate inline links.
 typography, scoped styles and clickable heading text.
 [Timing signal paint](timing-signal-paint.md) controls shared strokes
 and ribbon faces, with an override on an individual sample.
+[Timing signal captions](timing-signal-captions.md) measure value labels
+with shared typography and per-sample ribbon captions.
 [Canonical Timing note styles](timing-note-styles.md) apply scoped text
 and folded callout paint while retaining the authored attachment.
 [Timing message paint and links](timing-message-style.md) apply shared

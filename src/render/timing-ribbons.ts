@@ -1,18 +1,21 @@
-import type { FrameStyle, TimingTrack, TimingValue } from '../model.js';
+import type { FrameStyle, Style, TimingTrack, TimingValue } from '../model.js';
 import { mergeStyles } from '../style-merge.js';
 import { timingIntervals, timingValueAt, timingValueLabel, type TimingInterval } from '../timing.js';
 import type { DrawingSurface } from './canvas.js';
+import { drawStyledCaption } from './styled-caption.js';
 import { escapeXml, wrapMeasured, type TextMetrics } from './text.js';
+import { measureTimingCaption, timingValueText, type TimingMeasuredCaption } from './timing-caption.js';
 
 type RibbonMode = Extract<TimingTrack['mode'], 'concise' | 'rectangle'>;
-interface RibbonValue { state: TimingValue; width: number; style?: FrameStyle; }
+interface RibbonValue { state: TimingValue; width: number; style?: Style; }
 const ribbonLineHeight = 18;
 interface RibbonCell {
   state: TimingValue;
   x: number;
   width: number;
   lines: string[];
-  style?: FrameStyle;
+  style?: Style;
+  caption?: TimingMeasuredCaption;
   prelude?: true;
   terminal?: true;
   instant?: number;
@@ -42,19 +45,25 @@ export function planTimingRibbon(track: TimingTrack, duration: number, start: nu
 ): TimingRibbonPlan | undefined {
   if (track.mode !== 'concise' && track.mode !== 'rectangle') return undefined;
   const label = (state: TimingValue) => timingValueLabel(state, track);
-  const labelWidth = (state: TimingValue) => Math.min(260,
-    Math.max(0, ...label(state).split(/\r\n?|\n/).map(line => text.measure(line, 14))) + 32);
+  const labelWidth = (state: TimingValue, local?: Style) => {
+    const value = label(state);
+    const style = text.terminal ? undefined : timingValueText(track, local);
+    const width = style ? measureTimingCaption(value, 228, text, style).width
+      : Math.max(0, ...value.split(/\r\n?|\n/).map(line => text.measure(line, 14)));
+    return Math.min(260, width + 32);
+  };
   const intervals = timingIntervals(track, duration, start);
   const automaticWidth = intervals.reduce((width, interval) => label(interval.state)
-    ? Math.max(width, labelWidth(interval.state) * duration / (interval.to - interval.from)) : width, 0);
+    ? Math.max(width, labelWidth(interval.state, interval.style) * duration / (interval.to - interval.from)) : width, 0);
   const terminal = track.changes.at(-1);
   const snapshot = duration === 0 ? timingValueAt(track, start) : undefined;
+  const instantStyle = terminal ? terminal.style : track.initialStyle;
   return {
     mode: track.mode, intervals, automaticWidth, prelude: track.prelude,
-    ...(snapshot === undefined ? {} : { instant: { state: snapshot, width: labelWidth(snapshot), style: terminal ? terminal.style : track.initialStyle } }),
+    ...(snapshot === undefined ? {} : { instant: { state: snapshot, width: labelWidth(snapshot, instantStyle), style: instantStyle } }),
     ...(duration > 0 && terminal?.at === end && (typeof terminal.state === 'string' ||
       (typeof terminal.state === 'object' && terminal.state.kind === 'ambiguous'))
-      ? { terminal: { state: terminal.state, width: labelWidth(terminal.state), style: terminal.style } } : {}),
+      ? { terminal: { state: terminal.state, width: labelWidth(terminal.state, terminal.style), style: terminal.style } } : {}),
   };
 }
 
@@ -66,8 +75,11 @@ export function measureTimingRibbon(plan: TimingRibbonPlan, track: TimingTrack,
   const cells: RibbonCell[] = [];
   const add = (state: TimingValue, x: number, width: number, extra?: Partial<RibbonCell>) => {
     const label = timingValueLabel(state, track);
-    const lines = label ? wrapMeasured(label, Math.max(8, width - 20), text, 14) : [];
-    cells.push({ state, x, width, lines, ...extra });
+    const limit = Math.max(8, width - 20);
+    const style = text.terminal ? undefined : timingValueText(track, extra?.style);
+    const caption = style && measureTimingCaption(label, limit, text, style);
+    const lines = caption ? caption.lines : label ? wrapMeasured(label, limit, text, 14) : [];
+    cells.push({ state, x, width, lines, ...(caption && { caption }), ...extra });
   };
   if (plan.prelude) add(plan.prelude.state, preludeX, preludeWidth, { prelude: true, style: plan.prelude.style });
   for (const span of plan.intervals) add(span.state, xAt(span.from), xAt(span.to) - xAt(span.from), { style: span.style });
@@ -75,13 +87,13 @@ export function measureTimingRibbon(plan: TimingRibbonPlan, track: TimingTrack,
   // The value at the final coordinate is an instant. Its caption
   // may extend past the plot but does not add a canonical interval.
   if (plan.terminal) add(plan.terminal.state, xAt(end), plan.terminal.width, { terminal: true, style: plan.terminal.style });
-  const height = cells.reduce((maximum, cell) => Math.max(maximum, cell.lines.length * ribbonLineHeight + 16), 40);
+  const height = cells.reduce((maximum, cell) => Math.max(maximum, (cell.caption?.height ?? cell.lines.length * ribbonLineHeight) + 16), 40);
   return { mode: plan.mode, height, cells };
 }
 
 export function paintTimingRibbon(canvas: DrawingSurface, layout: TimingRibbonLayout, center: number, key: string, defaults?: FrameStyle): void {
   const top = center - layout.height / 2, bottom = center + layout.height / 2;
-  for (const [index, { state, x, width, lines, style, terminal, prelude, instant }] of layout.cells.entries()) {
+  for (const [index, { state, x, width, lines, style, caption, terminal, prelude, instant }] of layout.cells.entries()) {
     const id = key + ':ribbon:' + index, right = x + width;
     if (typeof state === 'number') continue;
     if (typeof state !== 'string' && state.kind !== 'ambiguous') {
@@ -107,7 +119,15 @@ export function paintTimingRibbon(canvas: DrawingSurface, layout: TimingRibbonLa
         canvas.outline([{ x, y: center }, { x: x + notch, y: top }, { x: right - notch, y: top },
           { x: right, y: center }, { x: right - notch, y: bottom }, { x: x + notch, y: bottom }], id, false, visualStyle);
       }
-      lines.forEach((line, row) => canvas.text(line, x + width / 2, center + (row - lines.length / 2) * ribbonLineHeight, 14));
+      if (caption) {
+        let y = center - caption.height / 2;
+        for (const row of caption.rows) {
+          drawStyledCaption(canvas, row, x, right, y, 'center', visualStyle?.background);
+          y += row.height ?? ribbonLineHeight;
+        }
+      } else {
+        lines.forEach((line, row) => canvas.text(line, x + width / 2, center + (row - lines.length / 2) * ribbonLineHeight, 14));
+      }
     });
   }
 }

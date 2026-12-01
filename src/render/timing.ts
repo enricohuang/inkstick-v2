@@ -1,6 +1,6 @@
 import { resolvePageStyle } from './page-style.js';
 import { mutedInkFor } from './base-appearance.js';
-import type { BackgroundPaint, FrameStyle, TextStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
+import type { BackgroundPaint, FrameStyle, TimingDiagram, TimingNote, TimingPoint, TimingTick, TimingTrack, TimingValue } from '../model.js';
 import { styleTimingNote, styleTimingTrack } from '../styles.js';
 import { mergeStyles } from '../style-merge.js';
 import { analogRange, clockCycleBounds, clockCycleView, clockNeedsEnvelope, timingIntervals, timingStateLabel, timingValueAt, timingValueLabel,
@@ -14,10 +14,11 @@ import { documentLayout, paintDocument, type DocumentLayout } from './document.j
 import { frameSwatch } from './document-frame.js';
 import { escapeXml, LINE_HEIGHT, wrapMeasured, type TextMetrics } from './text.js';
 import { timingLabelBands } from './timing-label-bands.js';
+import { measureTimingCaption, timingValueText, type TimingMeasuredCaption } from './timing-caption.js';
 import { measureTimingRibbon, paintTimingRibbon, planTimingRibbon, type TimingRibbonLayout } from './timing-ribbons.js';
-import { drawStyledCaption, measureStyledCaption, styledCaptionExtent, type StyledCaptionRow } from './styled-caption.js';
+import { drawStyledCaption, styledCaptionExtent, type StyledCaptionRow } from './styled-caption.js';
 
-interface StateRow { name: string; lines: string[]; y: number; }
+interface StateRow { name: string; lines: string[]; y: number; caption?: TimingMeasuredCaption; }
 interface AnalogPlacement { range: ReturnType<typeof analogRange>; top: number; height: number; }
 interface ClockEnvelope { periods: number; from: number; label: string; lines: string[]; }
 interface TimingTrace {
@@ -68,12 +69,6 @@ interface TimingCaption {
   route?: Point[];
   rows: StyledCaptionRow[];
   captionWidth: number;
-}
-
-function measureTimingCaption(value: string, maximum: number, text: TextMetrics, style?: TextStyle, defaultSize = 14) {
-  const rows = value ? measureStyledCaption(value, maximum, text, { size: defaultSize,
-    ...(text.terminal ? {} : style) }, {}) : [];
-  return { rows, lines: rows.map(row => row.text), ...styledCaptionExtent(rows) };
 }
 
 interface TimingNoteLayout {
@@ -143,31 +138,39 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     cycleView ? Math.min(startTime, 0) : startTime);
   const plotEnd = cycleView ? endTime + 1 : endTime;
   const plotSpan = plotEnd - plotStart;
-  const ribbons = diagram.tracks.map(track => planTimingRibbon(track, diagram.duration, startTime, endTime, text));
-  const analogRanges = diagram.tracks.map(track => track.mode === 'analog' ? analogRange(track) : undefined);
   const presentations = diagram.tracks.map(track => styleTimingTrack(diagram, track));
+  const ribbons = presentations.map(track => planTimingRibbon(track, diagram.duration, startTime, endTime, text));
+  const analogRanges = diagram.tracks.map(track => track.mode === 'analog' ? analogRange(track) : undefined);
   const captions = presentations.map(track => measureTimingCaption(track.label ?? track.id, 260, text, track.style?.text, 19));
-  const rows = diagram.tracks.map((track, index): (Omit<StateRow, 'y'> & { value?: number })[] => {
+  const rows = presentations.map((track, index): (Omit<StateRow, 'y'> & { value?: number })[] => {
     if (ribbons[index]) return [];
+    const style = text.terminal ? undefined : timingValueText(track);
+    const stateRow = (name: string, label: string) => {
+      const caption = style && measureTimingCaption(label, 245, text, style);
+      return { name, lines: caption ? caption.lines : wrapMeasured(label, 245, text), ...(caption && { caption }) };
+    };
     const range = analogRanges[index];
     if (range) return analogTicks(range, track.ticks).map(value => {
       const label = String(Number(value.toPrecision(8)));
-      return { name: label, value, lines: [label] };
+      return { ...stateRow(label, label), value };
     });
     const names = track.mode === 'binary' || track.mode === 'clock' ? ['high', 'low'] : track.states;
-    return names.map(name => ({ name, lines: wrapMeasured(timingStateLabel(track, name), 245, text) }));
+    return names.map(name => stateRow(name, timingStateLabel(track, name)));
   });
+  const stateCaptionWidths = rows.flatMap(track => track.map(row =>
+    row.caption?.width ?? Math.max(0, ...row.lines.map(line => text.measure(line)))));
   const leftLabelWidth = Math.ceil(Math.max(178,
-    ...captions.map(heading => heading.width + 64),
-    ...rows.flatMap(track => track.flatMap(row => row.lines)).map(line => text.measure(line) + 64)));
+    ...captions.map(heading => heading.width + 64), ...stateCaptionWidths.map(width => width + 64)));
   // PlantUML Timing, “Initial state”. The authored prelude occupies a
   // display strip before the axis, so it adds no duration to the window.
   // https://plantuml.com/timing-diagram#initial-state
-  const preludeWidth = diagram.tracks.reduce((width, track) => {
+  const preludeWidth = presentations.reduce((width, track) => {
     if (!track.prelude) return width;
     const { state } = track.prelude;
     const label = timingValueLabel(state, track);
-    return Math.max(width, Math.min(280, Math.max(24, text.measure(label, 14)) + 32));
+    const style = text.terminal ? undefined : timingValueText(track, track.prelude.style);
+    const captionWidth = style ? measureTimingCaption(label, 248, text, style).width : text.measure(label, 14);
+    return Math.max(width, Math.min(280, Math.max(24, captionWidth) + 32));
   }, 0);
   const xOrigin = leftLabelWidth + (preludeWidth ? preludeWidth + 12 : 0);
   const plottedScale = diagram.scale;
@@ -254,13 +257,13 @@ export function measureTiming(diagram: TimingDiagram, text: TextMetrics): Timing
     const compact = track.compact ?? diagram.compact ?? false;
     const range = analogRanges[index];
     const analog = range && { range, top: signalTop, height: track.height ?? (compact ? 90 : 130) };
-    const ribbon = ribbonPlan && measureTimingRibbon(ribbonPlan, track,
+    const ribbon = ribbonPlan && measureTimingRibbon(ribbonPlan, presentations[index]!,
       { start: startTime, end: endTime, width: plotWidth, preludeX: leftLabelWidth, preludeWidth, xAt }, text);
     const minimumRow = Math.max(compact ? 28 : track.mode === 'binary' || track.mode === 'clock' ? 42 : 38,
       clockEnvelope ? clockEnvelope.lines.length * LINE_HEIGHT + 10 : 0);
     const states = rows[index]!.map(row => {
       if (analog) return { ...row, y: analogY(row.value!, analog) };
-      const height = Math.max(minimumRow, row.lines.length * LINE_HEIGHT + 10);
+      const height = Math.max(minimumRow, (row.caption?.height ?? row.lines.length * LINE_HEIGHT) + 10);
       const placed = { ...row, y: y + height / 2 };
       y += height;
       return placed;
@@ -586,7 +589,17 @@ export function paintTiming(
         }));
         const showRules = model.clock?.view !== 'cycles' || model.stateLabels;
         for (const [index, row] of (showRules ? track.states : []).entries()) {
-          row.lines.forEach((line, lineIndex) => canvas.text(line, leftLabelX, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
+          if (row.caption) {
+            const { rows, width, height } = row.caption;
+            let top = row.y - height / 2;
+            for (const caption of rows) {
+              drawStyledCaption(canvas, caption, leftLabelX - width, leftLabelX, top, 'right',
+                track.signalSurface?.background ?? track.captionBackground);
+              top += caption.height ?? LINE_HEIGHT;
+            }
+          } else {
+            row.lines.forEach((line, lineIndex) => canvas.text(line, leftLabelX, row.y + (lineIndex - row.lines.length / 2) * LINE_HEIGHT, 14, 'right'));
+          }
           canvas.line([{ x: xOrigin, y: row.y }, { x: right, y: row.y }], `${key}:guide:${index}`, true,
             track.analog ? { line: 'dotted', width: 0.6 } : undefined);
         }

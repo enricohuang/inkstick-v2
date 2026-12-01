@@ -1,0 +1,18 @@
+# Timing signal captions
+
+Run `npm run examples -- timing-signal-captions`. The desk's display
+labels use scoped signal typography. The signed slip uses a local
+caption style on the sample at time `10`.
+
+Set `signalStyle.text` to measure and paint the state or value captions.
+Unspecified fields inherit from the track style. Set `stateLabels` to
+choose human-readable captions for stable categorical state names.
+For concise and rectangle tracks, `initialStyle.text`, `prelude.style.text`
+and `changes[].style.text` can override individual cell captions.
+
+Open `examples/timing-signal-captions.json` and increase the signed slip's
+caption size. The cell band grows as needed and the transition stays at
+time `10`. The canonical JSON and `signal(...)` builder keep the same
+state and time data for messages and constraints.
+
+[Runnable example](../examples/timing-signal-captions.json) · [Timing signal paint](timing-signal-paint.md) · [OMG UML 2.5.1 §17.11.1.1](https://www.omg.org/spec/UML/2.5.1/PDF)

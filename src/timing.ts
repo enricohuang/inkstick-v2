@@ -1,10 +1,10 @@
-import type { FrameStyle, TimingDiagram, TimingTrack, TimingValue } from './model.js';
+import type { Style, TimingDiagram, TimingTrack, TimingValue } from './model.js';
 
 export interface TimingInterval {
   from: number;
   to: number;
   state: TimingValue;
-  style?: FrameStyle;
+  style?: Style;
 }
 
 export const maxClockPeriods = 2000;

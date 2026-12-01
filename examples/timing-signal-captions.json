@@ -1,0 +1,10 @@
+{
+  "type": "timing",
+  "title": "Release slip readings",
+  "duration": 20,
+  "unit": "s",
+  "tracks": [
+    { "id": "Desk", "label": "Release desk", "states": ["Ready", "Busy"], "stateLabels": { "Ready": "Ready for release", "Busy": "Recording seal" }, "initial": "Ready", "style": { "text": { "size": 24, "color": "navy" } }, "signalStyle": { "text": { "font": "mono", "size": 21, "color": "coral" } }, "changes": [{ "at": 8, "state": "Busy" }] },
+    { "id": "Slip", "label": "Release slip", "mode": "concise", "states": ["Draft", "Signed"], "initial": "Draft", "signalStyle": { "background": "wheat", "text": { "font": "mono", "size": 18, "color": "teal" } }, "changes": [{ "at": 10, "state": "Signed", "style": { "text": { "size": 26, "color": "purple" } } }] }
+  ]
+}

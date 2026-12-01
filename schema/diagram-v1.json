@@ -15701,7 +15701,7 @@
           ]
         },
         "initialStyle": {
-          "$ref": "#/$defs/FrameStyle"
+          "$ref": "#/$defs/Style"
         },
         "prelude": {
           "type": "object",
@@ -15772,7 +15772,7 @@
               ]
             },
             "style": {
-              "$ref": "#/$defs/FrameStyle"
+              "$ref": "#/$defs/Style"
             }
           },
           "required": [
@@ -15855,7 +15855,7 @@
                 ]
               },
               "style": {
-                "$ref": "#/$defs/FrameStyle"
+                "$ref": "#/$defs/Style"
               }
             },
             "required": [
