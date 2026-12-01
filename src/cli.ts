@@ -2,6 +2,7 @@
 import { createReadStream } from 'node:fs';
 import { readFile, mkdir, stat, writeFile, chmod } from 'node:fs/promises';
 import { basename, dirname, extname, isAbsolute, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import {
@@ -16,7 +17,7 @@ import {
 import { DiagramThemeSchema, diagramThemeNames, diagramTypes } from './model.js';
 import { notation } from './registry.js';
 import { diagramJsonSchema } from './schema-discovery.js';
-import { selectCliInputs } from './cli-input-selection.js';
+import { hasCliModuleSuffix, selectCliInputs } from './cli-input-selection.js';
 import { cliJobLimit, orderedCliJobs } from './cli-jobs.js';
 import { CliRunStatistics } from './cli-run-statistics.js';
 import { readCliPipeSource } from './cli-pipe-source.js';
@@ -133,6 +134,7 @@ const usage = `Inkstick — declarative UML diagrams
     Value render options: --show-member-values, --max-value-steps COUNT
   inkstick compile <file.json|file.ink|file.puml|-> [-o model.json]
     Use --input-format auto|json|text to choose how the input is read.
+    Use --module to load a trusted local JavaScript default export (diagram or builder).
   inkstick obfuscate <file.json|file.ink|file.puml|-> [-o anonymous.json]
   inkstick render <file.json|file.ink|file.puml|-> [-o PATH] [--format svg|png|map|pdf|eps|eps:text|vdx|excalidraw|latex|latex:nopreamble|scxml|xmi|html|atxt|utxt] [--scale NUMBER] [--renderer inkstick|excalidraw]
   inkstick render <files|directories|patterns...> [--exclude PATTERN] [--recursive] [--output-dir DIR]
@@ -260,7 +262,17 @@ function cliInputFormat(value: string | undefined): CliInputFormat {
   throw new Error('--input-format must be auto, json, or text.');
 }
 
-async function readSource(input: string, decode?: SourceDecoder, format: CliInputFormat = 'auto'): Promise<unknown> {
+async function readSource(input: string, decode?: SourceDecoder, format: CliInputFormat | 'module' = 'auto'): Promise<unknown> {
+  // Data readers never enter this branch. Convert an explicit local
+  // file path into a URL so path punctuation stays literal to Node.
+  if (format === 'module') {
+    if (input === '-') throw new Error('--module requires a local module file.');
+    const loaded: { default?: unknown } = await import(pathToFileURL(resolve(input)).href);
+    const source = loaded.default;
+    if (!source) throw new Error('Export the diagram or builder as the module’s default export.');
+    return typeof source === 'object' && 'build' in source && typeof source.build === 'function' ? source.build() : source;
+  }
+  if (format === 'auto' && hasCliModuleSuffix(input)) throw new Error('For a local JavaScript module, pass --module.');
   const extension = extname(input).toLowerCase();
   const source = await readSourceText(input, decode);
   if (format === 'text') return source;
@@ -431,6 +443,7 @@ async function main(): Promise<void> {
       help: { type: 'boolean', short: 'h' },
       json: { type: 'boolean' },
       'input-format': { type: 'string' },
+      module: { type: 'boolean' },
       exclude: { type: 'string', short: 'x', multiple: true },
       recursive: { type: 'boolean' },
       report: { type: 'string' },
@@ -588,6 +601,11 @@ async function main(): Promise<void> {
   const inputFormat = cliInputFormat(values['input-format']);
   if (values['input-format'] !== undefined && !['compile', 'render', 'validate', 'preprocess', 'obfuscate'].includes(command))
     throw new Error('--input-format applies to compile, render, validate, preprocess or obfuscate.');
+  if (values.module) {
+    if (!['compile', 'render', 'validate', 'obfuscate'].includes(command))
+      throw new Error('--module applies to compile, render, validate or obfuscate.');
+    if (inputFormat !== 'auto') throw new Error('--module cannot be combined with --input-format.');
+  }
   const batchCommand = command === 'render' || command === 'validate';
   if (values.jobs !== undefined && !batchCommand) throw new Error('--jobs/--threads applies to render or validate.');
   const jobs = cliJobLimit(values.jobs);
@@ -1177,7 +1195,7 @@ async function main(): Promise<void> {
     };
     const writeEncoded = (artifact: Parameters<typeof writeRenderArtifact>[0], target?: string) =>
       writeRenderArtifact(artifact, target, writeFrame);
-    const supplied = await readSource(input, sourceDecoder, inputFormat);
+    const supplied = await readSource(input, sourceDecoder, values.module ? 'module' : inputFormat);
     const fromPipe = command === 'render' && input === '-';
     const transport = fromPipe && typeof supplied === 'string' ? readCliPipeSource(supplied) : undefined;
     if (transport?.diagnostics.length) throw new DiagramError(transport.diagnostics);
@@ -1442,7 +1460,7 @@ async function main(): Promise<void> {
     finally { await completeRun(statistics); }
     return;
   }
-  const selection = await selectCliInputs(positionals.slice(1), { exclude: values.exclude, recursive: values.recursive });
+  const selection = await selectCliInputs(positionals.slice(1), { exclude: values.exclude, recursive: values.recursive, module: values.module });
   if (selection.files.length > 1 && values.output)
     throw new Error('Multiple inputs need their own outputs. Use --output-dir for batch rendering.');
   // PlantUML Command line, “Output Directory”. A relative destination

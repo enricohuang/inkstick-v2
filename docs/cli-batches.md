@@ -72,6 +72,22 @@ node dist/cli.js compile examples/class.ink --input-format text -o output/class.
 node dist/cli.js validate - --input-format json --json < output/class.model.json
 ```
 
+## Use a local JavaScript builder
+
+The [manifest builder](../examples/cli-manifest-module.mjs) exports a
+Class diagram as its default value. Pass `--module` to execute a trusted
+local JavaScript file. Its default export can be a diagram, a diagram
+collection or a builder. Use the flag with `compile`, `validate`,
+`render` or `obfuscate`.
+
+```sh
+node dist/cli.js compile examples/cli-manifest-module.mjs --module -o output/manifest.json
+node dist/cli.js render examples/cli-manifest-module.mjs --module -o output/manifest.svg
+```
+
+With `--module`, directory scans select `.js`, `.mjs`, `.cjs` and `.ts`
+files. A TypeScript file must be usable by the local Node runtime.
+
 ## Progress and statistics
 
 Use `--progress-bar` to see completed attempts and `--duration` for

@@ -6,6 +6,8 @@ const sourceSuffixes = new Set([
   '.ink', '.json', '.puml', '.pu', '.uml', '.plantuml', '.txt', '.tex', '.java',
   '.htm', '.html', '.c', '.h', '.cpp', '.hpp', '.hh', '.md', '.apt',
 ]);
+const moduleSuffixes = new Set(['.js', '.mjs', '.cjs', '.ts']);
+export const hasCliModuleSuffix = (path: string): boolean => moduleSuffixes.has(extname(path).toLowerCase());
 const wildcard = /[?*]/;
 const portable = (path: string) => path.replaceAll('\\', '/');
 const selectionError = (message: string, hint: string) =>
@@ -78,7 +80,7 @@ export interface CliInputSelection {
  * both the supplied absolute path and its current-directory alias. */
 export async function selectCliInputs(
   inputs: readonly string[],
-  options: { cwd?: string; exclude?: readonly string[]; recursive?: boolean } = {},
+  options: { cwd?: string; exclude?: readonly string[]; recursive?: boolean; module?: boolean } = {},
 ): Promise<CliInputSelection> {
   const cwd = resolve(options.cwd ?? process.cwd());
   const excluded = (options.exclude ?? []).map(pathMatcher);
@@ -102,7 +104,7 @@ export async function selectCliInputs(
       else if (info.isDirectory()) {
         batch = true;
         for await (const path of walk(absolute, options.recursive ? Infinity : 0))
-          if (sourceSuffixes.has(extname(path).toLowerCase())) matches.push(path);
+          if (options.module ? hasCliModuleSuffix(path) : sourceSuffixes.has(extname(path).toLowerCase())) matches.push(path);
       } else throw selectionError('Input is not a regular file or directory: ' + input, 'Supply a source file or directory.');
     }
     if (!matches.length) throw selectionError(`No source files match input "${input}".`, 'Check the path, pattern or source suffix.');
