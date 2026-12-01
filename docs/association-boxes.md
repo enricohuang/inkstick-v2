@@ -59,4 +59,10 @@ keeps its instance identity.
 Run `npm run examples -- association-tuple-source` for the compact Class
 example. [Association tuple source](../examples/association-tuple-source.ink)
 
+Write `<..` for navigation back toward the relationship, `..|>` for a
+triangle at the box, or `0.(0).(` for interface glyphs at all three
+slots. Run `npm run examples -- association-tuple-markers`.
+
+[Tether glyphs in compact source](../examples/association-tuple-markers.ink) · [PlantUML Deployment, arrow heads and circle arrows](https://plantuml.com/deployment-diagram)
+
 [Runnable example](../examples/association-box.json) · [Caption and paint example](../examples/association-tether-paint.json) · [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF) · [PlantUML Class, Association classes](https://plantuml.com/class-diagram)

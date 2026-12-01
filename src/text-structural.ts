@@ -1361,7 +1361,7 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       const left = known(association.left), right = known(association.right);
       if (left === undefined || right === undefined) return fail('An association tuple requires earlier endpoint identities.',
         'Declare or reference both endpoints before the tuple.', { location: (left === undefined ? association.left : association.right).at });
-      if (association.shaft.length > 8000) return fail('This association tether exceeds the supported logical shaft span.',
+      if (association.length > 8000) return fail('This association tether exceeds the supported logical shaft span.',
         'Use at most 8000 dots or dashes.', { location: association.shaftAt, code: 'text-unsupported' });
       const target = association.box;
       const prior = known(target);
@@ -3579,14 +3579,16 @@ export function compileStructural(lines: readonly string[], type: StructuralText
       edge.associationClass = box.id;
       sourceMap[`${path}.associationClass`] = source.box.at;
     }
-    const solid = source.shaft.startsWith('-');
-    if (!formal || source.label || solid) {
+    const solid = !source.dotted;
+    const views = Object.keys(source.presentation);
+    if (!formal || source.label || solid || views.length) {
       edge.associationAttachment = { node: box.id, ...(source.label && { label: source.label.text }),
-        ...(solid && { style: { line: 'solid' } }) };
+        ...(solid && { style: { line: 'solid' } }), ...source.presentation };
       const prefix = `${path}.associationAttachment`;
       sourceMap[`${prefix}.node`] = source.box.at;
       if (source.label) sourceMap[`${prefix}.label`] = source.label.location;
       if (solid) sourceMap[`${prefix}.style.line`] = source.shaftAt;
+      for (const view of views) sourceMap[`${prefix}.${view}`] = source.shaftAt;
     }
   }
   diagnostics.push(...applyComponentStyle(nodes, sourceMap, componentStyles, lines));

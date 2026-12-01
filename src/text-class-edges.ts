@@ -21,6 +21,7 @@ const shaftForms = [
   `${shaftToken}${options}${middleMarker}${shaftToken}`, `${shaftToken}${middleMarker}${options}${shaftToken}`,
 ];
 export const classArrowStart = `${leftMarker}?${shaftToken}`;
+export const bareClassArrow = `${leftMarker}?${shaftToken}(?:${middleMarker}${shaftToken})?${rightMarker}?`;
 export const plainClassArrow = `${leftMarker}?(?:${shaftForms.join('|')})${rightMarker}?`;
 const arrowParts = new RegExp(
   `^(?<left>${leftMarker})?(?<shaft>${shaftToken})(?:(?<middle>${middleMarker})(?<tail>${shaftToken}))?(?<right>${rightMarker})?$`, 'd',
