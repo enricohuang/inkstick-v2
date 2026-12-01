@@ -52,7 +52,13 @@ const diagramScopes: Record<string, readonly DiagramType[]> = {
   statediagram: ['state'],
   timingdiagram: ['timing'],
 };
-const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|margin|(?:sequence)?boxpadding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|[a-z]*handwritten|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const legacyTextSpacingKey = /^(?:(?:participant)?margin|(?:participant|activity|class|object|note)?padding)$/;
+const declaration = /^skinparam(?:locked)?\s+(backgroundcolor|(?:participant)?margin|(?:participant|activity|class|object|note|(?:sequence)?box)?padding|box(?:font(?:color|name|size|style)|bordercolor|backgroundcolor)|defaultfontname|[a-z]*defaultmonospacedfontname|[a-z]*handwritten|guillemet|[a-z]*monochrome|[a-z]*genericdisplay|[a-z]*linetype|[a-z]*groupinheritance|sequenceparticipant|statediagramedgelabelstyle|fixcirclelabeloverlapping|[a-z]*tabsize)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
+const legacyTextPaddingTargets = [
+  'element', 'qualifier', 'node-header', 'node-member', 'node-stereotype', 'participant-stereotype',
+  'frame-header', 'frame-label', 'reference-header', 'reference-label',
+  'title', 'header', 'footer', 'caption', 'legend',
+] as const;
 const svgSkinNames = ['svgdimensionstyle', 'pathhovercolor'];
 const svgSkin = /^skinparam(?:locked)?\s+(svgdimensionstyle|pathhovercolor)(?:<<([^<>]+)>>)?(?:\s+(.*))?$/id;
 const linkSkinNames = ['svglinktarget', 'hyperlinkcolor', 'hyperlinkunderline', 'topurl'];
@@ -303,7 +309,8 @@ export class TextPageStyles {
   private readonly pendingWidths: { width: number; location: SourceLocation; valueLocation: SourceLocation; family?: readonly DiagramType[] }[] = [];
   private visibilitySize?: { raw: string; at: SourceLocation };
   private captionTabSize?: { overflow: boolean; at: SourceLocation };
-  private handwrittenNoticeAt?: SourceLocation;
+  private legacyTextPadding?: { value: number; at: SourceLocation };
+  private readonly sourceNoticeRows = new Map<string, SourceLocation>();
 
   constructor(private readonly lines: readonly string[], private readonly map: SourceMap,
     private readonly options: { workflowMargin?: boolean; borderSettings?: TextPageBorderSettings; ownedPorts?: boolean; sequence?: boolean; timing?: boolean; state?: boolean; classicActivity?: boolean } = {}) {
@@ -1054,8 +1061,8 @@ export class TextPageStyles {
       // carries an unused stereotype qualifier. See PlantUML Skinparam.
       const font = this.readFontName(value, location);
       if (font !== undefined) this.recordGlobalFont({ font }, location, valueLocation);
-    } else if (key === 'margin') {
-      this.warning('Skinparam margin has no native box-spacing effect in this scope.', valueLocation);
+    } else if (legacyTextSpacingKey.test(key)) {
+      this.assignLegacyTextSpacing(key, value, location, valueLocation, qualified, true);
     } else if (key === 'guillemet') {
       // PlantUML Sequence, “Stereotypes and Spots”. The final global
       // setting applies to all captions, including earlier declarations.
@@ -1091,17 +1098,51 @@ export class TextPageStyles {
     } else if (qualified) {
       this.warning('Qualified handwritten skin parameters have no native effect.', at, hint);
     } else {
-      this.handwrittenNoticeAt ??= at;
+      this.recordNotice("Please use '!option handwritten true' to enable handwritten", at);
       this.warning('The legacy handwritten skin parameter displays a native migration notice instead of setting drawing style.', at, hint);
     }
   }
 
+  /** PlantUML Skinparam “Nested”, Style Evolution “Available properties”,
+   * and original PlantUML MIT 1.2026.8 observations. Direct legacy forms
+   * produce migration notices. A block can still set the global text
+   * inset, and a later value can replace it without moving the notice.
+   * CSS shape padding and Sequence box spacing use separate properties.
+   * https://plantuml.com/skinparam
+   * https://plantuml.com/style-evolution */
+  private assignLegacyTextSpacing(key: string, value: string, location: SourceLocation,
+    at: SourceLocation, qualified: boolean, direct: boolean): void {
+    if (direct && !qualified) {
+      if (key === 'padding') this.recordNotice('Please use CSS style instead of skinparam padding', location);
+      if (key === 'participantpadding') this.recordNotice('Please use CSS style instead of skinparam ParticipantPadding', location);
+    }
+    if (key !== 'padding' || qualified) {
+      this.warning(`Skinparam ${key} has no native box-spacing effect in this scope.`, at,
+        'Use CSS Padding or Margin on an active role.');
+      return;
+    }
+    const distance = /^[0-9]+(?:\.[0-9]+)?$/.test(value) ? Number(value) : undefined;
+    if (distance !== undefined && distance > 2147483647) {
+      this.error = { ...this.syntax('Legacy text padding exceeds the supported logical-distance range.', at,
+        'Use a nonnegative scalar decimal at most 2147483647.'), code: 'text-unsupported' };
+      return;
+    }
+    if (distance === undefined) this.warning('Legacy Padding uses the native zero fallback for this value.', at,
+      'Use an unsigned scalar such as 20 or 2.5; signs, units, quotes, exponent notation and incomplete decimals fall back to zero.');
+    this.legacyTextPadding = { value: distance ?? 0, at };
+  }
+
+  private recordNotice(text: string, at: SourceLocation): void {
+    if (!this.sourceNoticeRows.has(text)) this.sourceNoticeRows.set(text, at);
+  }
+
   private legacyNotices(): Diagram['notices'] {
-    const at = this.handwrittenNoticeAt;
-    if (!at) return;
-    this.map['notices.0'] = this.map['notices.0.text'] = this.map['notices.0.text.$display.0'] = at;
+    const rows = Array.from(this.sourceNoticeRows);
+    if (!rows.length) return;
+    this.map['notices.0'] = this.map['notices.0.text'] = rows[0]![1];
+    for (const [index, [, at]] of rows.entries()) this.map[`notices.0.text.$display.${index}`] = at;
     return [{
-      text: "Please use '!option handwritten true' to enable handwritten",
+      text: rows.map(([text]) => text).join('\n'),
       alignment: 'left', textAlignment: 'left', textFormat: 'plain',
       style: {
         padding: 3, color: '#ffdd88', background: '#ffffcc', fill: 'solid',
@@ -1582,6 +1623,8 @@ export class TextPageStyles {
       const at = { ...origin, column: origin.column + property.indices![3]![0] };
       if (!role && key.endsWith('handwritten')) {
         this.assignLegacyHandwritten(key, origin, Boolean(group.stereotype || property[2]));
+      } else if (!role && legacyTextSpacingKey.test(key)) {
+        this.assignLegacyTextSpacing(key, value, origin, at, Boolean(group.stereotype || property[2]), false);
       } else if (!role && key.endsWith('defaultmonospacedfontname')) {
         this.assignLegacyMonospacedFont(key, value, origin, at, Boolean(group.stereotype || property[2]));
       } else if (key.endsWith('tabsize')) {
@@ -2039,6 +2082,12 @@ export class TextPageStyles {
       }
     }
     this.resetScalarArrowDefaults();
+    if (this.legacyTextPadding) {
+      const { value, at } = this.legacyTextPadding;
+      for (const target of legacyTextPaddingTargets) {
+        this.recordRoleStyle({ selector: { target }, style: { text: { padding: value } } } as StyleRule, at, at);
+      }
+    }
     if (laneWrap) this.finishSwimlaneWrap(laneWrap);
     this.checkShapeShadowValues(type, graphNodes);
     this.finishPackageStyles(this.graphNodes ?? []);

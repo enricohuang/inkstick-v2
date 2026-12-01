@@ -454,6 +454,7 @@ const exampleEntries = [
   ['handwritten-class', 'handwritten-class.json'],
   ['source-handwritten-class', 'source-handwritten-class.ink'],
   ['source-handwritten-notice', 'source-handwritten-notice.ink'],
+  ['legacy-padding-notices', 'legacy-padding-notices.ink'],
   ['base-theme-source', 'base-theme-source.ink'],
   ['dark-color-scheme', 'dark-color-scheme.json'],
   ['scheme-style-rules', 'scheme-style-rules.json'],

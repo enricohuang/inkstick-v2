@@ -69,6 +69,23 @@ npm run examples -- document-cover
 [Document frame paints](document-frame-paints.md) set fills and strokes
 independently of the annotation text.
 
+## Legacy source notices
+
+Direct `skinparam Padding` and `skinparam ParticipantPadding` declarations
+produce migration notices in a plain-text block. The block lists each
+message once in source order. The latest global `Padding` value sets a
+scalar text inset on the supported caption roles. The same field inside
+an unnamed `skinparam` block sets the inset without adding a notice.
+`ParticipantPadding` reports a warning and leaves participant geometry
+unchanged. Use a role's CSS `Padding` to set its box inset.
+[PlantUML Skinparam](https://plantuml.com/skinparam) · [PlantUML Style Evolution](https://plantuml.com/style-evolution)
+
+```sh
+npm run examples -- legacy-padding-notices
+```
+
+[Pickup window example](../examples/legacy-padding-notices.ink)
+
 The optional `notices` array accepts up to 64 ordered text boxes.
 They appear after the heading and before the drawing. Each notice can
 choose plain or Creole text, horizontal alignment, and a frame. Select their
