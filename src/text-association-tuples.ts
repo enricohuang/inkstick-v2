@@ -31,6 +31,11 @@ type AttachmentTail = { label?: ReturnType<typeof readInlineDisplay>; warnings: 
 type AttachmentBox = { box: { name: string; written: string; at: SourceLocation }; end: number; ignored?: SourceLocation };
 const afterSpaces = (source: string, offset: number) => source.length - source.slice(offset).trimStart().length;
 
+function unexpectedAttachmentTail(source: string, start: number, at: (offset: number) => SourceLocation): AttachmentIssue {
+  return { at: at(start), message: `Unexpected text ${JSON.stringify(source.slice(start))}.`,
+    hint: 'Use an optional : caption at the end of the attachment.' };
+}
+
 /** PlantUML Class, “Role label to associations”. A leading caption can
  * precede an attachment operand. Quoting the sole operand preserves its
  * whole spelling. A slash caption retains a final bare glyph as a target
@@ -62,6 +67,15 @@ function readAttachmentBox(source: string, start: number, written: string,
     const next = afterSpaces(source, tokenEnd);
     const target = boxOperand.exec(source.slice(next))?.[0];
     if (token.length > 1 && target) return operand(target, next, at(start + 1));
+    // PlantUML 1.2026.8 leaves punctuation before a trailing hyphen in
+    // the suffix after the last name glyph. A separate box already won
+    // above, and a quoted slash name is handled in the quote branch.
+    if (token.endsWith('-')) {
+      const suffix = /[^\p{L}\p{N}_]+$/u.exec(token)!;
+      if (suffix.index === 0) return { issue: { at: at(start), message: 'Expected an element source name or quoted name.',
+        hint: 'Give the attachment a box after its end caption.' } };
+      return { issue: unexpectedAttachmentTail(source, start + suffix.index, at) };
+    }
     const final = Array.from(token).at(-1)!;
     if (token.length > final.length + 1 && /^[\p{L}\p{N}_]$/u.test(final))
       return operand(final, tokenEnd - final.length, at(start + 1));
@@ -114,10 +128,7 @@ function readAttachmentTail(source: string, start: number, at: (offset: number) 
     const label = skip(cursor + 1);
     return { label: readInlineDisplay(source.slice(label), at(label)), warnings };
   }
-  if (cursor < source.length) return { issue: {
-    at: at(cursor), message: `Unexpected text ${JSON.stringify(source.slice(cursor))}.`,
-    hint: 'Use an optional : caption at the end of the attachment.',
-  } };
+  if (cursor < source.length) return { issue: unexpectedAttachmentTail(source, cursor, at) };
   return { warnings };
 }
 

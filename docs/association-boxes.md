@@ -39,6 +39,13 @@ relationship available. Drawing XMI retains the attachment as passive
 metadata, and the Class HTML catalog includes the attached box in the
 relationship's references.
 
+Separate a slash caption ending in a hyphen from its box with a space,
+as in `(Inspection, Dispatch) .. /handoff- Record`. The tether displays
+the text after `:`. To keep a slash and hyphen in the box name, quote the
+whole name, as in `(Intake, Inspection) .. "/trail-"`.
+Run `npm run examples -- association-tuple-slash-boxes`.
+[Runnable slash caption example](../examples/association-tuple-slash-boxes.ink) · [PlantUML Class, Association classes and Role label to associations](https://plantuml.com/class-diagram)
+
 Set `associationAttachment.rankConstraint` to `false` when the box
 already has a position in the surrounding layout. The renderer ranks the
 primary relationship as usual and routes the tether after measuring its
