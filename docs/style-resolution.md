@@ -50,3 +50,6 @@ rules and inline overrides.
 
 The [source paint guide](source-paint.md) walks through scoped paints,
 foreground colors, and measured connector examples.
+
+The [caption style guide](source-caption-style.md) covers links,
+stereotype labels, alignment, padding, and captured fonts.

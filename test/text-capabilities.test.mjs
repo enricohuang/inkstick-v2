@@ -506,3 +506,26 @@ test('paint discovery describes measured fills, gradients, caption routing and r
   assert.ok(interfaces.edges.some(edge => edge.interfaces?.fills?.middle?.background));
   assert.deepEqual(arrows.edges.map(edge => edge.style.parallel.gap), [6, 8]);
 });
+
+test('caption discovery matches source spans, selected markers and captured font budgets', async () => {
+  const top = ['displayLinks', 'spacing', 'registeredFonts'];
+  const topics = [...top, 'stereotypeLabels', 'stereotypeGroups', 'circledCharacters', 'comments', 'displayControls',
+    'alignment', 'wrapping', 'hyperlinkTargets'];
+  for (const topic of topics) await assertCapabilityGuide(topic);
+  for (const umlVersion of ['1.5', '2.5.1']) {
+    const { structuredContent } = await notations({ umlVersion });
+    for (const topic of topics) assert.deepEqual(structuredContent.text[topic], textCapabilities[topic]);
+    for (const topic of top) assert.deepEqual(structuredContent[topic], textCapabilities[topic]);
+  }
+  const wrapped = await readExample('document-wrap-source');
+  const padded = await readExample('legacy-padding-notices');
+  const linked = await readExample('linked-document-title');
+  const participants = await readExample('sequence-participant-stereotypes-source');
+  assert.ok(wrapped.styleRules.some(rule => rule.style.text?.wrapWidth));
+  assert.equal(padded.notices.length, 1);
+  assert.match(linked.title, /\[\[https:/);
+  assert.deepEqual(participants.participants[0].stereotypes, ['sender']);
+  assert.deepEqual(textCapabilities.registeredFonts.limits, {
+    faceBytes: 16000000, totalBytes: 64000000, families: 64, facesPerFamily: 18,
+  });
+});
