@@ -40,6 +40,15 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Behavior',
+        items: [
+          { text: 'Use Case diagrams', link: '/use-case' },
+          { text: 'Activity diagrams', link: '/activity' },
+          { text: 'State diagrams', link: '/state' },
+          { text: 'Flowcharts', link: '/flowchart' },
+        ],
+      },
+      {
         text: 'Interactions',
         items: [
           { text: 'Sequence tutorial', link: '/sequence' },
