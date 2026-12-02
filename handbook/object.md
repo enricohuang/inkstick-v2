@@ -1,71 +1,43 @@
 <script setup>
-import figure1 from '../docs/previews/object.png';
-import reservationFigure from '../docs/previews/object-reservation.png';
+import cart from '../docs/previews/object.png';
+import reservation from '../docs/previews/object-reservation.png';
 </script>
 
 # Object diagrams
 
-What is in this particular cart right now? An Object diagram shows a
-snapshot of specific things. UML calls each one an **instance**. A
-[Class diagram](./class.md) describes the kinds of things available
-for such a snapshot.
+What is in this cart right now? An Object diagram shows specific things,
+their values, and the connections among them at one moment. UML calls
+each of those things an **instance**.
+
+**Overview** · [Syntax reference](./diagrams/object/syntax.md) · [Examples and use cases](./diagrams/object/examples.md)
 
 ## Show a cart at checkout
 
-Run the command from the [built checkout](./quickstart.md).
+Start with the underlined name **cart : Cart**. Read it as “this object
+is named cart and belongs to the Cart class.” In that box, `quantity = 2`
+is a **slot**, a value for one of its features. Follow the line to the
+Book instance. That line is a link between those two objects.
 
-<<< ../examples/object.ink
+<DiagramFigure :src="cart" :width="580"
+  alt="A named Cart instance has quantity 2 and is linked to a named Book instance."
+  caption="The object names identify one cart and one item in this particular snapshot." />
 
-```sh
-node dist/cli.js render examples/object.ink --renderer inkstick --scale 2 --no-metadata -o output/object.png
-```
-
-<DiagramFigure :src="figure1" :width="580"
-  alt="Underlined cart of type Cart has quantity 2 and connects to an underlined item of type Book."
-  caption="The labels name particular instances. The line connects this cart to this item." />
-
-Read the underlined header `cart : Cart` as “the object named `cart`,
-of class `Cart`.” The alias after `as` is the name the source uses in
-the link.
-
-A **slot** gives a value for one feature of an instance. Look inside the
-cart for `quantity = 2`. The line between the boxes is a **link** between
-those two instances. It comes from `cart - item`.
+[Run the cart example](./diagrams/object/examples.md#show-a-cart-at-checkout).
 
 ### Try a different cart quantity
 
-```sh
-mkdir -p output
-cp examples/object.ink output/cart-quantity.ink
-```
-
-Replace `quantity = 2` with `quantity = 3`.
-
-```sh
-node dist/cli.js render output/cart-quantity.ink -o output/cart-quantity.svg
-```
-
-Check that the cart now shows a quantity of 3. The same two instances
-are still linked.
+[Change the quantity on this cart](./diagrams/object/examples.md#try-a-different-cart-quantity).
 
 ## See a reservation as a snapshot
 
-The [Class example](./class.md#describe-parcel-reservations) says an account
-can hold parcel reservations. This snapshot gives two of those objects
-actual names and values.
+Find `acct42` and `r17` in the names at the top of the boxes. The link
+records one actual reservation associated with this account. Turn to
+[Class diagrams](./class.md#describe-parcel-reservations) for the
+types and the number of reservations any account may hold.
 
-<<< ../examples/object-reservation.ink
+<DiagramFigure :src="reservation" :width="590"
+  alt="Pickup account acct42 has customer ID 42 and is linked to parcel reservation r17 with code 6421."
+  caption="Object gives names and values to one concrete example of the reservation relationship." />
 
-```sh
-node dist/cli.js render examples/object-reservation.ink --renderer inkstick --scale 2 --no-metadata -o output/object-reservation.png
-```
-
-<DiagramFigure :src="reservationFigure" :width="590"
-  alt="Underlined account acct42 with customerId 42 links to underlined reservation r17 with code 6421."
-  caption="The link shows one particular example of the relationship in the Class chapter." />
-
-The values belong to those two objects. If you draw a second reservation,
-give it its own alias and instance name. To associate slot values with
-shared model features for queries, see the native instance-slot API.
-[Object link guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/object-link-views.md) ·
-[Native instance slots](https://github.com/enricohuang/inkstick-v2/blob/main/docs/semantic-resources.md#instance-slots)
+[Run the reservation snapshot](./diagrams/object/examples.md#see-a-reservation-as-a-snapshot).
+[OMG UML 2.5.1 §9.8](https://www.omg.org/spec/UML/2.5.1/PDF)

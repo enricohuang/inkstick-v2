@@ -111,6 +111,7 @@
   },
   {
     "chapter": "object",
+    "page": "diagrams/object/examples.md",
     "source": "object.ink",
     "figure": "object.png",
     "renderer": "inkstick",
@@ -125,6 +126,7 @@
   },
   {
     "chapter": "package",
+    "page": "diagrams/package/examples.md",
     "source": "package.ink",
     "figure": "package.png",
     "renderer": "inkstick",
@@ -142,7 +144,24 @@
     }
   },
   {
+    "chapter": "package",
+    "page": "diagrams/package/examples.md",
+    "source": "package-imports.json",
+    "figure": "package-imports.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "package",
+      "edges.0.kind": "import",
+      "edges.0.from": "Library",
+      "edges.0.to": "Types",
+      "edges.1.kind": "merge",
+      "edges.1.from": "Library",
+      "edges.1.to": "Catalog"
+    }
+  },
+  {
     "chapter": "component",
+    "page": "diagrams/component/examples.md",
     "source": "component.ink",
     "figure": "component.png",
     "renderer": "inkstick",
@@ -157,6 +176,7 @@
   },
   {
     "chapter": "component",
+    "page": "diagrams/component/examples.md",
     "source": "component-interfaces.json",
     "figure": "component-interfaces.png",
     "renderer": "inkstick",
@@ -174,6 +194,21 @@
         "to": "Rates",
         "kind": "connector"
       }
+    }
+  },
+  {
+    "chapter": "component",
+    "page": "diagrams/component/examples.md",
+    "source": "component-assembly.json",
+    "figure": "component-assembly.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "component",
+      "nodes.0.ports.0.id": "publish",
+      "nodes.1.ports.0.id": "receive",
+      "edges.0.kind": "assembly",
+      "edges.0.from": "Events.publish",
+      "edges.0.to": "Notify.receive"
     }
   },
   {
@@ -459,6 +494,7 @@
   },
   {
     "chapter": "object",
+    "page": "diagrams/object/examples.md",
     "source": "object-reservation.ink",
     "figure": "object-reservation.png",
     "renderer": "inkstick",

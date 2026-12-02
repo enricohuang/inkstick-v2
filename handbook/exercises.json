@@ -49,6 +49,7 @@
   },
   {
     "chapter": "object",
+    "page": "diagrams/object/examples.md",
     "source": "object.ink",
     "practice": "cart-quantity.ink",
     "before": "quantity = 2",

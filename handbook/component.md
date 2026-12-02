@@ -1,62 +1,42 @@
 <script setup>
-import figure1 from '../docs/previews/component.png';
-import figure2 from '../docs/previews/component-interfaces.png';
+import worker from '../docs/previews/component.png';
+import contracts from '../docs/previews/component-interfaces.png';
 </script>
 
 # Component diagrams
 
-Which unit of software handles a job, and what does it rely on? A
-**component** is a unit of software you can describe through its
-responsibilities and connections. Start by following a worker's use of a
-queue, then see how to show the contracts a component offers or needs.
+Which part of the software handles a job, and what does it rely on?
+A **component** is a software unit with responsibilities and
+connections. Draw these units to show what they offer and what they
+need from one another.
+
+**Overview** · [Syntax reference](./diagrams/component/syntax.md) · [Examples and use cases](./diagrams/component/examples.md)
 
 ## Show a worker and its dependencies
 
-Run the commands from the [built checkout](./quickstart.md).
+Find the Picker box inside Fulfillment. Follow the arrow labeled
+**Enqueue** to Work queue. It shows a dependency of the worker on the
+queue. The next dependency runs from Work queue to the Dispatch contract.
 
-<<< ../examples/component.ink
+<DiagramFigure :src="worker" :width="350"
+  alt="Picker is inside Fulfillment and has a labeled Enqueue dependency to Work queue, which depends on Dispatch contract."
+  caption="Fulfillment groups Picker. The arrows identify the dependencies of Picker and the queue." />
 
-```sh
-node dist/cli.js render examples/component.ink --renderer inkstick --scale 2 --no-metadata -o output/component.png
-```
-
-<DiagramFigure :src="figure1" :width="350"
-  alt="Picker is inside the Fulfillment component and has a labeled Enqueue dependency to Work queue. A dependency points from Work queue to the Dispatch contract artifact."
-  caption="The larger component contains Picker. The arrows name its dependency on the queue and the queue’s dependency on the contract." />
-
-Find Picker inside Fulfillment. The braces in `component Fulfillment { ... }`
-give Picker that visual container. Follow the Enqueue arrow from Picker
-to the Work queue. The short declaration `[Work queue] as Queue` names the
-destination. The next arrow reaches the Dispatch contract, drawn as an
-artifact because it describes a file or deliverable. Both arrows are
-dependencies in this model.
-
-The line `skinparam componentStyle uml1` chooses the tabbed component
-shape. See the notation guide for other drawing styles.
-[Component notation guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/component-notation.md)
+[Run the dependency example](./diagrams/component/examples.md#show-a-worker-and-its-dependencies).
 
 ## Distinguish provided and required interfaces
 
-A component can offer a contract, such as an API that lets callers request
-approval. It can also need a contract from another component. An
-**interface** names such a contract. Look for a circle for an offered
-interface and an open socket for a required one.
+An **interface** names a contract between units. The ball at **Approval
+API** means Payment gateway offers that interface. The open socket at
+**Currency rates** means Checkout needs that interface. Each shape
+describes the contract of the component it is attached to.
 
-<<< ../examples/component-interfaces.json
-
-```sh
-node dist/cli.js render examples/component-interfaces.json --renderer inkstick --scale 2 --no-metadata -o output/component-interfaces.png
-```
-
-<DiagramFigure :src="figure2" :width="504"
+<DiagramFigure :src="contracts" :width="504"
   alt="Payment gateway connects to a circular ball called Approval API. Checkout connects to an open socket called Currency rates."
-  caption="The ball is an interface Payment gateway provides. The open socket is one Checkout requires." />
+  caption="Read the ball as a contract the gateway offers and the socket as a contract Checkout needs." />
 
-Use `provided-interface` and `required-interface` for the two symbols.
-The `connector` edges use the IDs of the owning component and the interface
-node. Read each connector as an attachment to its own component. Approval
-API is offered by Payment gateway, and Currency rates is needed by Checkout.
-An assembly can join an offered interface to a compatible required one.
-See the
-[interface builder example](https://github.com/enricohuang/inkstick-v2/blob/main/docs/interface-realization-builder.md)
-and [Composite Structure chapter](./composite-structure.md) for interface and connection details.
+[Run the interface example](./diagrams/component/examples.md#distinguish-provided-and-required-interfaces).
+Use [Composite Structure](./composite-structure.md) to trace a port
+into a component's internal parts. Use [Deployment](./deployment.md)
+to place a software unit on a device or runtime.
+[OMG UML 2.5.1 §§11.6 and 11.8](https://www.omg.org/spec/UML/2.5.1/PDF)

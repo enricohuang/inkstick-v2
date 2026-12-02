@@ -1,37 +1,28 @@
 <script setup>
-import figure1 from '../docs/previews/package.png';
+import nested from '../docs/previews/package.png';
 </script>
 
 # Package diagrams
 
-Where would you look for the Book declaration, and who uses it from
-outside? A Package diagram shows named groups and the relationships
-across them. Think of a package as a frame around a set of definitions.
+Where is Book defined, and what depends on it from outside? A Package
+diagram shows groups of definitions, how they are nested, and the
+relationships that reach across them.
+
+**Overview** · [Syntax reference](./diagrams/package/syntax.md) · [Examples and use cases](./diagrams/package/examples.md)
 
 ## Nest packages and cross a boundary
 
-Run the command from the [built checkout](./quickstart.md).
+Look for tabbed frames. **Library** contains **Shelf**, which contains
+**Book** and **Reader**. Now trace the line from **Catalog** to **Book**.
+Catalog uses the definition inside Shelf even though it is outside
+Library. Reader's line stays inside its own package.
 
-<<< ../examples/package.ink
+<DiagramFigure :src="nested" :width="440"
+  alt="Library contains Shelf, which contains Book and Reader. A dependency arrow crosses both frames from Catalog to Book."
+  caption="Read the frames as nested groups and the arrows as relationships across or within those groups." />
 
-```sh
-node dist/cli.js render examples/package.ink --renderer inkstick --scale 2 --no-metadata -o output/package.png
-```
-
-<DiagramFigure :src="figure1" :width="440"
-  alt="A tabbed Library frame contains a Shelf frame with Book and Reader. A dependency from Catalog crosses the package frames to Book."
-  caption="Read the tabbed frames as scopes. Catalog has a dependency on the Book inside Shelf." />
-
-Start at the outer Library frame. Inside it, find Shelf and then Book.
-`package Shelf { ... }` groups the declarations inside the braces.
-Inkstick records the nearest container as `parent`. Read the compiled path
-`Library`, `Shelf`, `Book` from the outermost group to the declaration.
-That sequence of names is Book's **qualified name**.
-
-Next follow the dashed arrow from Catalog. A **dependency** says Catalog
-uses or relies on Book. Read `Catalog ..> Book` from the user to the thing
-it relies on. The arrow crosses both package boundaries. The Reader arrow
-stays inside Shelf. When two declarations share a short name, a qualified
-name can tell you which group to look in.
-[Compact names and ownership](https://github.com/enricohuang/inkstick-v2/blob/main/docs/source-names.md) ·
-[OMG UML 2.5.1 Chapter 12](https://www.omg.org/spec/UML/2.5.1/PDF)
+Nesting establishes where a definition belongs. Use
+[Deployment diagrams](./deployment.md) to show where software runs.
+[Run the nested package example](./diagrams/package/examples.md#nest-packages-and-cross-a-boundary)
+or [read the import and merge example](./diagrams/package/examples.md#show-an-import-and-a-merge).
+[OMG UML 2.5.1 §§12.2–12.3](https://www.omg.org/spec/UML/2.5.1/PDF)
