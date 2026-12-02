@@ -1,10 +1,14 @@
 <script setup>
 import figure1 from '../docs/previews/object.png';
+import reservationFigure from '../docs/previews/object-reservation.png';
 </script>
 
 # Object diagrams
 
-Use an Object diagram to show a snapshot of particular instances. A [Class diagram](./class.md) can define what a cart and a book are. An Object diagram can show one cart, its current quantity, and the book to which it is linked.
+What is in this particular cart right now? An Object diagram shows a
+snapshot of specific things. UML calls each one an **instance**. A
+[Class diagram](./class.md) describes the kinds of things available
+for such a snapshot.
 
 ## Show a cart at checkout
 
@@ -20,15 +24,48 @@ node dist/cli.js render examples/object.ink --renderer inkstick --scale 2 --no-m
   alt="Underlined cart of type Cart has quantity 2 and connects to an underlined item of type Book."
   caption="The labels name particular instances. The line connects this cart to this item." />
 
-`object "cart : Cart" as cart` gives the box its instance-and-class caption
-and gives the source an alias for the link. The underlined header marks an
-instance. The body is a slot display. Here `quantity = 2` gives the cart a
-value for that feature. `cart - item` adds the link; the compiled edge kind
-is `link`.
+Read the underlined header `cart : Cart` as “the cart called cart.”
+The name before the colon identifies the instance, and the name after it
+names the class. The alias after `as` lets the source refer to the box.
 
-Use a different alias for each instance even when two boxes show the same
-class name. In JSON the labels and IDs remain separate, the slot display
-row is in `attributes`, and the edge refers to the IDs. The SDK also has
-a native instance-slot API for queries against model features.
+A **slot** gives a value for one feature of an instance. Look inside the
+cart for `quantity = 2`. The line between the boxes is a **link** between
+those two instances. It comes from `cart - item`.
+
+### Try a different cart quantity
+
+```sh
+mkdir -p output
+cp examples/object.ink output/cart-quantity.ink
+```
+
+Replace `quantity = 2` with `quantity = 3`.
+
+```sh
+node dist/cli.js render output/cart-quantity.ink -o output/cart-quantity.svg
+```
+
+Check that the cart now shows a quantity of 3. The same two instances
+are still linked.
+
+## See a reservation as a snapshot
+
+The [Class example](./class.md#describe-parcel-reservations) says an account
+can hold parcel reservations. This snapshot gives two of those objects
+actual names and values.
+
+<<< ../examples/object-reservation.ink
+
+```sh
+node dist/cli.js render examples/object-reservation.ink --renderer inkstick --scale 2 --no-metadata -o output/object-reservation.png
+```
+
+<DiagramFigure :src="reservationFigure" :width="590"
+  alt="Underlined account acct42 with customerId 42 links to underlined reservation r17 with code 6421."
+  caption="The link shows one particular example of the relationship in the Class chapter." />
+
+The values belong to those two objects. If you draw a second reservation,
+give it its own alias and instance name. To associate slot values with
+shared model features for queries, see the native instance-slot API.
 [Object link guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/object-link-views.md) ·
 [Native instance slots](https://github.com/enricohuang/inkstick-v2/blob/main/docs/semantic-resources.md#instance-slots)

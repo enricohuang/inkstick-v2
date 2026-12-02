@@ -1,14 +1,41 @@
 <script setup>
 import figure1 from '../docs/previews/composite-ports.png';
+import intakeFigure from '../docs/previews/composite-intake.png';
 </script>
 
 # Composite Structure diagrams
 
-Use a Composite Structure diagram when the route through parts matters. A parcel Sorter receives a scan at its boundary and passes it through an inspection part to a routing part.
+Where does a scan enter the sorter, and which part handles it next? A
+Composite Structure diagram lets you trace connections through the parts
+inside a component. First connect to the boundary of a closed box, then
+open that box to follow the route inside.
+
+## Connect two ports
+
+Run the commands from the [built checkout](./quickstart.md). A **port**
+is a named connection point on a box, drawn here as a small square.
+Find the two port declarations in the JSON. Feed has an `output` port
+and Sort has an `input` port. The single edge ties those ports together.
+
+<<< ../examples/composite-intake.json
+
+```sh
+node dist/cli.js render examples/composite-intake.json --renderer inkstick --scale 2 --no-metadata -o output/composite-intake.png
+```
+
+<DiagramFigure :src="intakeFigure" :width="600"
+  alt="One line connects the square output on Parcel feed to the square input on Sorter."
+  caption="The line ends at the squares on the two boxes." />
+
+Read `Feed.output` as “the output port belonging to Feed.” The word
+before the dot is the box's ID. The word after it is a port ID local to
+that box. Another box can have a port with the same local name.
 
 ## Route a scan through owned ports
 
-Run the command from the [built checkout](./quickstart.md). This family uses the drawing JSON model.
+The next drawing connects the public intake to parts inside the sorter.
+Look for the two boxes with `parent: "Sort"`. They are the inspection
+and routing parts, each with ports of its own.
 
 <<< ../examples/composite-ports.json
 
@@ -20,15 +47,15 @@ node dist/cli.js render examples/composite-ports.json --renderer inkstick --scal
   alt="The Parcel feed output connects to the Sorter intake port. A line inside Sorter delegates to its inspection part, which connects to the routing part."
   caption="Trace the scan from the exterior feed to the public intake, then to the two parts inside the Sorter." />
 
-Each part declares `parent: "Sort"` and draws inside the Sorter.
-`ports` defines an ID local to its owner. In an edge, use `owner.port`
-to select the square port rather than its surrounding box.
-`Sort.input` and `Inspect.input` thus refer to different ports.
-A port's `side` controls the attachment side when the layout draws it.
+Follow the edges in order.
 
-The outer `connector` ends at the public intake. The `delegation` edge
-ties that intake to the internal inspection part. The last `connector`
-links inspection output to routing input. Assembly can describe a
-connection between roles inside a structured classifier.
+1. `Feed.output` connects to `Sort.input`, the public intake.
+2. `Sort.input` delegates to `Inspect.input` inside. This **delegation**
+   passes the connection from the outside boundary to a part.
+3. `Inspect.output` connects to `Route.input`, the next part.
+
+The two `input` ports belong to different boxes. The `side` field controls
+where each port attaches. For the software units and contracts involved,
+see [Component diagrams](./component.md).
 [OMG UML 2.5.1 Chapter 11](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [Port and connector authoring](https://github.com/enricohuang/inkstick-v2/blob/main/docs/boundary-ports.md)

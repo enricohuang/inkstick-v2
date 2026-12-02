@@ -1,6 +1,20 @@
+<script setup>
+import equivalentFigure from '../docs/previews/class.png';
+</script>
+
 # Write in text, JSON, or JavaScript
 
-These three inputs describe the same relationship. Article specializes Entry.
+The same diagram can start with a text file, a JSON object, or JavaScript
+code. Each example in this chapter describes one relationship. Article is
+a kind of Entry, so the hollow triangle reaches Entry in all three cases.
+
+<DiagramFigure :src="equivalentFigure" :width="240"
+  alt="Article and Entry are connected by a line with a hollow triangle at Entry."
+  caption="The result to look for after rendering any of the three inputs." />
+
+Start with text when you want to sketch by hand. JSON gives another tool
+explicit fields to read or generate. Use JavaScript when your application
+builds the diagram in code.
 
 ## Compact text
 
@@ -14,6 +28,10 @@ aliases to reference each class. Run the commands in this chapter from the
 node dist/cli.js compile examples/class.ink -o output/article-text.json
 ```
 
+Open the generated file to find two nodes, or boxes, and a single edge,
+or relationship. The text arrow becomes an edge whose kind is
+`generalization`.
+
 The compact source reader accepts selected PlantUML-compatible forms, including
 the optional `@startuml` and `@enduml` envelope. Use `inkstick keywords`
 and `inkstick language` to discover recognized vocabulary, and validate a
@@ -23,8 +41,10 @@ source file to check that a form applies in context.
 
 ## JSON
 
-Use stable IDs and explicit relationship kinds when generating an input.
-The layout property below places the general class below the specific class.
+Read `nodes` to find the box IDs and captions. In `edges`, `from` is the
+specific class ID, `to` is the general class ID, and `kind` selects the
+relationship. The layout preference asks Inkstick to place Entry below
+Article.
 
 <<< ../examples/class.json
 
@@ -45,11 +65,12 @@ renderer or serialize. This example prints it as JSON.
 <<< ../examples/class-builder.mjs{js}
 
 ```sh
+mkdir -p output
 node examples/class-builder.mjs > output/article-builder.json
 node dist/cli.js render output/article-builder.json -o output/article.svg
 ```
 
-The three JSON files carry the same normalized model. Compare the node IDs,
-relationship kind, endpoints, and layout preference. The [Class chapter](./class.md)
-explains the rendered arrow and extends the model with typed members and
-multiplicities.
+All three compiled outputs carry the same model. Compare the IDs in
+`nodes` and the `from`, `to`, and `kind` in `edges`, then open
+`output/article.svg` to check the triangle. The [Class chapter](./class.md)
+adds attributes, operations, and counts to the picture.

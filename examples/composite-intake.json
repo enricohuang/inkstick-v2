@@ -1,0 +1,21 @@
+{
+  "type": "composite-structure",
+  "direction": "right",
+  "nodes": [
+    {
+      "id": "Feed",
+      "kind": "component",
+      "label": "Parcel feed",
+      "ports": [{ "id": "output", "label": "scanned parcel" }]
+    },
+    {
+      "id": "Sort",
+      "kind": "component",
+      "label": "Sorter",
+      "ports": [{ "id": "input", "side": "west", "label": "parcel intake" }]
+    }
+  ],
+  "edges": [
+    { "from": "Feed.output", "to": "Sort.input", "kind": "connector" }
+  ]
+}

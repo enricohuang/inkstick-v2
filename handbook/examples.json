@@ -420,5 +420,35 @@
       "edges.0.from": "Article",
       "edges.0.to": "Entry"
     }
+  },
+  {
+    "chapter": "object",
+    "source": "object-reservation.ink",
+    "figure": "object-reservation.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "object",
+      "nodes.0.label": "acct42 : Pickup account",
+      "nodes.1.attributes.0": "code = 6421",
+      "edges.0.from": "account",
+      "edges.0.to": "reservation",
+      "edges.0.kind": "link"
+    }
+  },
+  {
+    "chapter": "composite-structure",
+    "source": "composite-intake.json",
+    "figure": "composite-intake.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "composite-structure",
+      "nodes.0.ports.0.id": "output",
+      "nodes.1.ports.0.id": "input",
+      "edges.0": {
+        "from": "Feed.output",
+        "to": "Sort.input",
+        "kind": "connector"
+      }
+    }
   }
 ]

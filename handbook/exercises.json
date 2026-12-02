@@ -44,5 +44,18 @@
         "kind": "reply"
       }
     }
+  },
+  {
+    "chapter": "object",
+    "source": "object.ink",
+    "practice": "cart-quantity.ink",
+    "before": "quantity = 2",
+    "after": "quantity = 3",
+    "expect": {
+      "nodes.0.attributes.0": "quantity = 3",
+      "edges.0.from": "cart",
+      "edges.0.to": "item",
+      "edges.0.kind": "link"
+    }
   }
 ]
