@@ -45,3 +45,11 @@ To show which condition the locker stays in between events, use
 [State](./state.md). To show who sends each message during a pickup,
 use [Sequence](./sequence.md#model-a-parcel-pickup).
 [OMG UML 2.5.1 §§15.3.3.3–15.3.3.5](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+Can the shipment be released when the parcels are counted but the receipts are still being reviewed?
+
+::: details Read the answer
+Trace both paths into the join bar. Release the shipment follows that bar and waits for both checks. At the merge diamond in the pickup example, either alternative can continue.
+:::

@@ -29,3 +29,11 @@ stereotype instance. A [Class diagram](./class.md) can show what
 a particular domain class describes.
 [Run the audit vocabulary example](./diagrams/profile/examples.md#define-an-audit-vocabulary).
 [OMG UML 2.5.1 §§12.3.4 and 12.4.9.5](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+Does the Extension ending at Component mean every component is already marked Audited?
+
+::: details Read the answer
+The filled arrow identifies Component as an eligible kind of element. Applying Audited to a particular component is a separate modeling step. The hollow triangle on the Critical line describes specialization.
+:::

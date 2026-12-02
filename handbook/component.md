@@ -40,3 +40,11 @@ Use [Composite Structure](./composite-structure.md) to trace a port
 into a component's internal parts. Use [Deployment](./deployment.md)
 to place a software unit on a device or runtime.
 [OMG UML 2.5.1 §§11.6 and 11.8](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+Which component needs currency rates, and which one offers an approval API?
+
+::: details Read the answer
+Follow each interface symbol back to its component. The open socket for Currency rates belongs to Checkout. The circle for Approval API belongs to Payment gateway. These are two separately named contracts.
+:::

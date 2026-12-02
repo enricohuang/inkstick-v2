@@ -29,3 +29,11 @@ Use [Component diagrams](./component.md) to describe the roles of the
 software units themselves.
 [Run the hosting example](./diagrams/deployment/examples.md#place-a-tracking-service-on-an-edge-device).
 [OMG UML 2.5.1 §§19.2–19.3](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+If the tracking archive moves to another runtime, which part of the picture needs to change?
+
+::: details Read the answer
+Find the box containing `tracking.tgz`. Its enclosing execution environment identifies its host. Move the artifact under the new runtime in the model. The **secure channel** describes the connection between devices.
+:::

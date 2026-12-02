@@ -30,3 +30,11 @@ see [Activity](./activity.md) or trace the messages in the
 
 [Run the locker example](./diagrams/use-case/examples.md#show-the-recipient-s-goals).
 [OMG UML 2.5.1 §§18.1–18.2](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+Does the arrow from Request help to Collect parcel mean that help happens first?
+
+::: details Read the answer
+Read the word **extend** beside the dashed arrow. Collect parcel is the goal that can gain extra behavior. The arrow identifies the extended use case. A sequence of events would need a behavioral walkthrough.
+:::

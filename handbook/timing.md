@@ -42,3 +42,11 @@ annotation shows the requirement to arrive within 10 seconds.
 Use a [Sequence diagram](./sequence.md) when ordering and participants
 matter more than measuring each interval.
 [OMG UML 2.5.1 §17.11](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+When the elevator receives the request, how much of the arrival window has elapsed?
+
+::: details Read the answer
+Read the message endpoints against the ruler. The button is pressed at 0 s and the request reaches the elevator at 1 s. One second of the ten-second window has elapsed, leaving nine seconds until the deadline.
+:::

@@ -65,3 +65,11 @@ again. [Read the branches in the source](./diagrams/sequence/examples.md#show-al
 [Inspect the ordered events and two alternative groups](./diagrams/sequence/examples.md#compile-and-render).
 Use a [Communication diagram](./communication.md) when the connections
 among participants are the focus.
+
+## Check your reading
+
+Does an expired code cause the locker to open before it asks for a new code?
+
+::: details Read the answer
+Read the four shared messages, then trace only the **Code expired** branch. That branch requests a new code. The message to open the compartment belongs to the **Code approved** alternative.
+:::

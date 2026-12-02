@@ -41,3 +41,11 @@ those connections, or a [Component diagram](./component.md) to show
 the contracts between whole software units.
 [Run the internal routing example](./diagrams/composite-structure/examples.md#route-a-scan-through-owned-ports).
 [OMG UML 2.5.1 §§11.2–11.3](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+## Check your reading
+
+When a parcel reaches the sorter boundary, which internal part receives it first?
+
+::: details Read the answer
+Start at the intake square on Sorter and follow the delegation line to the input on inspection. The next connector runs from the inspection output to the routing input.
+:::

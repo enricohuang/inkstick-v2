@@ -33,3 +33,11 @@ flow of individual actions.
 ### Try ending a declined reservation
 
 [Change the retry path so a declined reservation ends the flow](./diagrams/interaction-overview/examples.md#try-ending-a-declined-reservation).
+
+## Check your reading
+
+On a retry, does the scenario send a confirmation before looking up availability again?
+
+::: details Read the answer
+Follow the **retry** arrow from the decision. It goes directly back to **Look up availability**. The **accepted** path reaches **Send confirmation**.
+:::
