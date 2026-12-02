@@ -57,5 +57,24 @@
       "edges.0.to": "item",
       "edges.0.kind": "link"
     }
+  },
+  {
+    "chapter": "activity",
+    "source": "activity-conditional.ink",
+    "practice": "pickup-light.ink",
+    "before": ":Open the locker;",
+    "after": ":Open the locker;\n  :Turn on the bay light;",
+    "expect": {
+      "nodes.2.label": "Open the locker",
+      "nodes.3.label": "Turn on the bay light",
+      "nodes.4.label": "Ask for another code",
+      "edges.2.from": "_text_action_3",
+      "edges.2.to": "_text_action_4",
+      "edges.3.guard": "no",
+      "edges.3.to": "_text_action_5",
+      "edges.4.to": "_text_merge_6",
+      "edges.5.to": "_text_merge_6",
+      "nodes.6.label": "Record the attempt"
+    }
   }
 ]

@@ -450,5 +450,22 @@
         "kind": "connector"
       }
     }
+  },
+  {
+    "chapter": "state",
+    "source": "state-locker-door.ink",
+    "figure": "state-locker-door.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "state",
+      "edges.0.to": "Locked",
+      "edges.1.from": "Locked",
+      "edges.1.to": "Open",
+      "edges.1.trigger": "scan",
+      "edges.1.guard": "code active",
+      "edges.1.effect": "unlock",
+      "edges.2.from": "Open",
+      "edges.2.to": "Locked"
+    }
   }
 ]

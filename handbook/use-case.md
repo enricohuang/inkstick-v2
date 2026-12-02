@@ -4,7 +4,9 @@ import figure1 from '../docs/previews/use-case.png';
 
 # Use Case diagrams
 
-Use a Use Case diagram to show what a person or external system expects to accomplish at a system boundary. Here a recipient collects a parcel from a locker and may request help.
+What can a recipient do at the locker? A **use case** names a goal or
+behavior a system offers. The diagram places those goals inside the
+system's boundary and shows who takes part from the outside.
 
 ## Show the recipient’s goals
 
@@ -20,14 +22,21 @@ node dist/cli.js render examples/use-case.ink --renderer inkstick --scale 2 --no
   alt="Recipient stands outside the Parcel locker rectangle. The Collect parcel ellipse inside the boundary includes Verify pickup code. Request help has an Extend arrow toward Collect parcel."
   caption="The subject frame lists the locker’s use cases. The actor’s line reaches the collection goal." />
 
-`actor Recipient` creates the external role. The rectangle encloses the
-three goals of the subject. Parentheses and the `usecase` keyword both
-declare use-case ellipses here. `as` provides an alias for later edges.
+Start at the stick figure outside the rectangle. Recipient is the
+**actor**, the role taking part in collection. Follow the solid line
+from Recipient to the Collect parcel oval inside the Parcel locker
+boundary. In source that line is `Recipient -- Collect`.
 
-`Recipient -- Collect` connects the actor to the goal. The Include arrow
-goes from Collect to Verify because collection includes verification.
-The Extend arrow starts at Help and points to Collect because Help adds
-behavior to the collection use case. Use a [Sequence diagram](./sequence.md)
-to show the order of messages for one scenario.
+Parentheses and `usecase` both create ovals here. The alias after `as`
+is the name used in the arrows. Read the two dashed arrows by their labels
+and their tips.
+
+- **Include** points from Collect parcel to Verify pickup code. Collection
+  uses verification as part of its behavior.
+- **Extend** points from Request help to Collect parcel. Requesting help
+  adds behavior to the collection use case when help is needed.
+
+To follow the steps for an approved or expired code, continue to the
+[parcel pickup Sequence](./sequence.md#model-a-parcel-pickup).
 [OMG UML 2.5.1 Chapter 18](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [PlantUML-compatible Use Case spelling](https://plantuml.com/use-case-diagram)

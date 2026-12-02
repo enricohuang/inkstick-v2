@@ -5,7 +5,9 @@ import figure2 from '../docs/previews/flowchart-retry.png';
 
 # Flowcharts
 
-Use a flowchart for a process with familiar input, processing, decision, and terminal shapes. Start with a linear package registration, then show how to rescan an unreadable barcode.
+How does a parcel go from arrival to registration? A flowchart follows
+the steps of a process. Start with the straight path, then add a decision
+and a way to retry the scan.
 
 ## Register a package
 
@@ -21,14 +23,17 @@ node dist/cli.js render examples/flowchart.ink --renderer inkstick --scale 2 --n
   alt="A row connects Start, Read the barcode, Write the pickup record, and Stop. The middle arrow has the code received caption."
   caption="Start and Stop are terminators. The two intervening boxes describe process steps." />
 
-`diagram flowchart` selects Flowchart interpretation for this compact
-action syntax. `left to right direction` controls placement. The action
-rows become process boxes. `-> code received;` gives the outgoing link a
-caption, which appears between the two steps.
+Look for the rounded Start and Stop shapes, called **terminators**.
+Follow the process boxes in between from left to right.
+`diagram flowchart` selects this diagram family, and
+`left to right direction` places the sequence across the page.
+The line `-> code received;` labels the arrow between the two steps.
 
 ## Retry an unreadable barcode
 
-The JSON version chooses a dedicated input/output shape and names the two branches explicitly.
+When the barcode can be unreadable, add a decision between scanning and
+recording. In the JSON below, find the `Check` ID and its two outgoing
+edges. One goes back to Scan to retry, and the other goes to Record.
 
 <<< ../examples/flowchart.json
 
@@ -40,9 +45,11 @@ node dist/cli.js render examples/flowchart.json --renderer inkstick --scale 2 --
   alt="Parcel arrives then enters a slanted Read the barcode shape. At Barcode readable, retry loops back to reading while readable continues to recording and Parcel registered."
   caption="Follow the retry arrow back to the scan. The readable branch goes through recording to the final terminator." />
 
-`kind: "input-output"` gives the scan its slanted shape. The
-`decision` node uses a diamond. Both `control-flow` edges from Check
-refer to the IDs of their destination nodes, and `guard` labels each
-condition. The retry edge points back to Scan to form the loop. The
-readable edge reaches Record and then the last terminator.
+Match `kind: "input-output"` to the slanted scan box and `decision` to
+the diamond. Each condition comes from a `guard` field on an arrow.
+Follow **retry** back to the scan or **readable** to the recording step
+and the final terminator.
+
+For a workflow with synchronization bars, see
+[Activity diagrams](./activity.md#join-parallel-parcel-checks).
 [Workflow loops](https://github.com/enricohuang/inkstick-v2/blob/main/docs/workflow-loops.md)
