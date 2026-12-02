@@ -33,5 +33,45 @@
       "edges.1.sourceMultiplicity": "1",
       "edges.1.targetMultiplicity": "0..*"
     }
+  },
+  {
+    "chapter": "sequence",
+    "source": "sequence.ink",
+    "figure": "sequence.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "sequence",
+      "events.0": {
+        "type": "message",
+        "from": "Reader",
+        "to": "Library",
+        "label": "lookup",
+        "kind": "sync"
+      },
+      "events.1": {
+        "type": "message",
+        "from": "Library",
+        "to": "Reader",
+        "label": "found",
+        "kind": "reply"
+      }
+    }
+  },
+  {
+    "chapter": "sequence",
+    "source": "sequence-parcel-pickup.ink",
+    "figure": "sequence-parcel-pickup.png",
+    "renderer": "excalidraw",
+    "expect": {
+      "type": "sequence",
+      "numbering": true,
+      "participants.2.kind": "control",
+      "events.2.type": "activate",
+      "events.2.participant": "Pickup",
+      "events.5.operator": "alt",
+      "events.5.operands.0.guard": "Code approved",
+      "events.5.operands.1.guard": "Code expired",
+      "events.6.type": "deactivate"
+    }
   }
 ]

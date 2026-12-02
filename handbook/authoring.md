@@ -4,18 +4,14 @@ These three inputs describe the same relationship. Article specializes Entry.
 
 ## Compact text
 
-Save this as `article.ink`. In Sequence diagrams, the same text entry point
-accepts participant declarations, message arrows, and interaction blocks.
+The existing `examples/class.ink` file selects the Class reader and uses
+aliases to reference each class. Run the commands in this chapter from the
+[built checkout](./quickstart.md).
 
-```text
-diagram class
-class "Article" as Article
-class "Entry" as Entry
-Article --|> Entry
-```
+<<< ../examples/class.ink
 
 ```sh
-node dist/cli.js compile article.ink -o output/article.json
+node dist/cli.js compile examples/class.ink -o output/article-text.json
 ```
 
 The compact source reader accepts selected PlantUML-compatible forms, including
@@ -30,23 +26,10 @@ source file to check that a form applies in context.
 Use stable IDs and explicit relationship kinds when generating an input.
 The layout property below places the general class below the specific class.
 
-```json
-{
-  "version": 1,
-  "type": "class",
-  "nodes": [
-    { "id": "Article", "kind": "class", "label": "Article" },
-    { "id": "Entry", "kind": "class", "label": "Entry" }
-  ],
-  "edges": [
-    {
-      "from": "Article",
-      "to": "Entry",
-      "kind": "generalization",
-      "layout": { "direction": "down", "priority": "normal" }
-    }
-  ]
-}
+<<< ../examples/class.json
+
+```sh
+node dist/cli.js compile examples/class.json -o output/article-json.json
 ```
 
 Run `node dist/cli.js schema` to retrieve the installed drawing schema.
@@ -55,29 +38,18 @@ Run `node dist/cli.js schema` to retrieve the installed drawing schema.
 
 ## JavaScript
 
-Use ESM imports in an `.mjs` file. Call `.build()` to produce the canonical
-model, then pass it to an SDK renderer or serialize it.
+The builder's `.inherit()` takes the specific classifier first and the
+general one second. `.build()` returns a model you can pass to the SDK
+renderer or serialize. This example prints it as JSON.
 
-```js
-import { writeFile } from 'node:fs/promises';
-import { diagram, renderSvg } from '@inkstick/core';
-
-const model = diagram('class')
-  .class('Article')
-  .class('Entry')
-  .inherit('Article', 'Entry', { layout: { direction: 'down', priority: 'normal' } })
-  .build();
-
-await writeFile('article.svg', await renderSvg(model));
-```
-
-From the built checkout, run the three checked-in examples to compare the
-canonical output.
+<<< ../examples/class-builder.mjs{js}
 
 ```sh
-node examples/class-text.mjs
-node examples/class-json.mjs
-node examples/class-builder.mjs
+node examples/class-builder.mjs > output/article-builder.json
+node dist/cli.js render output/article-builder.json -o output/article.svg
 ```
 
-Read [CLI, SDK, and MCP](./tools.md) for integration examples.
+The three JSON files carry the same normalized model. Compare the node IDs,
+relationship kind, endpoints, and layout preference. The [Class chapter](./class.md)
+explains the rendered arrow and extends the model with typed members and
+multiplicities.

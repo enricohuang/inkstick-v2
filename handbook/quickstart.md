@@ -17,12 +17,7 @@ Run the rest of the commands from the checkout root.
 The example declares two classes. The generalization arrow points from
 `Article`, the specific class, to `Entry`, the general class.
 
-```text
-diagram class
-class "Article" as Article
-class "Entry" as Entry
-Article --|> Entry
-```
+<<< ../examples/class.ink
 
 Render the [checked-in source](https://github.com/enricohuang/inkstick-v2/blob/main/examples/class.ink)
 and open `output/class.svg` in a browser.
@@ -63,4 +58,6 @@ The installed package provides `inkstick`, `inkstick-mcp`, and the
 `@inkstick/core` JavaScript entry point. Replace `node dist/cli.js` with
 `inkstick` in the following examples when the binary is on your path.
 
-Continue with [core concepts](./concepts.md) or the [parcel pickup sequence](./sequence.md).
+Continue with [core concepts](./concepts.md) to see why the same diagram can
+come from several inputs. The [Class chapter](./class.md) builds on this example
+with attributes, operations, and associations.
