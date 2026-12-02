@@ -5,110 +5,63 @@ import pickup from '../docs/previews/sequence-parcel-pickup.png';
 
 # Sequence diagrams
 
-Who sends the first message, and what comes back? Use a Sequence diagram
-when you need to answer that question. Find the people or systems named
-across the top, then read the arrows down the page.
+Who sends the first message, and what comes back? A Sequence diagram
+shows an exchange among people, services, or other participants. Read
+the arrows down the page to see the order of the exchange.
+
+**Overview** · [Syntax reference](./diagrams/sequence/syntax.md) · [Examples and use cases](./diagrams/sequence/examples.md)
 
 ## Look up an item
 
-Run the commands from the [built checkout](./quickstart.md). Reader asks
-Library for an item, and Library replies.
-
-<<< ../examples/sequence.ink
-
-```sh
-node dist/cli.js render examples/sequence.ink --renderer inkstick --scale 2 --no-metadata -o output/sequence.png
-```
+The named boxes at the top identify the participants. Their vertical
+**lifelines** give the arrows somewhere to start and end. Follow the
+upper arrow from Reader to Library. Then follow the dashed reply below
+it back to Reader.
 
 <DiagramFigure :src="lookup" :width="452"
-  alt="Reader and Library each have a vertical lifeline. A solid lookup arrow points from Reader to Library and a dashed found arrow points back."
-  caption="The lookup comes first. The dashed reply below it returns to Reader." />
+  alt="A solid lookup arrow points from Reader to Library. A lower dashed found arrow points back to Reader."
+  caption="Read lookup first, then found. Arrowheads indicate the receiver." />
 
-A **participant** is a person or system taking part. The dashed vertical
-line under its name is its **lifeline**, which gives each message a place
-along the interaction. The line `Reader -> Library: lookup` uses the
-aliases to say who sends the call and who receives it. The text after the
-colon becomes the arrow's caption.
-
-Now read `Library --> Reader: found`. The dashed reply arrowhead points to
-Reader. The reply's lower position shows that it happens after the call.
-The visual arrow can point left or right depending on the participants'
-positions.
+Left and right identify participants in this picture. The distance
+between the arrows leaves the elapsed time unspecified. Use a
+[Timing diagram](./timing.md) to read measured intervals.
+[Run the lookup example](./diagrams/sequence/examples.md#look-up-an-item).
 
 ### Try a lookup that finds nothing
 
-```sh
-mkdir -p output
-cp examples/sequence.ink output/lookup-without-result.ink
-```
-
-Replace `Library --> Reader: found` with `Library --> Reader: no match`.
-
-```sh
-node dist/cli.js render output/lookup-without-result.ink -o output/lookup-without-result.svg
-```
-
-Check the lower arrow. Its caption reads **no match**, it stays dashed,
-and its arrowhead still points to Reader.
+[Change the reply and check where its arrow points](./diagrams/sequence/examples.md#try-a-lookup-that-finds-nothing).
 
 ## Model a parcel pickup
 
-Follow a scan at a parcel locker from top to bottom. The first four arrows
-show the same check in every case. The large frame underneath shows how
-the interaction continues when the code is approved or expired.
+Start with the four arrows above the large frame. They show the scan
+and the check shared by both outcomes. Then read the condition of
+each group of messages inside the frame.
 
 <DiagramFigure :src="pickup"
-  alt="Four lifelines show ten numbered messages, a highlighted service activation, and an alt frame split into approved and expired-code branches."
-  caption="Read the four shared messages first, then follow the group for an approved or expired code." />
+  alt="Four lifelines show numbered messages, an activation on the Pickup service, and a frame split into approved and expired-code branches."
+  caption="Read the scan and verification first. Then follow the group for the applicable code condition." />
 
-<<< ../examples/sequence-parcel-pickup.ink
-
-```sh
-node dist/cli.js render examples/sequence-parcel-pickup.ink --renderer excalidraw --scale 2 --no-metadata -o output/sequence-parcel-pickup.png
-```
+[Run the parcel pickup example](./diagrams/sequence/examples.md#model-a-parcel-pickup).
 
 ### Declare the lifelines
 
-Declare participants in left-to-right order. The example uses `actor` for
-the recipient, `boundary` for the terminal, `control` for the pickup
-service, and `database` for the register. These keywords select distinct
-symbols. Quoted captions such as `"Pickup service"` appear in the drawing.
-Aliases such as `Pickup` keep the message lines short.
+The recipient, terminal, service, and register have distinct symbols at
+their lifeline headings. [Look up the declaration forms](./diagrams/sequence/syntax.md#declare-participants).
 
 ### Send messages and show the service working
 
-`autonumber` adds a number to each message caption in source order. The
-narrow bar on the Pickup lifeline is an **activation**, the span during
-which that participant is working. It starts at `activate Pickup` after
-the service receives `Verify code` and ends at `deactivate Pickup` after
-both alternatives.
+The narrow bar on the Pickup lifeline marks the service working during
+that span. [See where the example starts and ends the activation](./diagrams/sequence/examples.md#send-messages-and-show-the-service-working).
 
 ### Show alternate outcomes
 
-Read the frame as two possible groups of messages. Each group is an
-**operand**, and its label gives the **guard**, or condition for following it.
-In the source, `alt Code approved` opens the frame, `else Code expired`
-starts the next group, and `end` closes it. Follow the upper group to see
-the collection recorded or the lower group to see the request for a new
-code. UML calls the whole frame a combined fragment.
-[OMG UML 2.5.1 Chapter 17](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[PlantUML-compatible Sequence spelling](https://plantuml.com/sequence-diagram)
+The `alt` frame groups possible paths. An approved code leads to a
+recorded collection. An expired code leads to instructions for trying
+again. [Read the branches in the source](./diagrams/sequence/examples.md#show-alternate-outcomes).
+[OMG UML 2.5.1 Chapter 17](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ## Compile and render
 
-```sh
-node dist/cli.js compile examples/sequence-parcel-pickup.ink -o output/pickup.json
-node dist/cli.js render output/pickup.json --renderer excalidraw -o output/pickup.svg
-```
-
-The compiled JSON has ordered `participants` and `events`. Each message
-stores the sender and receiver's aliases. The alternative keeps separate
-operand event lists. Use `compile` to inspect those facts before changing
-the drawing style.
-
-Use a [Communication diagram](./communication.md) to emphasize who is
-connected to whom, or a [Timing diagram](./timing.md) to show measured time.
-
-Try a [nested loop](https://github.com/enricohuang/inkstick-v2/blob/main/examples/sequence-branches.ink),
-[interaction references across pages](https://github.com/enricohuang/inkstick-v2/blob/main/examples/sequence-references.ink),
-or [messages across a diagram boundary](https://github.com/enricohuang/inkstick-v2/blob/main/examples/sequence-boundaries.ink).
+[Inspect the ordered events and two alternative groups](./diagrams/sequence/examples.md#compile-and-render).
+Use a [Communication diagram](./communication.md) when the connections
+among participants are the focus.

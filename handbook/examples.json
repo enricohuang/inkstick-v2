@@ -53,6 +53,7 @@
   },
   {
     "chapter": "sequence",
+    "page": "diagrams/sequence/examples.md",
     "source": "sequence.ink",
     "figure": "sequence.png",
     "renderer": "inkstick",
@@ -76,6 +77,7 @@
   },
   {
     "chapter": "sequence",
+    "page": "diagrams/sequence/examples.md",
     "source": "sequence-parcel-pickup.ink",
     "figure": "sequence-parcel-pickup.png",
     "renderer": "excalidraw",
@@ -89,6 +91,22 @@
       "events.5.operands.0.guard": "Code approved",
       "events.5.operands.1.guard": "Code expired",
       "events.6.type": "deactivate"
+    }
+  },
+  {
+    "chapter": "sequence",
+    "page": "diagrams/sequence/examples.md",
+    "source": "sequence-branches.ink",
+    "figure": "sequence-branches.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "sequence",
+      "events.1.operator": "alt",
+      "events.1.operands.1.guard": "Retry required",
+      "events.1.operands.1.events.0.operator": "loop",
+      "events.1.operands.1.events.0.operands.0.guard": "While retries remain",
+      "events.1.operands.1.events.0.operands.0.events.0.label": "Send new code",
+      "events.1.operands.2.events.0.label": "Hold the parcel"
     }
   },
   {
@@ -160,6 +178,7 @@
   },
   {
     "chapter": "composite-structure",
+    "page": "diagrams/composite-structure/examples.md",
     "source": "composite-ports.json",
     "figure": "composite-ports.png",
     "renderer": "inkstick",
@@ -454,6 +473,7 @@
   },
   {
     "chapter": "composite-structure",
+    "page": "diagrams/composite-structure/examples.md",
     "source": "composite-intake.json",
     "figure": "composite-intake.png",
     "renderer": "inkstick",

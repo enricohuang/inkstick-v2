@@ -31,6 +31,7 @@
   },
   {
     "chapter": "sequence",
+    "page": "diagrams/sequence/examples.md",
     "source": "sequence.ink",
     "practice": "lookup-without-result.ink",
     "before": "Library --> Reader: found",

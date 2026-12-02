@@ -1,62 +1,43 @@
 <script setup>
-import figure1 from '../docs/previews/composite-ports.png';
-import intakeFigure from '../docs/previews/composite-intake.png';
+import intake from '../docs/previews/composite-intake.png';
+import interior from '../docs/previews/composite-ports.png';
 </script>
 
 # Composite Structure diagrams
 
-Where does a scan enter the sorter, and which part handles it next? A
-Composite Structure diagram lets you trace connections through the parts
-inside a component. First connect to the boundary of a closed box, then
-open that box to follow the route inside.
+Where does a scan enter the sorter, and which part can handle it next?
+A Composite Structure diagram opens up a structured box and shows the
+parts and connections inside it. The small squares on the boxes are
+**ports**, or named connection points.
+
+**Overview** · [Syntax reference](./diagrams/composite-structure/syntax.md) · [Examples and use cases](./diagrams/composite-structure/examples.md)
 
 ## Connect two ports
 
-Run the commands from the [built checkout](./quickstart.md). A **port**
-is a named connection point on a box, drawn here as a small square.
-Find the two port declarations in the JSON. Feed has an `output` port
-and Sort has an `input` port. The single edge ties those ports together.
+Start with Parcel feed on the left. Its output is the square marked
+**scanned parcel**. Follow the line to the intake square owned by Sorter.
+The two boxes each have a connection point for a particular role.
 
-<<< ../examples/composite-intake.json
+<DiagramFigure :src="intake" :width="600"
+  alt="A line connects the scanned parcel port on Parcel feed to the parcel intake port on Sorter."
+  caption="Follow the line between the small squares attached to the two owners." />
 
-```sh
-node dist/cli.js render examples/composite-intake.json --renderer inkstick --scale 2 --no-metadata -o output/composite-intake.png
-```
-
-<DiagramFigure :src="intakeFigure" :width="600"
-  alt="One line connects the square output on Parcel feed to the square input on Sorter."
-  caption="The line ends at the squares on the two boxes." />
-
-Read `Feed.output` as “the output port belonging to Feed.” The word
-before the dot is the box's ID. The word after it is a port ID local to
-that box. Another box can have a port with the same local name.
+[Run the port connection example](./diagrams/composite-structure/examples.md#connect-two-ports).
 
 ## Route a scan through owned ports
 
-The next drawing opens the sorter to show its two internal parts.
+Sorter now contains inspection and routing parts. Start again at the
+outer intake square. The line from that square to the inspection part's
+input shows **delegation**, a connection from the owner's boundary to
+a part inside. Follow the next connector to the routing part.
 
-<DiagramFigure :src="figure1"
-  alt="The Parcel feed output connects to the Sorter intake port. A line inside Sorter delegates to its inspection part, which connects to the routing part."
-  caption="Trace the scan from the exterior feed to the public intake, then to the two parts inside the Sorter." />
+<DiagramFigure :src="interior"
+  alt="The external Parcel feed meets the Sorter intake. Inside Sorter, the intake line reaches the inspection part, which connects to the routing part."
+  caption="First cross the Sorter boundary, then trace the connections within it." />
 
-Follow the edges in order.
-
-1. `Feed.output` connects to `Sort.input`, the public intake.
-2. `Sort.input` delegates to `Inspect.input` inside. This **delegation**
-   passes the connection from the outside boundary to a part.
-3. `Inspect.output` connects to `Route.input`, the next part.
-
-In the source below, `parent: "Sort"` puts the inspection and routing
-parts inside the Sorter. Read each port ID with its owner. For example,
-`Sort.input` and `Inspect.input` are different ports even though both
-use the local ID `input`. The `side` field controls where each port attaches.
-
-<<< ../examples/composite-ports.json
-
-```sh
-node dist/cli.js render examples/composite-ports.json --renderer inkstick --scale 2 --no-metadata -o output/composite-ports.png
-```
-
-For the software units and contracts involved, see [Component diagrams](./component.md).
-[OMG UML 2.5.1 Chapter 11](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[Port and connector authoring](https://github.com/enricohuang/inkstick-v2/blob/main/docs/boundary-ports.md)
+The connectors show which parts are wired together. Use a
+[Sequence diagram](./sequence.md) to show a particular exchange across
+those connections, or a [Component diagram](./component.md) to show
+the contracts between whole software units.
+[Run the internal routing example](./diagrams/composite-structure/examples.md#route-a-scan-through-owned-ports).
+[OMG UML 2.5.1 §§11.2–11.3](https://www.omg.org/spec/UML/2.5.1/PDF)
