@@ -123,3 +123,17 @@
     right: 60px;
   }
 }
+
+.vp-doc .book-contents .chapter-guides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.vp-doc .chapter-guides li + li {
+  margin: 0;
+}

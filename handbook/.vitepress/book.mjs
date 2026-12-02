@@ -17,13 +17,13 @@ export const book = [
     description: 'Use those building blocks to name the parts of a system and show how they fit.',
     start: 7,
     items: [
-      { text: 'Class diagrams', link: '/class' },
-      { text: 'Object diagrams', link: '/object' },
-      { text: 'Package diagrams', link: '/package' },
-      { text: 'Component diagrams', link: '/component' },
-      { text: 'Composite Structure diagrams', link: '/composite-structure' },
-      { text: 'Deployment diagrams', link: '/deployment' },
-      { text: 'Profile diagrams', link: '/profile' },
+      diagramChapter('Class diagrams', 'class'),
+      diagramChapter('Object diagrams', 'object'),
+      diagramChapter('Package diagrams', 'package'),
+      diagramChapter('Component diagrams', 'component'),
+      diagramChapter('Composite Structure diagrams', 'composite-structure', 'JSON reference'),
+      diagramChapter('Deployment diagrams', 'deployment'),
+      diagramChapter('Profile diagrams', 'profile', 'JSON reference'),
     ],
   },
   {
@@ -31,10 +31,10 @@ export const book = [
     description: 'Follow what happens when someone uses the system and how its state changes.',
     start: 14,
     items: [
-      { text: 'Use Case diagrams', link: '/use-case' },
-      { text: 'Activity diagrams', link: '/activity' },
-      { text: 'State diagrams', link: '/state' },
-      { text: 'Flowcharts', link: '/flowchart' },
+      diagramChapter('Use Case diagrams', 'use-case'),
+      diagramChapter('Activity diagrams', 'activity'),
+      diagramChapter('State diagrams', 'state'),
+      diagramChapter('Flowcharts', 'flowchart'),
     ],
   },
   {
@@ -42,10 +42,10 @@ export const book = [
     description: 'Follow the messages behind that behavior and read when each change happens.',
     start: 18,
     items: [
-      { text: 'Sequence diagrams', link: '/sequence' },
-      { text: 'Communication diagrams', link: '/communication' },
-      { text: 'Interaction Overview diagrams', link: '/interaction-overview' },
-      { text: 'Timing diagrams', link: '/timing' },
+      diagramChapter('Sequence diagrams', 'sequence'),
+      diagramChapter('Communication diagrams', 'communication', 'JSON reference'),
+      diagramChapter('Interaction Overview diagrams', 'interaction-overview', 'JSON reference'),
+      diagramChapter('Timing diagrams', 'timing'),
     ],
   },
   {
@@ -64,3 +64,15 @@ export const book = [
     ],
   },
 ];
+
+function diagramChapter(text, slug, reference = 'Syntax reference') {
+  return {
+    text,
+    link: '/' + slug,
+    collapsed: true,
+    items: [
+      { text: reference, link: '/diagrams/' + slug + '/syntax' },
+      { text: 'Examples and use cases', link: '/diagrams/' + slug + '/examples' },
+    ],
+  };
+}

@@ -11,6 +11,11 @@ import { book } from '../book.mjs';
       <component :is="part.start ? 'ol' : 'ul'" :start="part.start">
         <li v-for="chapter in part.items" :key="chapter.link">
           <a :href="withBase(chapter.link + '.html')">{{ chapter.text }}</a>
+          <ul v-if="chapter.items" class="chapter-guides">
+            <li v-for="guide in chapter.items" :key="guide.link">
+              <a :href="withBase(guide.link + '.html')" :aria-label="chapter.text + ' — ' + guide.text">{{ guide.text }}</a>
+            </li>
+          </ul>
         </li>
       </component>
     </section>
