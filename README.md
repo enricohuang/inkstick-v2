@@ -24,7 +24,7 @@ npm test
 To work on the [handbook](handbook/index.md), run `npm --prefix handbook ci`
 and `npm --prefix handbook run dev`. From the built checkout, run
 `node handbook/check-examples.mjs` to check the book's example inputs,
-canonical model facts, and rendered figures.
+canonical model facts, rendered figures, and practice edits.
 
 ## Class diagrams from JSON
 

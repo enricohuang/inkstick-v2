@@ -1,7 +1,9 @@
 # CLI, SDK, and MCP
 
-Use the CLI in a shell or build job, the SDK inside a Node application,
-or the MCP server from an agent client.
+How will you reuse the diagrams? Use the command-line interface (**CLI**)
+in a terminal or build job. Use the software development kit (**SDK**)
+when a Node program creates the drawing. A compatible client can talk
+to Inkstick's Model Context Protocol (**MCP**) server.
 
 ## Command line
 
@@ -18,9 +20,10 @@ you the same commands as `inkstick`.
 | `language --json` and `keywords --json` | Discover compact-source vocabulary. |
 | `version --json` and `about` | Inspect the installed package and attribution. |
 
-Use `-` to read from stdin. Specify an input format for streams whose
-filenames would otherwise tell the CLI which reader to use. In a shell
-pipeline, check the file before streaming its render output.
+From the built checkout, check the parcel-pickup source before writing
+an image. The `&&` runs the second command after a successful validation.
+The `-` reads from standard input, and `--input-format text` tells Inkstick
+how to read the stream since it sees no filename.
 
 ```sh
 mkdir -p output
@@ -28,46 +31,55 @@ node dist/cli.js validate examples/sequence-parcel-pickup.ink --json &&
   node dist/cli.js render - --input-format text --format svg < examples/sequence-parcel-pickup.ink > output/pickup-piped.svg
 ```
 
+Look for `"ok": true` in the validation result. Then open
+`output/pickup-piped.svg` and follow the arrows to the approved and expired
+branches.
+
 [Batch input and stdin](https://github.com/enricohuang/inkstick-v2/blob/main/docs/cli-batches.md)
 · [Let the CLI discover its capabilities](https://github.com/enricohuang/inkstick-v2/blob/main/docs/local-cli-discovery.md)
 
 ## JavaScript SDK
 
-Import from `@inkstick/core` in an ESM file. The SDK exposes `parseDiagram`
-for JSON input, `diagram` for typed builders, and rendering functions such as
-`renderSvg` and `renderPng`. Save this file at the root of the built checkout
-as `render-class.mjs`, then run `node render-class.mjs`.
+Run the example below from the built checkout. It reads `class.json`,
+calls `renderSvg` from `@inkstick/core`, and writes the image to
+`output/class.svg`. A Node application can use the same SDK calls to
+produce a diagram from its own input.
 
-```js
-import { readFile, writeFile } from 'node:fs/promises';
-import { parseDiagram, renderSvg } from '@inkstick/core';
+<<< ../examples/class-svg.mjs{js}
 
-const input = JSON.parse(await readFile('examples/class.json', 'utf8'));
-const model = parseDiagram(input);
-await writeFile('class.svg', await renderSvg(model, { renderer: 'excalidraw' }));
+```sh
+node examples/class-svg.mjs
 ```
+
+Open the file at the printed path and look for the triangle at Entry.
 
 [Compare text, JSON, and a builder](./authoring.md) or read about
 [native UML model resources](./concepts.md#drawing-and-native-modeling).
 
 ## MCP over stdio
 
-Configure your MCP client to launch `node` with the absolute path to
-`dist/mcp-cli.js` from your built checkout. An installed package also exposes
-the `inkstick-mcp` executable.
+Your MCP client starts the server process and exchanges messages over
+its standard input and output, called **stdio**. In a client configured
+to run this checkout, set the command to `node` and pass the absolute
+path to `dist/mcp-cli.js` as its argument. A locally installed package
+also provides the `inkstick-mcp` executable.
 
 Use `inkstick_validate` to check compact text or a JSON model, `inkstick_render`
 to produce a diagram, and `inkstick_notations` to inspect supported input
-families and options. Start with the included client.
+families and options. Try the included client from the built checkout.
 
 ```sh
 node examples/mcp-stdio.mjs
 ```
 
-The client opens a stdio transport, reads a Sequence source file, calls
-`inkstick_validate`, and prints the structured result. For this input,
-`ok` is true and the diagnostics array is empty. For an SVG, call
-`inkstick_render` with the same `diagram` argument and `format: "svg"`.
+The client reads a Sequence source file, starts the server, and sends
+`inkstick_validate` the source as its `diagram` argument.
+
+<<< ../examples/mcp-stdio.mjs{js}
+
+The printed result should have `"ok": true` and an empty
+`diagnostics` array. Once validation works, you can call
+`inkstick_render` with the same `diagram` and `format: "svg"`.
 
 [Runnable MCP client](https://github.com/enricohuang/inkstick-v2/blob/main/examples/mcp-stdio.mjs)
 · [MCP and advanced examples](https://github.com/enricohuang/inkstick-v2/blob/main/README.md#local-mcp-server)

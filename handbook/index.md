@@ -10,8 +10,8 @@ hero:
       text: Render your first diagram
       link: /quickstart
     - theme: alt
-      text: Browse supported diagrams
-      link: /coverage
+      text: Choose a diagram
+      link: /coverage#follow-a-parcel-through-the-book
 ---
 
 <script setup>

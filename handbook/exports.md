@@ -5,14 +5,15 @@ import excalidrawFigure from '../docs/previews/class-excalidraw.png';
 
 # Rendering and exports
 
-Use the same model across both drawing styles. Run the examples from the
-[built checkout](./quickstart.md).
+You have a diagram you can read. Now choose how to share it, how large it
+should be, and whether the recipient can recover the model. Run the commands
+from the [built checkout](./quickstart.md).
 
 ## Compare the two renderers
 
-This input has one relationship with one generalization head. Both drawings
-preserve the relationship and show how each renderer treats the same boxes,
-arrow, and labels.
+Follow the triangle to Entry in each image. The lettering and strokes
+change between the pictures. Both come from the same source, so the
+arrow still reaches the same box.
 
 <<< ../examples/class.ink
 
@@ -43,7 +44,22 @@ node dist/cli.js render examples/class.ink --theme clean --seed 23 -o output/cla
 
 ## Choose an output
 
-Choose an extension in the output path or pass an explicit `--format`.
+Use SVG for an image a reader can zoom on the web. Use PNG when the
+destination expects pixels, such as a preview image. The file extension
+in the output path selects the format. You can also pass `--format`.
+
+### Try a larger PNG
+
+```sh
+node dist/cli.js render examples/class.ink --scale 1 -o output/article-1x.png
+node dist/cli.js render examples/class.ink --scale 2 -o output/article-2x.png
+```
+
+Read the dimensions printed by each command. The second image has twice
+the width and height in pixels. Open both to see the same Article to Entry
+relationship. The larger PNG gives more pixels to the same marks.
+
+### Find another format
 
 | Output | Use |
 | --- | --- |
@@ -62,15 +78,18 @@ Choose an extension in the output path or pass an explicit `--format`.
 
 ## Keep recoverable source
 
-Use `--metadata` when you want an exported SVG, PNG, or Excalidraw file to carry
-recoverable authoring data. Use `--no-metadata` when you want a plain image for
-sharing. To recover the canonical model from an embedded snapshot, use
-`extract --model`.
+If someone sends you a diagram saved with `--metadata`, its SVG, PNG, or
+Excalidraw file can also carry authoring data. Think of that data as a
+snapshot packed inside the file. Use `extract --model` to save its
+canonical JSON. For an image alone, use `--no-metadata` when rendering.
 
 ```sh
 node dist/cli.js render examples/sequence-parcel-pickup.ink --metadata -o output/pickup.svg
 node dist/cli.js extract output/pickup.svg --model -o output/pickup.recovered.json
 ```
+
+Open the recovered file and look for the same ordered `participants`
+and `events` introduced in the [Sequence chapter](./sequence.md).
 
 An editable scene preserves the author's model as a snapshot. Changes to the
 drawing in Excalidraw leave the snapshot as authored.

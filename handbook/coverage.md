@@ -4,9 +4,29 @@ Choose a diagram by the question it should answer. Each chapter shows the
 source, a reproduction command, and the rendered result. The starter input
 column identifies the examples' authoring format.
 
+## Follow a parcel through the book
+
+A recipient wants to collect a parcel after scanning a code. Start with
+the question you want the picture to answer.
+
+| Question | Chapter | Where to start in the picture |
+| --- | --- | --- |
+| What can the recipient do at the locker? | [Use Case](./use-case.md#show-the-recipient-s-goals) | Follow Recipient's line into the Collect parcel oval. |
+| What information does a reservation hold? What does one actual reservation look like? | [Class](./class.md#describe-parcel-reservations) and [Object](./object.md#see-a-reservation-as-a-snapshot) | Read the reservation's fields and end counts, then find named objects and their values. |
+| What work follows an approved or expired code? | [Activity](./activity.md#choose-one-path-at-a-decision) | Start at the filled dot and follow one branch. |
+| What condition does the locker stay in until the next event? | [State](./state.md#open-and-close-a-locker-door) | Follow the initial dot to Locked, then read the trigger on the arrow out. |
+| Who checks the code, and in what order? | [Sequence](./sequence.md#model-a-parcel-pickup) | Read down from the scan until the messages split by outcome. |
+
+To trace numbered connections between named participants, try the
+[Communication lookup](./communication.md#show-the-lookup-as-a-connection).
+To measure how long a signal stayed in a state, use the ruler in the
+[Timing chapter](./timing.md#follow-a-cold-storage-monitor).
+
 ## Structure
 
-Use structural diagrams to show what exists and how it is related.
+Use structural diagrams to show what the system contains. Choose a
+Package view for named groups, a Component view for software units and
+contracts, or a Deployment view for where the units run.
 
 | Chapter | What you can show | Starter input |
 | --- | --- | --- |
@@ -20,8 +40,8 @@ Use structural diagrams to show what exists and how it is related.
 
 ## Behavior and interactions
 
-Use behavior diagrams for actions and states. Use interaction diagrams for
-messages, collaborating participants, and time.
+Follow steps and conditions in a behavior diagram. Choose an interaction
+diagram when the question is about messages, connections, or time.
 
 | Chapter | What you can show | Starter input |
 | --- | --- | --- |
@@ -48,14 +68,32 @@ node dist/cli.js language --json
 ```
 
 Use `types` for model families and graph node and edge kinds, `versions` for
-UML edition profiles, and `language` for compact-source vocabulary. Check a
-particular file with `validate FILE --json`.
+UML edition profiles, and `language` for compact-source vocabulary. Once
+you have chosen a family and a syntax, check your file with
+`validate FILE --json`.
 
 [Detailed coverage matrix](https://github.com/enricohuang/inkstick-v2/blob/main/docs/coverage.md)
 · [Rendered examples](https://github.com/enricohuang/inkstick-v2/blob/main/docs/examples.md)
 · [UML edition profiles](https://github.com/enricohuang/inkstick-v2/blob/main/docs/uml-editions.md)
 
 ## Troubleshoot an input
+
+Try an incomplete class declaration from the built checkout. The second
+line deliberately leaves out the class name.
+
+```sh
+printf 'diagram class\nclass\n' | node dist/cli.js validate - --input-format text --json
+```
+
+Read the first diagnostic. It reports line 2 and asks for a name. Supply
+the name and run the check again.
+
+```sh
+printf 'diagram class\nclass Article\n' | node dist/cli.js validate - --input-format text --json
+```
+
+This time `ok` is true. For a longer file, use the location and hint to
+find the first declaration to inspect.
 
 - If a declaration fails to parse, run `validate FILE --json` and start
   with the reported source location and hint. Check quoted labels and
@@ -76,10 +114,14 @@ particular file with `validate FILE --json`.
 | --- | --- |
 | Alias | A short reference name used in source even when the displayed caption is longer. |
 | Canonical model | The normalized, versioned JSON representation consumed by the renderer. |
+| Caption | The text drawn on a box, arrow, or other mark. |
 | Guard | A condition attached to a transition, branch, or interaction operand. |
+| Instance | A particular object described by a class. |
 | Lifeline | A participant's line down a Sequence diagram, along which events are laid out. |
 | Multiplicity | The range of allowable values or related instances at a property or relationship end. |
+| Port | A named connection point on the boundary of a box. |
 | Renderer | The drawing implementation that measures and draws the model in a chosen style. |
+| Transition | A move from one state to another. A trigger can initiate it and a guard can restrict it. |
 | UML edition | The specification version that selects available notation and validation rules. |
 
 [Standards and project attribution](https://github.com/enricohuang/inkstick-v2/blob/main/docs/attribution.md) ·

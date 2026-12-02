@@ -5,8 +5,9 @@ import firstFigure from '../docs/previews/class.png';
 # Quickstart
 
 Draw two boxes and an arrow from Article to Entry. Read it as “an article
-is a kind of entry.” Each box names a kind of thing, which UML calls a
-**class**. The triangular arrow shows the more general class.
+is a kind of entry.” In the Unified Modeling Language (UML), each box
+names a **class**, a kind of thing. The triangular arrow points to the
+more general class.
 
 <DiagramFigure :src="firstFigure" :width="240"
   alt="Two boxes labeled Article and Entry, with the triangle at the Entry end of the arrow."
