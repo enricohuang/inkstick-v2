@@ -76,5 +76,41 @@
       "edges.5.to": "_text_merge_6",
       "nodes.6.label": "Record the attempt"
     }
+  },
+  {
+    "chapter": "interaction-overview",
+    "source": "interaction-overview.json",
+    "practice": "declined-reservation.json",
+    "before": "{\"from\": \"Ready\", \"to\": \"Search\", \"kind\": \"control-flow\", \"guard\": \"retry\"}",
+    "after": "{\"from\": \"Ready\", \"to\": \"End\", \"kind\": \"control-flow\", \"guard\": \"declined\"}",
+    "expect": {
+      "edges.2.from": "Ready",
+      "edges.2.to": "End",
+      "edges.2.guard": "declined",
+      "edges.3.to": "Confirm",
+      "edges.3.guard": "accepted"
+    }
+  },
+  {
+    "chapter": "timing",
+    "source": "timing-categorical.ink",
+    "practice": "door-opens-later.ink",
+    "before": "@0",
+    "after": "@1",
+    "expect": {
+      "unit": "ms",
+      "tracks.0.changes.0": {
+        "at": 3,
+        "state": "Paused"
+      },
+      "tracks.1.changes.0": {
+        "at": 1,
+        "state": "Open"
+      },
+      "tracks.1.changes.1": {
+        "at": 3,
+        "state": "Closed"
+      }
+    }
   }
 ]

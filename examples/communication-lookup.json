@@ -1,0 +1,11 @@
+{
+  "type": "communication",
+  "direction": "right",
+  "nodes": [
+    { "id": "Reader", "kind": "actor", "label": "Reader" },
+    { "id": "Library", "kind": "component", "label": "Library" }
+  ],
+  "edges": [
+    { "from": "Reader", "to": "Library", "kind": "message", "sequence": "1", "label": "lookup" }
+  ]
+}

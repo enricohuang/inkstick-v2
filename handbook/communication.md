@@ -1,14 +1,43 @@
 <script setup>
 import figure1 from '../docs/previews/communication.png';
+import lookupFigure from '../docs/previews/communication-lookup.png';
 </script>
 
 # Communication diagrams
 
-Use a Communication diagram to emphasize which collaborators send messages to each other. Trace one library hold request from a patron through a lending desk to the catalog. The captions supply message order while the boxes emphasize the collaborators.
+Which participants need to talk to each other? A Communication diagram
+puts the people and parts of a system on the page as boxes or symbols,
+then shows messages between them. Read the arrows for who talks to whom
+and the number prefixes for how the messages are grouped.
+
+## Show the lookup as a connection
+
+Run the commands from the [built checkout](./quickstart.md). Start with
+the lookup request from the [short Sequence example](./sequence.md#look-up-an-item).
+In this JSON, `nodes` names the participants and `edges` lists the
+messages. Each `from` and `to` uses a node ID.
+
+<<< ../examples/communication-lookup.json
+
+```sh
+node dist/cli.js render examples/communication-lookup.json --renderer inkstick --scale 2 --no-metadata -o output/communication-lookup.png
+```
+
+<DiagramFigure :src="lookupFigure" :width="600"
+  alt="A line labeled 1 lookup connects the Reader actor to the Library component."
+  caption="The numbered label ties the lookup request to the connection between Reader and Library." />
+
+In the edge, `from: "Reader"` identifies the sender and `to: "Library"`
+identifies the receiver. The `sequence` string supplies the `1` next
+to the message label. In the Sequence example, read down the page to
+see the message and its reply.
 
 ## Trace a library hold
 
-Run the command from the [built checkout](./quickstart.md). Use drawing JSON for this family.
+A lending desk receives a new message from a patron and calls the catalog.
+In the full JSON, look for the edge whose `from` is `patron`, whose
+`to` is `desk`, and whose `sequence` is `1`. That is the first
+arrow to read in the picture.
 
 <<< ../examples/communication.json
 
@@ -20,15 +49,14 @@ node dist/cli.js render examples/communication.json --renderer inkstick --scale 
   alt="A Patron actor sends requestHold to the LendingDesk. The desk checks availability with Catalog, and Catalog sends a guarded recordHold message back."
   caption="Start at message 1 from Patron. Follow the arrows and the nested prefixes between the desk and catalog." />
 
-This model uses an `actor`, an `object`, and a `component` for its
-collaborators. Each `message` edge gives the sender in `from` and the
-receiver in `to`. Message `1` starts the hold request. The dot in
-`1.10a` gives the check a nested prefix under request `1`. The subsequent
-caption `1.10b[available]` keeps its authored suffix and condition.
-Inkstick displays the `sequence` string and `label` together.
+Follow message `1` from Patron to the desk. Both catalog messages share
+the dotted prefix `1.10`, which groups them under request `1`. The
+suffixes `a` and `b` distinguish the authored labels, and
+`[available]` gives the condition shown on the message back to the desk.
+Inkstick displays each complete `sequence` string beside its `label`.
 
 In this source each directed path is a message. For an unmarked
-collaborator connection, use the `link` edge kind. If the reader needs to
-see events on chronological rows or a service activation, show that part
-of the interaction as a [Sequence diagram](./sequence.md).
+collaborator connection, use the `link` edge kind. Use a
+[Timing diagram](./timing.md) when the reader needs to measure how much
+time passes.
 [OMG UML 2.5.1 §17.9](https://www.omg.org/spec/UML/2.5.1/PDF)

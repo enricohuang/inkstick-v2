@@ -467,5 +467,21 @@
       "edges.2.from": "Open",
       "edges.2.to": "Locked"
     }
+  },
+  {
+    "chapter": "communication",
+    "source": "communication-lookup.json",
+    "figure": "communication-lookup.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "communication",
+      "edges.0": {
+        "from": "Reader",
+        "to": "Library",
+        "kind": "message",
+        "sequence": "1",
+        "label": "lookup"
+      }
+    }
   }
 ]
