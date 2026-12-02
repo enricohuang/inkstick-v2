@@ -57,15 +57,15 @@ Follow a scan at a parcel locker from top to bottom. The first four arrows
 show the same check in every case. The large frame underneath shows how
 the interaction continues when the code is approved or expired.
 
+<DiagramFigure :src="pickup"
+  alt="Four lifelines show ten numbered messages, a highlighted service activation, and an alt frame split into approved and expired-code branches."
+  caption="Read the four shared messages first, then follow the group for an approved or expired code." />
+
 <<< ../examples/sequence-parcel-pickup.ink
 
 ```sh
 node dist/cli.js render examples/sequence-parcel-pickup.ink --renderer excalidraw --scale 2 --no-metadata -o output/sequence-parcel-pickup.png
 ```
-
-<DiagramFigure :src="pickup"
-  alt="Four lifelines show ten numbered messages, a highlighted service activation, and an alt frame split into approved and expired-code branches."
-  caption="Follow the four shared messages first, then read the operand whose guard describes the outcome." />
 
 ### Declare the lifelines
 

@@ -29,8 +29,8 @@ Begin at the filled dot, then follow the arrow to the question. Read the
 Both branches reach the same continuation. The small diamond where they
 come together is a **merge** of alternatives.
 
-`start` and `stop` draw the boundary marks. A line such as
-`:Open the locker;` adds an action. `if` supplies the decision question.
+`start` draws the filled initial dot, and `stop` draws the circled final
+dot. `:Open the locker;` adds an action. `if` supplies the decision question.
 `then (yes)` and `else (no)` label the outgoing arrows with their
 **guards**, the conditions for taking each branch. In this example both
 continue after `endif`, so Inkstick adds the merge.

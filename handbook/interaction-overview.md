@@ -6,15 +6,25 @@ import figure1 from '../docs/previews/interaction-overview.png';
 
 When does a lookup lead to confirmation, and when does the system retry?
 An Interaction Overview diagram treats whole exchanges as steps in a
-larger scenario. A box with the tab `ref` stands for another interaction.
-For example, Look up availability could have its own Sequence diagram.
+larger scenario. A box with a `ref` tab names an interaction at that step.
+Use a separate Sequence diagram to show the messages inside that step.
 
 ## Coordinate lookup and confirmation
 
-Run the commands from the [built checkout](./quickstart.md). Read this
-edge from the full JSON as “leave the decision Ready on retry and return
-to Search.” The names in `from` and `to` refer to node IDs, and
-`guard` gives the branch condition.
+Run the commands from the [built checkout](./quickstart.md).
+
+<DiagramFigure :src="figure1" :width="490"
+  alt="An initial mark leads to a ref frame for Look up availability. The reservation decision loops to that frame on retry or reaches Send confirmation and the final mark on accepted."
+  caption="The decision either returns to availability lookup or continues to confirmation." />
+
+Start at the filled dot. The first `interaction` box is Look up
+availability. The diamond asks whether a reservation was accepted.
+Follow **retry** back to lookup, or follow **accepted** through Send
+confirmation and on to the final mark.
+
+Here is the edge for the retry path. `Ready` is the ID of the decision
+and `Search` is the ID of Look up availability. The `guard` field supplies
+the label on the branch.
 
 ```json
 {"from": "Ready", "to": "Search", "kind": "control-flow", "guard": "retry"}
@@ -25,15 +35,6 @@ to Search.” The names in `from` and `to` refer to node IDs, and
 ```sh
 node dist/cli.js render examples/interaction-overview.json --renderer inkstick --scale 2 --no-metadata -o output/interaction-overview.png
 ```
-
-<DiagramFigure :src="figure1" :width="490"
-  alt="An initial mark leads to a ref frame for Look up availability. The reservation decision loops to that frame on retry or reaches Send confirmation and the final mark on accepted."
-  caption="Follow the arrows from the initial dot. The decision either returns to availability lookup or continues to confirmation." />
-
-Start at the filled dot. The first `interaction` box is Look up
-availability. The diamond asks whether a reservation was accepted.
-Follow **retry** back to lookup, or follow **accepted** through Send
-confirmation and on to the final mark.
 
 ### Try ending a declined reservation
 

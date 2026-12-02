@@ -51,9 +51,9 @@ node dist/cli.js render examples/communication.json --renderer inkstick --scale 
 
 Follow message `1` from Patron to the desk. Both catalog messages share
 the dotted prefix `1.10`, which groups them under request `1`. The
-suffixes `a` and `b` distinguish the authored labels, and
-`[available]` gives the condition shown on the message back to the desk.
-Inkstick displays each complete `sequence` string beside its `label`.
+letters `a` and `b` identify concurrent threads at that level.
+`[available]` gives the condition on the message back to the desk.
+Inkstick displays the authored `sequence` string beside the message label.
 
 In this source each directed path is a message. For an unmarked
 collaborator connection, use the `link` edge kind. Use a

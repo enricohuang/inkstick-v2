@@ -15,8 +15,9 @@ more general class.
 
 ## Render your first diagram
 
-Open a terminal. Use Node.js 22 or later, as reported by `node --version`.
-Clone the repository and build the command-line tool.
+Open a terminal with Git and Node.js 22 or later. Check the Node.js
+version with `node --version`, then clone the repository and build the
+command-line tool.
 
 ```sh
 git clone https://github.com/enricohuang/inkstick-v2.git
@@ -32,20 +33,30 @@ source for the diagram above. The two `class` lines name the boxes.
 
 <<< ../examples/class.ink
 
-Run this command from that same directory.
+Run this command from that same directory. The path after `render` is
+the source file. The `-o` option sets the output path, and the `.svg`
+extension selects the image format.
 
 ```sh
 node dist/cli.js render examples/class.ink -o output/class.svg
 ```
 
-Open `output/class.svg` in your browser or file manager. Check that the
-triangle is at Entry. This checkpoint tells you both the build and the
-first render worked.
+Open `output/class.svg` in your browser. Check that the triangle is at
+Entry. This checkpoint tells you both the build and the first render
+worked.
+
+To render a snippet you copied from the book, save it as plain text in
+`output/my-class.ink` and pass that path to `render`.
+
+```sh
+node dist/cli.js render output/my-class.ink -o output/my-class.svg
+```
 
 ## Validate and inspect the model
 
 Once the image opens, use `validate` to check the input and `compile` to
-see the JSON Inkstick draws from. The JSON can also be passed to `render`.
+save the JSON Inkstick draws from. These commands use the bundled
+example and render its compiled JSON to a second image.
 
 ```sh
 node dist/cli.js validate examples/class.ink --json

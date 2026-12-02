@@ -29,7 +29,8 @@ node dist/cli.js render output/class-headline.ink -o output/class-headline.svg
 ```
 
 Expect a box labeled **News article**. The arrow still reaches Entry.
-Here is the complete source after the edit.
+Compare your edit with this complete source. The command below the
+snippet renders the checked-in version used for the figure.
 
 <<< ../examples/class-headline.ink
 
@@ -47,14 +48,18 @@ ID, so the arrow line can still refer to `Article`.
 
 ### Inspect the JSON Inkstick draws from
 
+Compile the file you just edited.
+
 ```sh
-node dist/cli.js compile examples/class-headline.ink -o output/class-headline.json
+node dist/cli.js compile output/class-headline.ink -o output/class-headline.json
 ```
 
-Open that JSON and find the node whose ID is `Article`. Its label reads
-`News article`. In `edges`, look for `from: "Article"` and
-`to: "Entry"`. Inkstick calls this normalized form the **canonical model**.
-Text, JSON, and JavaScript can all produce that form. The
+If you skipped the edit, use `examples/class-headline.ink` as the input
+path. In the resulting JSON, find `"id": "Article"` and
+`"label": "News article"` in `nodes`. Then find `"from": "Article"` and
+`"to": "Entry"` in `edges`. The label changed, and the edge kept the same
+two IDs. This JSON is the **canonical model**, the data Inkstick uses to
+draw the diagram. Text, JSON, and JavaScript can all produce it. The
 [authoring chapter](./authoring.md) works through the same diagram in all
 three formats.
 
@@ -65,8 +70,9 @@ connection means. Generalization points from the more specific class to
 the more general one. In this example, read the hollow triangle for the
 Entry end. **Layout** determines where the boxes fit on the page.
 
-Try drawing the same renamed example with a different **renderer**, the
-part of Inkstick that measures the labels and draws the picture.
+Draw the checked-in version of the renamed example with a different
+**renderer**, the part of Inkstick that measures the labels and draws the
+picture.
 
 ```sh
 node dist/cli.js render examples/class-headline.ink --renderer excalidraw --scale 2 --no-metadata -o output/class-headline-excalidraw.png

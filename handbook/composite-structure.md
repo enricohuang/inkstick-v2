@@ -33,15 +33,7 @@ that box. Another box can have a port with the same local name.
 
 ## Route a scan through owned ports
 
-The next drawing connects the public intake to parts inside the sorter.
-Look for the two boxes with `parent: "Sort"`. They are the inspection
-and routing parts, each with ports of its own.
-
-<<< ../examples/composite-ports.json
-
-```sh
-node dist/cli.js render examples/composite-ports.json --renderer inkstick --scale 2 --no-metadata -o output/composite-ports.png
-```
+The next drawing opens the sorter to show its two internal parts.
 
 <DiagramFigure :src="figure1"
   alt="The Parcel feed output connects to the Sorter intake port. A line inside Sorter delegates to its inspection part, which connects to the routing part."
@@ -54,8 +46,17 @@ Follow the edges in order.
    passes the connection from the outside boundary to a part.
 3. `Inspect.output` connects to `Route.input`, the next part.
 
-The two `input` ports belong to different boxes. The `side` field controls
-where each port attaches. For the software units and contracts involved,
-see [Component diagrams](./component.md).
+In the source below, `parent: "Sort"` puts the inspection and routing
+parts inside the Sorter. Read each port ID with its owner. For example,
+`Sort.input` and `Inspect.input` are different ports even though both
+use the local ID `input`. The `side` field controls where each port attaches.
+
+<<< ../examples/composite-ports.json
+
+```sh
+node dist/cli.js render examples/composite-ports.json --renderer inkstick --scale 2 --no-metadata -o output/composite-ports.png
+```
+
+For the software units and contracts involved, see [Component diagrams](./component.md).
 [OMG UML 2.5.1 Chapter 11](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [Port and connector authoring](https://github.com/enricohuang/inkstick-v2/blob/main/docs/boundary-ports.md)

@@ -70,7 +70,8 @@ node examples/class-builder.mjs > output/article-builder.json
 node dist/cli.js render output/article-builder.json -o output/article.svg
 ```
 
-All three compiled outputs carry the same model. Compare the IDs in
-`nodes` and the `from`, `to`, and `kind` in `edges`, then open
-`output/article.svg` to check the triangle. The [Class chapter](./class.md)
+All three JSON files describe the same model. You can pass any of
+`output/article-text.json`, `output/article-json.json`, or
+`output/article-builder.json` to `render`. Each picture has the same
+two boxes and a triangle at Entry. The [Class chapter](./class.md)
 adds attributes, operations, and counts to the picture.

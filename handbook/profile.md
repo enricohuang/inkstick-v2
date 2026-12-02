@@ -12,21 +12,11 @@ specific kind of Audited.
 
 ## Define an audit vocabulary
 
-Run the command from the [built checkout](./quickstart.md). In the
-complete JSON below, find the edge with `from: "audit"` and
-`to: "class"`. Its kind, `extension`, says that Audited can be applied
-to an element of the UML type Class. A UML type such as Class is called
-a **metaclass** in the Profile.
-
-<<< ../examples/profile.json
-
-```sh
-node dist/cli.js render examples/profile.json --renderer inkstick --scale 2 --no-metadata -o output/profile.png
-```
+Run the command from the [built checkout](./quickstart.md).
 
 <DiagramFigure :src="figure1" :width="470"
   alt="The Critical stereotype specializes Audited. Audited has an owner attribute and two solid Extension heads pointing to Class and Component."
-  caption="Trace the filled heads to the compatible base metaclasses. The hollow triangle points to the general stereotype Audited." />
+  caption="The filled arrowheads show what Audited can label. The hollow triangle shows that Critical is a kind of Audited." />
 
 Find Audited first. Its `owner` row shows the information this label
 adds. The constraint underneath states the rule about that owner.
@@ -34,6 +24,16 @@ Then follow the two lines with filled heads to Class and Component.
 These lines are **Extensions**, one for each kind of element the
 stereotype can label. The hollow triangle from Critical to Audited is
 the same generalization mark used in the [Class chapter](./class.md).
+
+In the JSON, look for the edge with `"from": "audit"`, `"to": "class"`,
+and `"kind": "extension"`. Its tip points to Class, one of the UML types
+Audited can label. The Profile calls these UML types **metaclasses**.
+
+<<< ../examples/profile.json
+
+```sh
+node dist/cli.js render examples/profile.json --renderer inkstick --scale 2 --no-metadata -o output/profile.png
+```
 
 The figure shows the choices available to a modeler. When applying
 Audited to an actual component through the native modeling API, select

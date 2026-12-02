@@ -6,8 +6,8 @@ import doorFigure from '../docs/previews/state-locker-door.png';
 # State diagrams
 
 When can the locker open, and what locks it again? A **state** is a
-condition something stays in until an event changes it. Use a State
-diagram to show those conditions and the **transitions** between them.
+condition the locker can stay in, such as Locked. A **transition** shows
+when it can move from one state to another.
 
 ## Open and close a locker door
 
@@ -45,8 +45,10 @@ node dist/cli.js render examples/state.ink --renderer inkstick --scale 2 --no-me
   alt="An initial dot leads to Locked. Pickup contains an initial dot, Check, Door open, and a final marker. The scan transition between Check and Door open has a guard and an unlock effect."
   caption="Read the outer workflow first, then follow the checks inside Pickup from that state's own initial mark." />
 
-A `[*]` at the start of a transition draws an initial point, and
-`[*]` at its end draws a final mark. The braces in `state Pickup { ... }`
+A line starting with `[*]`, such as `[*] --> Locked`, draws an arrow
+from an initial point. A line pointing to `[*]`, such as
+`Pickup --> [*] : complete`, draws an arrow to a final mark.
+The braces in `state Pickup { ... }`
 put Check and Door open inside Pickup. This makes Pickup a
 **composite state**, a state with an internal view of its own.
 `state "Door open" as Open` sets the caption and short ID. The line

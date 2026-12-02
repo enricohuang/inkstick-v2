@@ -24,9 +24,9 @@ node dist/cli.js render examples/object.ink --renderer inkstick --scale 2 --no-m
   alt="Underlined cart of type Cart has quantity 2 and connects to an underlined item of type Book."
   caption="The labels name particular instances. The line connects this cart to this item." />
 
-Read the underlined header `cart : Cart` as “the cart called cart.”
-The name before the colon identifies the instance, and the name after it
-names the class. The alias after `as` lets the source refer to the box.
+Read the underlined header `cart : Cart` as “the object named `cart`,
+of class `Cart`.” The alias after `as` is the name the source uses in
+the link.
 
 A **slot** gives a value for one feature of an instance. Look inside the
 cart for `quantity = 2`. The line between the boxes is a **link** between

@@ -55,26 +55,27 @@ the same time as the closing.
 
 ## Measure an elevator’s response
 
-Now follow an elevator request across two tracks. Start with the button
-press at 0 seconds. Read the arrow to see when the elevator receives
-the request, then use the marked interval to read the allowed arrival time.
+How soon does the elevator receive the request, and when does it arrive?
+Use the ruler in seconds to read both times.
+
+<DiagramFigure :src="figure2"
+  alt="The Call button and Elevator tracks share a ruler in seconds. An arrow connects the press at time zero to the elevator at time one. A constraint spans from zero to ten."
+  caption="The request reaches the elevator at 1 second. The lower annotation marks the 10-second window from the button press at 0." />
+
+Start at the button press at 0. The diagonal message arrow ends at 1.
+Read the Elevator track to see it enter `arrived` at 10. The separate
+duration annotation says to arrive within 10 seconds of the press.
+
+In the JSON, `changes` records the state changes. The `messages` and
+`constraints` entries specify their own endpoints using a `track` ID
+and an `at` coordinate. The ruler starts at `startTime: -2` and lasts
+`duration: 12` seconds, so it shows two seconds before the press.
 
 <<< ../examples/timing.json
 
 ```sh
 node dist/cli.js render examples/timing.json --renderer inkstick --scale 2 --no-metadata -o output/timing.png
 ```
-
-<DiagramFigure :src="figure2"
-  alt="The Call button and Elevator tracks share a ruler in seconds. An arrow connects the press at time zero to the elevator at time one. A constraint spans from zero to ten."
-  caption="The diagonal arrow spans the request, and the duration annotation spans the interval from the press to arrival." />
-
-The diagonal arrow connects the button at 0 to the elevator at 1. In
-JSON each endpoint combines a `track` ID with an `at` coordinate.
-The duration constraint is the other annotation stretching from the
-button press at 0 to the arrival at 10. Read its label for the time rule.
-The ruler starts at `startTime: -2` and lasts `duration: 12` seconds,
-so it shows the two seconds before the press as well.
 
 Choose the track kind that matches the signal. The source examples show
 a [two-state signal](https://github.com/enricohuang/inkstick-v2/blob/main/examples/timing-binary.ink),
