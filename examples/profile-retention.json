@@ -1,0 +1,17 @@
+{
+  "type": "profile",
+  "title": "Evidence retention",
+  "nodes": [
+    {
+      "id": "retained",
+      "kind": "stereotype",
+      "label": "Retained",
+      "attributes": ["retentionDays: Integer"],
+      "constraints": ["retentionDays > 0"]
+    },
+    { "id": "file", "kind": "metaclass", "label": "Artifact" }
+  ],
+  "edges": [
+    { "from": "retained", "to": "file", "kind": "extension" }
+  ]
+}

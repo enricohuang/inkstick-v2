@@ -237,6 +237,7 @@
   },
   {
     "chapter": "deployment",
+    "page": "diagrams/deployment/examples.md",
     "source": "deployment.ink",
     "figure": "deployment-text.png",
     "renderer": "inkstick",
@@ -252,7 +253,25 @@
     }
   },
   {
+    "chapter": "deployment",
+    "page": "diagrams/deployment/examples.md",
+    "source": "deployment-bindings.json",
+    "figure": "deployment-bindings.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "deployment",
+      "edges.0.from": "Bundle",
+      "edges.0.to": "Runtime",
+      "edges.0.implementationBinding.kind": "deployment",
+      "edges.0.label": "«deploy»",
+      "edges.1.to": "Service",
+      "edges.1.implementationBinding.kind": "implementation",
+      "edges.1.label": "«manifest»"
+    }
+  },
+  {
     "chapter": "profile",
+    "page": "diagrams/profile/examples.md",
     "source": "profile.json",
     "figure": "profile.png",
     "renderer": "inkstick",
@@ -270,6 +289,24 @@
         "kind": "extension"
       },
       "edges.2.kind": "generalization"
+    }
+  },
+  {
+    "chapter": "profile",
+    "page": "diagrams/profile/examples.md",
+    "source": "profile-retention.json",
+    "figure": "profile-retention.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "profile",
+      "nodes.0.kind": "stereotype",
+      "nodes.0.attributes.0": "retentionDays: Integer",
+      "nodes.0.constraints.0": "retentionDays > 0",
+      "nodes.1.kind": "metaclass",
+      "nodes.1.label": "Artifact",
+      "edges.0.from": "retained",
+      "edges.0.to": "file",
+      "edges.0.kind": "extension"
     }
   },
   {

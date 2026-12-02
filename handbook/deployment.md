@@ -1,42 +1,31 @@
 <script setup>
-import figure1 from '../docs/previews/deployment-text.png';
+import hosting from '../docs/previews/deployment-text.png';
 </script>
 
 # Deployment diagrams
 
-Where does the tracking service run, and which machine does it talk to?
-A Deployment diagram shows the computers or other **devices**, what
-software and files live on them, and how the devices communicate.
+Which computer hosts the tracking service, and how does it reach the
+store? A Deployment diagram shows the machines or **devices**, the
+places where software runs, the files they host, and the connections
+between devices.
+
+**Overview** · [Syntax reference](./diagrams/deployment/syntax.md) · [Examples and use cases](./diagrams/deployment/examples.md)
 
 ## Place a tracking service on an edge device
 
-Run the command from the [built checkout](./quickstart.md).
+Start with the large Edge computer box. Inside it, find JavaScript
+runtime, an **execution environment** where code can run. The archive
+`tracking.tgz` is an **artifact**, a file used by the service. The
+manifest is drawn inside the archive. Follow **secure channel** between
+Edge computer and Tracking store to see which devices communicate.
 
-<<< ../examples/deployment.ink
+<DiagramFigure :src="hosting"
+  alt="Edge computer contains a JavaScript runtime with tracking.tgz and its manifest. A secure channel connects the computer to the tracking store."
+  caption="Read the nested boxes from outside to inside to locate the hosted artifact." />
 
-```sh
-node dist/cli.js render examples/deployment.ink --renderer inkstick --scale 2 --no-metadata -o output/deployment-text.png
-```
-
-<DiagramFigure :src="figure1" :width="620"
-  alt="Edge computer contains JavaScript runtime. That runtime contains tracking.tgz, which contains its manifest. A secure channel connects Edge computer and Tracking store."
-  caption="The nested nodes locate the runtime and artifacts. The solid channel joins the two devices." />
-
-Start at Edge computer and read inward through the nested boxes.
-
-1. The outer `node` is the device that hosts the service.
-2. JavaScript runtime is an **execution environment**, a place software
-   can run. `<<executionEnvironment>>` gives the nested node that kind.
-3. An `artifact` represents a file or deliverable. Braces put
-   `tracking.tgz` inside the runtime and `manifest.json` inside the archive.
-
-Now follow the line labeled **secure channel** from Edge computer to
-Tracking store. The solid `Edge -- Store` line compiles as an association.
-A separate dashed arrow points from the migration file to the store.
-This source spelling compiles it as a dependency captioned `«deploy»`.
-Use a [Component diagram](./component.md) to focus on the software's
-responsibilities and interfaces. The edition guide covers explicit
-deployment bindings.
-[OMG UML 2.5.1 Chapter 19](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[PlantUML-compatible Deployment spelling](https://plantuml.com/deployment-diagram) ·
-[UML edition guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/uml-editions.md)
+The line identifies a communication path. A
+[Sequence diagram](./sequence.md) shows what messages are sent across it.
+Use [Component diagrams](./component.md) to describe the roles of the
+software units themselves.
+[Run the hosting example](./diagrams/deployment/examples.md#place-a-tracking-service-on-an-edge-device).
+[OMG UML 2.5.1 §§19.2–19.3](https://www.omg.org/spec/UML/2.5.1/PDF)
