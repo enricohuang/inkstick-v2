@@ -377,5 +377,26 @@
         "at": 10
       }
     }
+  },
+  {
+    "chapter": "exports",
+    "source": "class.ink",
+    "figure": "class.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "class",
+      "edges.0.kind": "generalization"
+    }
+  },
+  {
+    "chapter": "exports",
+    "source": "class.ink",
+    "figure": "class-excalidraw.png",
+    "renderer": "excalidraw",
+    "expect": {
+      "type": "class",
+      "edges.0.from": "Article",
+      "edges.0.to": "Entry"
+    }
   }
 ]

@@ -49,6 +49,7 @@
 }
 
 .diagram-figure img {
+  max-width: 100%;
   height: auto;
   border: 1px solid var(--vp-c-divider);
   border-radius: 8px;
@@ -64,4 +65,36 @@
 .diagram-figure a:focus-visible {
   outline-offset: 4px;
   border-radius: 8px;
+}
+
+.book-contents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 1rem 2rem;
+}
+
+.vp-doc .book-contents h3 {
+  margin-top: 0.75rem;
+}
+
+.renderer-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 520px) {
+  .renderer-comparison {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (hover: none) {
+  .vp-doc [class*='language-'] > button.copy {
+    opacity: 1;
+  }
+
+  .vp-doc [class*='language-'] > span.lang {
+    right: 60px;
+  }
 }

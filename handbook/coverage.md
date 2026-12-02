@@ -1,42 +1,38 @@
 # Diagram coverage
 
-Choose a diagram by the question it should answer. The examples below are
-runnable from a [built checkout](./quickstart.md). Pass the listed file in
-`examples/` to `node dist/cli.js render FILE -o output/diagram.svg`.
+Choose a diagram by the question it should answer. Each chapter shows the
+source, a reproduction command, and the rendered result. The starter input
+column identifies the examples' authoring format.
 
 ## Structure
 
 Use structural diagrams to show what exists and how it is related.
 
-| Family | What you can show | Example input |
+| Chapter | What you can show | Starter input |
 | --- | --- | --- |
-| Class | Classifiers, members, associations, generalization, interfaces | [class.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/class.ink) |
-| Object | Instances, slot values, and links | [object.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/object.ink) |
-| Package | Nested scopes, dependencies, imports, and merges | [package.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/package.ink) |
-| Component | Components, artifacts, and provided and required interfaces | [component-interfaces.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/component-interfaces.json) |
-| Composite Structure | Structured classifiers, parts, ports, and delegation | [composite-ports.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/composite-ports.json) |
-| Deployment | Devices, execution environments, nested artifacts, and communication paths | [deployment.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/deployment.json) |
-| Profile | Stereotype definitions, metaclass references, and Extension roles | [profile.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/profile.json) |
-
-<img class="handbook-diagram" src="../docs/previews/component-interfaces.png" alt="Payment gateway provides Approval API and Checkout requires Currency rates, shown with ball and socket symbols" width="504" height="236">
+| [Class](./class.md) | Classifiers, members, associations, generalization, interfaces | Compact text |
+| [Object](./object.md) | Instances, slot values, and links | Compact text |
+| [Package](./package.md) | Nested scopes, dependencies, imports, and merges | Compact text |
+| [Component](./component.md) | Components, artifacts, and provided and required interfaces | Compact text |
+| [Composite Structure](./composite-structure.md) | Structured classifiers, parts, ports, and delegation | JSON |
+| [Deployment](./deployment.md) | Devices, execution environments, nested artifacts, and communication paths | Compact text |
+| [Profile](./profile.md) | Stereotype definitions, metaclass references, and Extension roles | JSON |
 
 ## Behavior and interactions
 
 Use behavior diagrams for actions and states. Use interaction diagrams for
 messages, collaborating participants, and time.
 
-| Family | What you can show | Example input |
+| Chapter | What you can show | Starter input |
 | --- | --- | --- |
-| Use Case | Actors, goals, system boundaries, Include, and Extend | [use-case.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/use-case.ink) |
-| Activity | Actions, guards, decision and merge, fork and join, and lanes | [activity-conditional.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/activity-conditional.ink) |
-| State | States, nested states and regions, pseudostates, and transition captions | [state.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/state.ink) |
-| Sequence | Lifelines, messages and replies, activations, combined fragments, and reference frames | [Parcel pickup tutorial](./sequence.md) |
-| Communication | Links among collaborators and messages with numbered sequence expressions | [communication.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/communication.json) |
-| Interaction Overview | Interaction uses linked by guarded control flows | [interaction-overview.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/interaction-overview.json) |
-| Timing | Categorical, binary, analog, and periodic tracks, timed messages, and duration constraints | [timing.json](https://github.com/enricohuang/inkstick-v2/blob/main/examples/timing.json) |
-| Flowchart | Process steps, decisions, input/output nodes, and guarded branches | [flowchart.ink](https://github.com/enricohuang/inkstick-v2/blob/main/examples/flowchart.ink) |
-
-<img class="handbook-diagram" src="../docs/previews/timing.png" alt="The call button and elevator change states on a shared ruler, with an arrival deadline of ten seconds" width="690" height="457">
+| [Use Case](./use-case.md) | Actors, goals, system boundaries, Include, and Extend | Compact text |
+| [Activity](./activity.md) | Actions, guards, decision and merge, fork and join, and lanes | Compact text |
+| [State](./state.md) | States, nested states and regions, pseudostates, and transition captions | Compact text |
+| [Flowchart](./flowchart.md) | Process steps, decisions, input/output nodes, and guarded branches | Compact text |
+| [Sequence](./sequence.md) | Lifelines, messages and replies, activations, combined fragments, and reference frames | Compact text |
+| [Communication](./communication.md) | Links among collaborators and messages with numbered sequence expressions | JSON |
+| [Interaction Overview](./interaction-overview.md) | Interaction uses linked by guarded control flows | JSON |
+| [Timing](./timing.md) | Categorical, binary, analog, and periodic tracks, timed messages, and duration constraints | Compact text |
 
 ## Check a feature
 
@@ -58,3 +54,33 @@ particular file with `validate FILE --json`.
 [Detailed coverage matrix](https://github.com/enricohuang/inkstick-v2/blob/main/docs/coverage.md)
 · [Rendered examples](https://github.com/enricohuang/inkstick-v2/blob/main/docs/examples.md)
 · [UML edition profiles](https://github.com/enricohuang/inkstick-v2/blob/main/docs/uml-editions.md)
+
+## Troubleshoot an input
+
+- If a declaration fails to parse, run `validate FILE --json` and start
+  with the reported source location and hint. Check quoted labels and
+  matching block delimiters before running it again.
+- If a text file selects a different diagram family than you expected,
+  inspect the compiled `type`. Use a supported `diagram FAMILY`
+  directive for source with ambiguous syntax.
+- If a relationship points to the wrong element, check the aliases or
+  JSON IDs at each end before applying a layout direction. For an owned
+  port, check the owner and port IDs separately.
+- If the result looks cramped or cropped, open the SVG directly and check
+  the export bounds. Use the sizing controls for a target viewport or a
+  page grid. [Export sizing](https://github.com/enricohuang/inkstick-v2/blob/main/docs/export-sizing.md)
+
+## Glossary
+
+| Term | Meaning in this book |
+| --- | --- |
+| Alias | A short reference name used in source even when the displayed caption is longer. |
+| Canonical model | The normalized, versioned JSON representation consumed by the renderer. |
+| Guard | A condition attached to a transition, branch, or interaction operand. |
+| Lifeline | A participant's line down a Sequence diagram, along which events are laid out. |
+| Multiplicity | The range of allowable values or related instances at a property or relationship end. |
+| Renderer | The drawing implementation that measures and draws the model in a chosen style. |
+| UML edition | The specification version that selects available notation and validation rules. |
+
+[Standards and project attribution](https://github.com/enricohuang/inkstick-v2/blob/main/docs/attribution.md) ·
+[Third-party notices](https://github.com/enricohuang/inkstick-v2/blob/main/THIRD_PARTY_NOTICES.md)

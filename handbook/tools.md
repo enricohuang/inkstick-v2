@@ -19,10 +19,13 @@ you the same commands as `inkstick`.
 | `version --json` and `about` | Inspect the installed package and attribution. |
 
 Use `-` to read from stdin. Specify an input format for streams whose
-filenames would otherwise tell the CLI which reader to use.
+filenames would otherwise tell the CLI which reader to use. In a shell
+pipeline, check the file before streaming its render output.
 
 ```sh
-node dist/cli.js render - --input-format text --format svg < examples/sequence-parcel-pickup.ink > pickup.svg
+mkdir -p output
+node dist/cli.js validate examples/sequence-parcel-pickup.ink --json &&
+  node dist/cli.js render - --input-format text --format svg < examples/sequence-parcel-pickup.ink > output/pickup-piped.svg
 ```
 
 [Batch input and stdin](https://github.com/enricohuang/inkstick-v2/blob/main/docs/cli-batches.md)
@@ -32,7 +35,8 @@ node dist/cli.js render - --input-format text --format svg < examples/sequence-p
 
 Import from `@inkstick/core` in an ESM file. The SDK exposes `parseDiagram`
 for JSON input, `diagram` for typed builders, and rendering functions such as
-`renderSvg` and `renderPng`.
+`renderSvg` and `renderPng`. Save this file at the root of the built checkout
+as `render-class.mjs`, then run `node render-class.mjs`.
 
 ```js
 import { readFile, writeFile } from 'node:fs/promises';
@@ -59,6 +63,11 @@ families and options. Start with the included client.
 ```sh
 node examples/mcp-stdio.mjs
 ```
+
+The client opens a stdio transport, reads a Sequence source file, calls
+`inkstick_validate`, and prints the structured result. For this input,
+`ok` is true and the diagnostics array is empty. For an SVG, call
+`inkstick_render` with the same `diagram` argument and `format: "svg"`.
 
 [Runnable MCP client](https://github.com/enricohuang/inkstick-v2/blob/main/examples/mcp-stdio.mjs)
 · [MCP and advanced examples](https://github.com/enricohuang/inkstick-v2/blob/main/README.md#local-mcp-server)

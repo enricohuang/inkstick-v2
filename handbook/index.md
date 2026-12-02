@@ -3,8 +3,8 @@ layout: home
 title: Handbook
 hero:
   name: Inkstick
-  text: UML diagrams from source
-  tagline: Write compact text, JSON, or JavaScript. Validate the model and render a diagram with automatic layout.
+  text: The handbook
+  tagline: Learn to write, read, and render UML diagrams and flowcharts from source.
   actions:
     - theme: brand
       text: Render your first diagram
@@ -15,6 +15,10 @@ hero:
 ---
 
 <div class="handbook-home">
+
+## Contents
+
+<BookContents />
 
 ## Follow a parcel pickup
 

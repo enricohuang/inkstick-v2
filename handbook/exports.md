@@ -1,20 +1,49 @@
+<script setup>
+import inkstickFigure from '../docs/previews/class.png';
+import excalidrawFigure from '../docs/previews/class-excalidraw.png';
+</script>
+
 # Rendering and exports
 
-Use the same model across both drawing styles. Changing the renderer changes
-strokes and typography. A theme changes the base appearance, and a seed
-reproduces the sketch strokes.
+Use the same model across both drawing styles. Run the examples from the
+[built checkout](./quickstart.md).
+
+## Compare the two renderers
+
+This input has one relationship with one generalization head. Both drawings
+preserve the relationship and show how each renderer treats the same boxes,
+arrow, and labels.
+
+<<< ../examples/class.ink
 
 ```sh
-node dist/cli.js render examples/class.ink --renderer inkstick -o output/class.svg
-node dist/cli.js render examples/class.ink --renderer excalidraw --theme clean --seed 23 -o output/class-clean.svg
-node dist/cli.js render examples/sequence-parcel-pickup.ink --renderer excalidraw --scale 2 -o output/pickup.png
+node dist/cli.js render examples/class.ink --renderer inkstick --scale 2 --no-metadata -o output/class.png
+node dist/cli.js render examples/class.ink --renderer excalidraw --scale 2 --no-metadata -o output/class-excalidraw.png
 ```
 
-The SDK accepts the drawing style as the `renderer` option of `renderSvg`
-and `renderPng`. The CLI selects the export from the output extension or
-an explicit `--format` argument.
+<div class="renderer-comparison">
+  <DiagramFigure :src="inkstickFigure" :width="288"
+    alt="Article specializes Entry, drawn with the Inkstick renderer."
+    caption="Inkstick renderer, with Kalam lettering." />
+  <DiagramFigure :src="excalidrawFigure" :width="288"
+    alt="Article specializes Entry, drawn with the Excalidraw renderer."
+    caption="Excalidraw renderer, with its sketch strokes and Excalifont derivative." />
+</div>
+
+Choose the drawing style with `--renderer`. Set `--theme` to change
+base paint, such as paper or blueprint. Set a fixed `--seed` when you want
+repeatable sketch strokes for the same input and options. For PNG,
+`--scale 2` gives two output pixels per scene unit on each axis.
+The SDK accepts a drawing style through the `renderer` option of
+`renderSvg` and `renderPng`. [Renderer attribution](https://github.com/enricohuang/inkstick-v2/blob/main/THIRD_PARTY_NOTICES.md#excalidraw-drawing-and-excalifont)
+
+```sh
+node dist/cli.js render examples/class.ink --theme clean --seed 23 -o output/class.svg
+```
 
 ## Choose an output
+
+Choose an extension in the output path or pass an explicit `--format`.
 
 | Output | Use |
 | --- | --- |

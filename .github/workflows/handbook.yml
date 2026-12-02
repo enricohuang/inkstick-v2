@@ -6,6 +6,7 @@ on:
     paths:
       - 'handbook/**'
       - 'docs/previews/**'
+      - 'examples/**'
       - '.github/workflows/handbook.yml'
   workflow_dispatch:
 
