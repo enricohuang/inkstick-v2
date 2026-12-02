@@ -1,55 +1,40 @@
 <script setup>
-import figure1 from '../docs/previews/flowchart.png';
-import figure2 from '../docs/previews/flowchart-retry.png';
+import registration from '../docs/previews/flowchart.png';
+import retry from '../docs/previews/flowchart-retry.png';
 </script>
 
 # Flowcharts
 
-How does a parcel go from arrival to registration? A flowchart follows
-the steps of a process. Start with the straight path, then add a decision
-and a way to retry the scan.
+How does a parcel go from arrival to registration? A **flowchart**
+shows the steps, decisions and paths in a procedure. Inkstick supports
+flowcharts alongside its UML views.
+
+**Overview** · [Syntax reference](./diagrams/flowchart/syntax.md) · [Examples and use cases](./diagrams/flowchart/examples.md)
 
 ## Register a package
 
-Run the commands from the [built checkout](./quickstart.md).
+Find the rounded **Start** shape and follow the arrows through the
+two process steps. The label **code received** tells you what passes
+between the steps. The rounded **Stop** is the end of the procedure.
+The shapes at those ends are called **terminators**.
 
-<<< ../examples/flowchart.ink
+<DiagramFigure :src="registration"
+  alt="Start, Read the barcode, Write the pickup record, and Stop form a row. The middle connection is labeled code received."
+  caption="Start at the first terminator, follow the process boxes, and finish at Stop." />
 
-```sh
-node dist/cli.js render examples/flowchart.ink --renderer inkstick --scale 2 --no-metadata -o output/flowchart.png
-```
-
-<DiagramFigure :src="figure1"
-  alt="A row connects Start, Read the barcode, Write the pickup record, and Stop. The middle arrow has the code received caption."
-  caption="Start and Stop are terminators. The two intervening boxes describe process steps." />
-
-Look for the rounded Start and Stop shapes, called **terminators**.
-Follow the process boxes in between from left to right.
-`diagram flowchart` selects this diagram family, and
-`left to right direction` places the sequence across the page.
-The line `-> code received;` labels the arrow between the two steps.
+[Run the registration example](./diagrams/flowchart/examples.md#register-a-package).
 
 ## Retry an unreadable barcode
 
-When the barcode can be unreadable, add a decision between scanning and
-recording. In the JSON below, find the `Check` ID and its two outgoing
-edges. One goes back to Scan to retry, and the other goes to Record.
+Find the diamond **Barcode readable?** and read the labels where its
+two arrows leave. **retry** points back to the scan. **readable** points
+toward recording and the finish. The drawn paths show when to repeat
+the scan and when to continue.
 
-<<< ../examples/flowchart.json
+<DiagramFigure :src="retry" :width="625"
+  alt="Parcel arrives and reaches a scan, then a Barcode readable decision. A retry arrow returns to the scan. The readable path reaches Parcel registered."
+  caption="The decision label asks a question. Each outgoing arrow tells you when to follow that path." />
 
-```sh
-node dist/cli.js render examples/flowchart.json --renderer inkstick --scale 2 --no-metadata -o output/flowchart-retry.png
-```
-
-<DiagramFigure :src="figure2" :width="625"
-  alt="Parcel arrives then enters a slanted Read the barcode shape. At Barcode readable, retry loops back to reading while readable continues to recording and Parcel registered."
-  caption="Follow the retry arrow back to the scan. The readable branch goes through recording to the final terminator." />
-
-Match `kind: "input-output"` to the slanted scan box and `decision` to
-the diamond. Each condition comes from a `guard` field on an arrow.
-Follow **retry** back to the scan or **readable** to the recording step
-and the final terminator.
-
-For a workflow with synchronization bars, see
-[Activity diagrams](./activity.md#join-parallel-parcel-checks).
-[Workflow loops](https://github.com/enricohuang/inkstick-v2/blob/main/docs/workflow-loops.md)
+[Run the barcode retry example](./diagrams/flowchart/examples.md#retry-an-unreadable-barcode).
+Use [Activity](./activity.md#join-parallel-parcel-checks) when the
+workflow needs UML fork and join notation.

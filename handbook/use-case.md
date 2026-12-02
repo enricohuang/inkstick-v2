@@ -1,42 +1,32 @@
 <script setup>
-import figure1 from '../docs/previews/use-case.png';
+import goals from '../docs/previews/use-case.png';
 </script>
 
 # Use Case diagrams
 
-What can a recipient do at the locker? A **use case** names a goal or
-behavior a system offers. The diagram places those goals inside the
-system's boundary and shows who takes part from the outside.
+What can a recipient accomplish at the locker? A **use case** names a
+goal or behavior the system offers. A Use Case diagram shows the roles
+that take part and the goals inside the system boundary.
+
+**Overview** · [Syntax reference](./diagrams/use-case/syntax.md) · [Examples and use cases](./diagrams/use-case/examples.md)
 
 ## Show the recipient’s goals
 
-Run the command from the [built checkout](./quickstart.md).
+Start at **Recipient**, the actor outside the rectangle. An **actor** is
+a role, such as a customer or another system. Follow the solid line to
+**Collect parcel**, an oval inside the Parcel locker boundary. The line
+says the recipient participates in that use case.
 
-<<< ../examples/use-case.ink
+<DiagramFigure :src="goals" :width="420"
+  alt="The Recipient actor connects to Collect parcel inside the Parcel locker boundary. Collect parcel includes Verify pickup code. Request help extends Collect parcel."
+  caption="The box sets the subject. The ovals name its use cases, and the actor’s line identifies a role that participates." />
 
-```sh
-node dist/cli.js render examples/use-case.ink --renderer inkstick --scale 2 --no-metadata -o output/use-case.png
-```
-
-<DiagramFigure :src="figure1" :width="383"
-  alt="Recipient stands outside the Parcel locker rectangle. The Collect parcel ellipse inside the boundary includes Verify pickup code. Request help has an Extend arrow toward Collect parcel."
-  caption="The subject frame lists the locker’s use cases. The actor’s line reaches the collection goal." />
-
-Start at the stick figure outside the rectangle. Recipient is the
-**actor**, the role taking part in collection. Follow the solid line
-from Recipient to the Collect parcel oval inside the Parcel locker
-boundary. In source that line is `Recipient -- Collect`.
-
-Parentheses and `usecase` both create ovals here. The alias after `as`
-is the name used in the arrows. Read the two dashed arrows by their labels
-and their tips.
-
-- **Include** points from Collect parcel to Verify pickup code. Collection
-  uses verification as part of its behavior.
-- **Extend** points from Request help to Collect parcel. Requesting help
-  adds behavior to the collection use case when help is needed.
-
-To follow the steps for an approved or expired code, continue to the
+The arrow labeled **include** leads from Collect parcel to Verify pickup
+code, behavior used in collection. The **extend** arrow comes from
+Request help and points to Collect parcel, the use case it extends.
+These arrows describe how behaviors relate. To follow the work in order,
+see [Activity](./activity.md) or trace the messages in the
 [parcel pickup Sequence](./sequence.md#model-a-parcel-pickup).
-[OMG UML 2.5.1 Chapter 18](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[PlantUML-compatible Use Case spelling](https://plantuml.com/use-case-diagram)
+
+[Run the locker example](./diagrams/use-case/examples.md#show-the-recipient-s-goals).
+[OMG UML 2.5.1 §§18.1–18.2](https://www.omg.org/spec/UML/2.5.1/PDF)

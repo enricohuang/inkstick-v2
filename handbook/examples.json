@@ -311,6 +311,7 @@
   },
   {
     "chapter": "use-case",
+    "page": "diagrams/use-case/examples.md",
     "source": "use-case.ink",
     "figure": "use-case.png",
     "renderer": "inkstick",
@@ -327,7 +328,26 @@
     }
   },
   {
+    "chapter": "use-case",
+    "page": "diagrams/use-case/examples.md",
+    "source": "use-case-code-help.json",
+    "figure": "use-case-extension.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "use-case",
+      "nodes.2.parent": "Locker",
+      "edges.1.from": "Collect",
+      "edges.1.to": "Verify",
+      "edges.1.kind": "include",
+      "edges.2.from": "Help",
+      "edges.2.to": "Collect",
+      "edges.2.kind": "extend",
+      "edges.2.guard": "code rejected"
+    }
+  },
+  {
     "chapter": "activity",
+    "page": "diagrams/activity/examples.md",
     "source": "activity-conditional.ink",
     "figure": "activity.png",
     "renderer": "inkstick",
@@ -342,6 +362,7 @@
   },
   {
     "chapter": "activity",
+    "page": "diagrams/activity/examples.md",
     "source": "source-workflow-fork.ink",
     "figure": "activity-fork.png",
     "renderer": "inkstick",
@@ -355,7 +376,27 @@
     }
   },
   {
+    "chapter": "activity",
+    "page": "diagrams/activity/examples.md",
+    "source": "activity-swimlanes.json",
+    "figure": "activity-handoff.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "activity",
+      "swimlanes": [
+        "depot",
+        "sorting"
+      ],
+      "nodes.3.parent": "depot",
+      "nodes.4.parent": "sorting",
+      "edges.1.from": "weigh",
+      "edges.1.to": "scan",
+      "edges.1.label": "Handoff"
+    }
+  },
+  {
     "chapter": "state",
+    "page": "diagrams/state/examples.md",
     "source": "state.ink",
     "figure": "state.png",
     "renderer": "inkstick",
@@ -373,6 +414,7 @@
   },
   {
     "chapter": "flowchart",
+    "page": "diagrams/flowchart/examples.md",
     "source": "flowchart.ink",
     "figure": "flowchart.png",
     "renderer": "inkstick",
@@ -386,6 +428,7 @@
   },
   {
     "chapter": "flowchart",
+    "page": "diagrams/flowchart/examples.md",
     "source": "flowchart.json",
     "figure": "flowchart-retry.png",
     "renderer": "inkstick",
@@ -563,6 +606,7 @@
   },
   {
     "chapter": "state",
+    "page": "diagrams/state/examples.md",
     "source": "state-locker-door.ink",
     "figure": "state-locker-door.png",
     "renderer": "inkstick",
@@ -576,6 +620,25 @@
       "edges.1.effect": "unlock",
       "edges.2.from": "Open",
       "edges.2.to": "Locked"
+    }
+  },
+  {
+    "chapter": "state",
+    "page": "diagrams/state/examples.md",
+    "source": "source-concurrent-state-regions.ink",
+    "figure": "state-regions.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "state",
+      "nodes.3.kind": "region",
+      "nodes.3.parent": "Station",
+      "nodes.4.kind": "region",
+      "nodes.4.parent": "Station",
+      "nodes.2.parent": "_text_region_1",
+      "nodes.6.parent": "_text_region_2",
+      "edges.2.from": "Opening",
+      "edges.2.to": "Lit",
+      "edges.2.trigger": "opened"
     }
   },
   {

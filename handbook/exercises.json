@@ -63,6 +63,7 @@
   },
   {
     "chapter": "activity",
+    "page": "diagrams/activity/examples.md",
     "source": "activity-conditional.ink",
     "practice": "pickup-light.ink",
     "before": ":Open the locker;",

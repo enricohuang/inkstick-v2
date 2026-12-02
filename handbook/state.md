@@ -1,63 +1,42 @@
 <script setup>
-import figure1 from '../docs/previews/state.png';
-import doorFigure from '../docs/previews/state-locker-door.png';
+import door from '../docs/previews/state-locker-door.png';
+import nested from '../docs/previews/state.png';
 </script>
 
 # State diagrams
 
 When can the locker open, and what locks it again? A **state** is a
-condition the locker can stay in, such as Locked. A **transition** shows
-when it can move from one state to another.
+condition something can stay in. A **transition** shows how it can
+move from one state to another when an event occurs.
+
+**Overview** · [Syntax reference](./diagrams/state/syntax.md) · [Examples and use cases](./diagrams/state/examples.md)
 
 ## Open and close a locker door
 
-Run the commands from the [built checkout](./quickstart.md). Start with
-two states. From the filled initial dot, the first arrow enters Locked.
-A valid scan opens the door. Closing it returns the locker to Locked.
+Follow the first arrow from the dot to **Locked**. Read
+`scan [code active] / unlock` on the transition to **Door open**.
+A scan is the **trigger**. The **guard** in brackets is the condition
+that must hold. The **effect** after the slash is the action taken
+on that transition. The locker can wait in Locked for another scan.
 
-<<< ../examples/state-locker-door.ink
+<DiagramFigure :src="door" :width="440"
+  alt="An initial dot enters Locked. A scan with an active code unlocks the door. Closing the door returns to Locked."
+  caption="Read the events on the lines that leave each state. The bracketed condition applies to that transition." />
 
-```sh
-node dist/cli.js render examples/state-locker-door.ink --renderer inkstick --scale 2 --no-metadata -o output/state-locker-door.png
-```
-
-<DiagramFigure :src="doorFigure" :width="440"
-  alt="An initial dot points to Locked. A guarded scan can reach Door open, and closing the door returns to Locked."
-  caption="Read one arrow to open, then follow the other arrow back to Locked." />
-
-The label `scan [code active] / unlock` has three parts. Scanning is the
-**trigger** for considering the change. The bracketed **guard** is the
-condition that must hold. The **effect** after the slash is the action
-on the transition. The locker can stay in Locked while awaiting a scan.
+[Run the locker door example](./diagrams/state/examples.md#open-and-close-a-locker-door).
 
 ## Model the locker's states
 
-Add the steps of a pickup inside one outer state. Locate the frame
-named Pickup, then find the filled dot and end mark inside it.
+Inside **Pickup**, start again at its own filled dot. This frame is
+a **composite state**, a state with an internal view of its own.
+Trace the door closing to the inner final marker. The final marker
+outside Pickup is at the level of the whole machine.
 
-<<< ../examples/state.ink
+<DiagramFigure :src="nested" :width="396"
+  alt="Locked leads to Pickup. Pickup contains its own initial marker, Check and Door open states, and a final mark."
+  caption="Read the outer and inner marks within their own state scopes." />
 
-```sh
-node dist/cli.js render examples/state.ink --renderer inkstick --scale 2 --no-metadata -o output/state.png
-```
-
-<DiagramFigure :src="figure1" :width="396"
-  alt="An initial dot leads to Locked. Pickup contains an initial dot, Check, Door open, and a final marker. The scan transition between Check and Door open has a guard and an unlock effect."
-  caption="Read the outer workflow first, then follow the checks inside Pickup from that state's own initial mark." />
-
-A line starting with `[*]`, such as `[*] --> Locked`, draws an arrow
-from an initial point. A line pointing to `[*]`, such as
-`Pickup --> [*] : complete`, draws an arrow to a final mark.
-The braces in `state Pickup { ... }`
-put Check and Door open inside Pickup. This makes Pickup a
-**composite state**, a state with an internal view of its own.
-`state "Door open" as Open` sets the caption and short ID. The line
-`Locked : entry / secure door` describes what happens upon entering Locked.
-
-Follow the inner arrows from Check to Door open. Closing the door reaches
-the inner final mark. The outer arrow from Pickup reaches a different
-final mark, at the level of the whole diagram. Use an
-[Activity diagram](./activity.md) when you need to follow the work itself.
-[OMG UML 2.5.1 Chapter 14](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[State transition adornments](https://github.com/enricohuang/inkstick-v2/blob/main/docs/state-transition-adornments.md) ·
-[State Regions](https://github.com/enricohuang/inkstick-v2/blob/main/docs/state-regions.md)
+[Run the composite state example](./diagrams/state/examples.md#model-the-locker-s-states).
+Use an [Activity diagram](./activity.md) for work such as checking
+a code and recording the attempt.
+[OMG UML 2.5.1 §§14.2.3–14.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
