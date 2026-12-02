@@ -54,7 +54,7 @@ Class JSON stores declarations in `nodes` and relationship endpoints in
 the caption. Association multiplicities are `sourceMultiplicity` and
 `targetMultiplicity`. [Inspect the reservations model](./examples.md#inspect-the-canonical-relationship).
 
-The [Class coverage guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/coverage.md#class)
+The [coverage guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/coverage.md)
 lists supported classifiers and link forms, including specialized
 association views. Check [member endpoints](https://github.com/enricohuang/inkstick-v2/blob/main/docs/member-links.md)
 when a link needs to meet a visible row.
