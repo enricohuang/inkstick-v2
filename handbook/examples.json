@@ -294,5 +294,88 @@
       "edges.3.guard": "readable",
       "edges.3.to": "Record"
     }
+  },
+  {
+    "chapter": "communication",
+    "source": "communication.json",
+    "figure": "communication.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "communication",
+      "edges.0.sequence": "1",
+      "edges.1.sequence": "1.10a",
+      "edges.2.sequence": "1.10b[available]",
+      "edges.2.from": "catalog",
+      "edges.2.to": "desk"
+    }
+  },
+  {
+    "chapter": "interaction-overview",
+    "source": "interaction-overview.json",
+    "figure": "interaction-overview.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "interaction-overview",
+      "nodes.1.kind": "interaction",
+      "nodes.2.kind": "decision",
+      "nodes.3.kind": "interaction",
+      "edges.2": {
+        "from": "Ready",
+        "to": "Search",
+        "kind": "control-flow",
+        "guard": "retry"
+      },
+      "edges.3": {
+        "from": "Ready",
+        "to": "Confirm",
+        "kind": "control-flow",
+        "guard": "accepted"
+      }
+    }
+  },
+  {
+    "chapter": "timing",
+    "source": "timing-categorical.ink",
+    "figure": "timing-categorical.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "timing",
+      "unit": "ms",
+      "startTime": -2.5,
+      "tracks.0.mode": "robust",
+      "tracks.0.prelude.state": "Idle",
+      "tracks.0.changes.0": {
+        "at": 3,
+        "state": "Paused"
+      },
+      "tracks.1.changes.1": {
+        "at": 3,
+        "state": "Closed"
+      }
+    }
+  },
+  {
+    "chapter": "timing",
+    "source": "timing.json",
+    "figure": "timing.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "timing",
+      "unit": "s",
+      "startTime": -2,
+      "duration": 12,
+      "messages.0.from": {
+        "track": "button",
+        "at": 0
+      },
+      "messages.0.to": {
+        "track": "car",
+        "at": 1
+      },
+      "constraints.0.to": {
+        "track": "car",
+        "at": 10
+      }
+    }
   }
 ]

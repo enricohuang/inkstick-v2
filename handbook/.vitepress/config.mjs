@@ -51,8 +51,10 @@ export default defineConfig({
       {
         text: 'Interactions',
         items: [
-          { text: 'Sequence tutorial', link: '/sequence' },
-          { text: 'Diagram coverage', link: '/coverage' },
+          { text: 'Sequence diagrams', link: '/sequence' },
+          { text: 'Communication diagrams', link: '/communication' },
+          { text: 'Interaction Overview diagrams', link: '/interaction-overview' },
+          { text: 'Timing diagrams', link: '/timing' },
         ],
       },
       {
@@ -60,6 +62,7 @@ export default defineConfig({
         items: [
           { text: 'Rendering and exports', link: '/exports' },
           { text: 'CLI, SDK, and MCP', link: '/tools' },
+          { text: 'Diagram coverage', link: '/coverage' },
         ],
       },
     ],
