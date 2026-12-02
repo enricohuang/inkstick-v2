@@ -1,6 +1,7 @@
 [
   {
     "chapter": "class",
+    "page": "diagrams/class/examples.md",
     "source": "class.ink",
     "figure": "class.png",
     "renderer": "inkstick",
@@ -16,6 +17,7 @@
   },
   {
     "chapter": "class",
+    "page": "diagrams/class/examples.md",
     "source": "class-reservations.ink",
     "figure": "class-reservations.png",
     "renderer": "inkstick",
@@ -32,6 +34,21 @@
       "edges.1.kind": "directed-association",
       "edges.1.sourceMultiplicity": "1",
       "edges.1.targetMultiplicity": "0..*"
+    }
+  },
+  {
+    "chapter": "class",
+    "page": "diagrams/class/examples.md",
+    "source": "class-implements.ink",
+    "figure": "class-implements.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "class",
+      "nodes.0.kind": "interface",
+      "nodes.0.operations.0.name": "save",
+      "edges.0.from": "Archive",
+      "edges.0.to": "Repository",
+      "edges.0.kind": "realization"
     }
   },
   {

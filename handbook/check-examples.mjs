@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import examples from './examples.json' with { type: 'json' };
@@ -18,16 +18,17 @@ for (const chapter of chapters) {
 
 const temporary = await mkdtemp(join(tmpdir(), 'inkstick-handbook-'));
 try {
-  for (const { chapter, source, figure, renderer, expect } of examples.filter(inScope)) {
+  for (const { chapter, page = `${chapter}.md`, source, figure, renderer, expect } of examples.filter(inScope)) {
     const input = `examples/${source}`;
     await checkModel(input, expect);
 
     const render = ['render', input, '--renderer', renderer, '--scale', '2', '--no-metadata', '-o'];
-    const page = await readFile(join(root, 'handbook', `${chapter}.md`), 'utf8');
+    const pagePath = join(root, 'handbook', page);
+    const markdown = await readFile(pagePath, 'utf8');
     const asset = `docs/previews/${figure}`;
-    assert(page.includes(`<<< ../${input}\n`), `${chapter}: import the complete ${input}`);
-    assert(page.includes(`${render.join(' ')} output/${figure}\n`), `${chapter}: show the matching render command`);
-    assert(page.includes(`../${asset}`), `${chapter}: show the corresponding figure`);
+    assert(markdown.includes(`<<< ${pathFromPage(pagePath, input)}\n`), `${page}: import the complete ${input}`);
+    assert(markdown.includes(`${render.join(' ')} output/${figure}\n`), `${page}: show the matching render command`);
+    assert(markdown.includes(pathFromPage(pagePath, asset)), `${page}: show the corresponding figure`);
 
     const generated = join(temporary, figure);
     await cli([...render, generated]);
@@ -36,12 +37,12 @@ try {
     console.log(`${chapter}: ${source} → ${figure}`);
   }
 
-  for (const { chapter, source, practice, before, after, expect } of exercises.filter(inScope)) {
-    const page = await readFile(join(root, 'handbook', `${chapter}.md`), 'utf8');
+  for (const { chapter, page = `${chapter}.md`, source, practice, before, after, expect } of exercises.filter(inScope)) {
+    const markdown = await readFile(join(root, 'handbook', page), 'utf8');
     const figure = practice.replace(/\.(ink|json)$/, '.svg');
-    assert(page.includes(`cp examples/${source} output/${practice}`), `${chapter}: show what to copy`);
-    assert(page.includes(before) && page.includes(after), `${chapter}: show both sides of the edit`);
-    assert(page.includes(`render output/${practice} -o output/${figure}`), `${chapter}: show how to render the edit`);
+    assert(markdown.includes(`cp examples/${source} output/${practice}`), `${page}: show what to copy`);
+    assert(markdown.includes(before) && markdown.includes(after), `${page}: show both sides of the edit`);
+    assert(markdown.includes(`render output/${practice} -o output/${figure}`), `${page}: show how to render the edit`);
 
     // Apply the documented change to a scratch copy, as the reader does.
     const original = await readFile(join(root, 'examples', source), 'utf8');
@@ -66,6 +67,10 @@ async function checkModel(input, expect) {
     const actual = path.split('.').reduce((part, field) => part?.[field], model);
     assert.deepEqual(actual, value, `${input}: ${path}`);
   }
+}
+
+function pathFromPage(page, input) {
+  return relative(dirname(page), join(root, input)).split(sep).join('/');
 }
 
 function cli(args) {

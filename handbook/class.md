@@ -5,129 +5,63 @@ import reservations from '../docs/previews/class-reservations.png';
 
 # Class diagrams
 
-What information does a reservation need, and how many reservations can
-one account hold? A Class diagram answers questions about kinds of things
-and how they are related. Start with the arrow you saw in
-[Quickstart](./quickstart.md), then use that notation for a parcel locker.
+What information belongs to a reservation, and how many reservations
+can a pickup account hold? A Class diagram shows kinds of things and the
+relationships allowed between them. Each **class** describes a type of
+object, such as a parcel reservation.
+
+**Overview** · [Syntax reference](./diagrams/class/syntax.md) · [Examples and use cases](./diagrams/class/examples.md)
 
 ## Declare two classes
 
-Run the commands in this chapter from the [built checkout](./quickstart.md).
-In this picture, each box names a kind of thing. Start at Article and
-follow the line to the triangular tip at Entry.
-
-<<< ../examples/class.ink
-
-```sh
-node dist/cli.js render examples/class.ink --renderer inkstick --scale 2 --no-metadata -o output/class.png
-```
+Start at Article and follow the line to the hollow triangle at Entry.
+Read it as “an Article is a kind of Entry.” UML calls this relationship
+**generalization**. The triangle identifies the more general type
+wherever the boxes sit.
 
 <DiagramFigure :src="generalization" :width="288"
-  alt="Article is the upper class box, with a hollow triangular arrowhead at Entry below."
-  caption="The hollow triangle points to Entry, the more general class." />
+  alt="Article and Entry appear in separate class boxes. A line from Article ends in a hollow triangle at Entry."
+  caption="Read from Article to the triangle at Entry, the more general class." />
 
-- `diagram class` selects the Class reader.
-- In `class "Article" as Article`, the quoted name is the caption in the box.
-  The alias after `as` is the ID used by relationships. The two names can
-  differ, as in the [caption exercise](./concepts.md#change-a-caption).
-- Read `Article --|> Entry` as “an Article is a kind of Entry.” This
-  relationship is called **generalization**. The hollow triangle identifies
-  the general class wherever the boxes are placed.
-
-[OMG UML 2.5.1 §§9.2.3.2 and 9.2.4.2](https://www.omg.org/spec/UML/2.5.1/PDF) ·
-[PlantUML-compatible Class spelling](https://plantuml.com/class-diagram)
+[Run the two-class example](./diagrams/class/examples.md#declare-two-classes).
+[OMG UML 2.5.1 §§9.2.3.2 and 9.2.4.2](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ## Describe parcel reservations
 
-A pickup account can hold several parcel reservations. A priority
-reservation is a special kind of reservation. When you read the picture,
-start with the class names at the top of their boxes. Then read the two
-lines that reach Parcel reservation and compare their arrowheads.
-
-<<< ../examples/class-reservations.ink
-
-```sh
-node dist/cli.js render examples/class-reservations.ink --renderer inkstick --scale 2 --no-metadata -o output/class-reservations.png
-```
+Start with the name at the top of each box, then look at the two
+connections to Parcel reservation. **Priority reservation** points to
+it with a triangle, just like Article points to Entry. **Pickup account**
+connects to it with an association labeled **holds**. An association
+relates objects of the two classes.
 
 <DiagramFigure :src="reservations"
-  alt="Pickup account and priority reservation both connect to parcel reservation. The holds association has a 1 at the account and 0..* at the reservation. The generalization triangle is at parcel reservation."
-  caption="The open arrow marks the holds association. The hollow triangle marks the generalization to Parcel reservation." />
+  alt="Pickup account holds Parcel reservation, with 1 at the account and 0..* at the reservation. Priority reservation specializes Parcel reservation."
+  caption="The holds line shows which objects connect and how many are allowed at each end." />
+
+[Run the parcel reservation example](./diagrams/class/examples.md#describe-parcel-reservations).
 
 ### Read the member compartments
 
-Inside a class box, the upper member compartment lists **attributes**,
-the values an object can hold. The lower compartment lists **operations**,
-the actions you can ask of it. In source, braces enclose both kinds of row.
-
-- `- customerId: String` declares a private text value. The prefix `-`
-  marks private visibility, and `String` is its type.
-- `+ requestPickup(parcelId: String): Reservation` declares a public
-  operation. It takes a text parcel ID and returns a reservation. The
-  parentheses list its inputs. An operation with no inputs, such as
-  `isExpired()`, still has the parentheses.
-
-The figure can use visibility icons for the `-` and `+` prefixes.
-[Member presentation guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/member-presentation.md)
+Below the type name, look for the lists of **attributes**, which hold
+values, and **operations**, which describe actions. In the reservation
+box, `code` is an attribute and `isExpired()` is an operation.
+[Read the member syntax](./diagrams/class/syntax.md#declare-fields-and-operations).
 
 ### Read the association ends
 
-An **association** connects objects of two classes. The label after the
-colon names the connection. In `Account "1" --> "0..*" Reservation : holds`,
-the open arrow points to Reservation. The hollow triangle on the other line
-still means that Priority specializes Reservation.
-
-The range at an association end is its **multiplicity**. Pick one object
-from the opposite end to read each number.
-
-| Pick one | Read at the opposite end | Meaning |
-| --- | --- | --- |
-| Parcel reservation | `1` beside Pickup account | The reservation belongs to exactly one account. |
-| Pickup account | `0..*` beside Parcel reservation | The account can hold zero or more reservations. |
-
+To read the count, pick one object and look at the far end of the line.
+For one pickup account, `0..*` at Parcel reservation means zero or more
+reservations. Pick one reservation and the `1` at Pickup account gives
+exactly one account.
+[Read both ends in the worked case](./diagrams/class/examples.md#read-the-association-ends).
 [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
 
 ### Try an account with at most one reservation
 
-```sh
-mkdir -p output
-cp examples/class-reservations.ink output/reservation-limit.ink
-```
-
-In the copied file, change `"0..*"` to `"0..1"` on the holds line.
-
-```sh
-node dist/cli.js render output/reservation-limit.ink -o output/reservation-limit.svg
-```
-
-Check that the Reservation end now reads `0..1`, meaning an account may
-have no reservation or one reservation. The Account end still reads `1`
-and the triangle for Priority still points to Reservation.
+[Change the reservation limit and check the result](./diagrams/class/examples.md#try-an-account-with-at-most-one-reservation).
 
 ## Inspect the canonical relationship
 
-```sh
-node dist/cli.js compile examples/class-reservations.ink -o output/class-reservations.json
-```
-
-Find the `holds` entry in `edges`. Its relationship fields are shown below.
-The compiled entry also includes an edge layout preference.
-
-```json
-{
-  "from": "Account",
-  "to": "Reservation",
-  "kind": "directed-association",
-  "label": "holds",
-  "sourceMultiplicity": "1",
-  "targetMultiplicity": "0..*"
-}
-```
-
-The fields use IDs from `as`, so a change to a quoted caption leaves the
-ends intact. Model endpoints and layout direction are separate. See
-[core concepts](./concepts.md#model-semantics-and-layout) and the
-[equivalent JSON and JavaScript inputs](./authoring.md).
-
-Use [Object diagrams](./object.md) to show one particular account and the
-objects it is linked to at a specific moment.
+[Compile the reservation model and inspect its endpoints](./diagrams/class/examples.md#inspect-the-canonical-relationship).
+Use [Object diagrams](./object.md) when the question concerns a named
+account and one specific reservation linked to it.

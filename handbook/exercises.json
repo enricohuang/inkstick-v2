@@ -15,6 +15,7 @@
   },
   {
     "chapter": "class",
+    "page": "diagrams/class/examples.md",
     "source": "class-reservations.ink",
     "practice": "reservation-limit.ink",
     "before": "\"0..*\"",
