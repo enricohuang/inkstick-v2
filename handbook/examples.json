@@ -73,5 +73,132 @@
       "events.5.operands.1.guard": "Code expired",
       "events.6.type": "deactivate"
     }
+  },
+  {
+    "chapter": "object",
+    "source": "object.ink",
+    "figure": "object.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "object",
+      "nodes.0.label": "cart : Cart",
+      "nodes.0.attributes.0": "quantity = 2",
+      "edges.0.from": "cart",
+      "edges.0.to": "item",
+      "edges.0.kind": "link"
+    }
+  },
+  {
+    "chapter": "package",
+    "source": "package.ink",
+    "figure": "package.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "package",
+      "nodes.1.parent": "Library",
+      "nodes.2.qualifiedName": [
+        "Library",
+        "Shelf",
+        "Book"
+      ],
+      "edges.1.from": "Catalog",
+      "edges.1.to": "Book",
+      "edges.1.kind": "dependency"
+    }
+  },
+  {
+    "chapter": "component",
+    "source": "component.ink",
+    "figure": "component.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "component",
+      "nodes.1.parent": "Fulfillment",
+      "nodes.2.kind": "component",
+      "nodes.3.kind": "artifact",
+      "edges.0.kind": "dependency",
+      "edges.0.label": "Enqueue"
+    }
+  },
+  {
+    "chapter": "component",
+    "source": "component-interfaces.json",
+    "figure": "component-interfaces.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "component",
+      "nodes.1.kind": "provided-interface",
+      "nodes.3.kind": "required-interface",
+      "edges.0": {
+        "from": "Gateway",
+        "to": "Approval",
+        "kind": "connector"
+      },
+      "edges.1": {
+        "from": "Checkout",
+        "to": "Rates",
+        "kind": "connector"
+      }
+    }
+  },
+  {
+    "chapter": "composite-structure",
+    "source": "composite-ports.json",
+    "figure": "composite-ports.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "composite-structure",
+      "nodes.2.parent": "Sort",
+      "nodes.1.ports.0.side": "west",
+      "edges.0": {
+        "from": "Feed.output",
+        "to": "Sort.input",
+        "kind": "connector"
+      },
+      "edges.1": {
+        "from": "Sort.input",
+        "to": "Inspect.input",
+        "kind": "delegation"
+      },
+      "edges.2.from": "Inspect.output",
+      "edges.2.to": "Route.input"
+    }
+  },
+  {
+    "chapter": "deployment",
+    "source": "deployment.ink",
+    "figure": "deployment-text.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "deployment",
+      "nodes.1.kind": "execution-environment",
+      "nodes.1.parent": "Edge",
+      "nodes.2.parent": "Runtime",
+      "nodes.3.parent": "Service",
+      "edges.0.label": "secure channel",
+      "edges.1.kind": "dependency",
+      "edges.1.label": "«deploy»"
+    }
+  },
+  {
+    "chapter": "profile",
+    "source": "profile.json",
+    "figure": "profile.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "profile",
+      "nodes.0.kind": "stereotype",
+      "edges.0": {
+        "from": "audit",
+        "to": "class",
+        "kind": "extension"
+      },
+      "edges.1": {
+        "from": "audit",
+        "to": "component",
+        "kind": "extension"
+      },
+      "edges.2.kind": "generalization"
+    }
   }
 ]

@@ -31,6 +31,12 @@ export default defineConfig({
         text: 'Structure',
         items: [
           { text: 'Class diagrams', link: '/class' },
+          { text: 'Object diagrams', link: '/object' },
+          { text: 'Package diagrams', link: '/package' },
+          { text: 'Component diagrams', link: '/component' },
+          { text: 'Composite Structure diagrams', link: '/composite-structure' },
+          { text: 'Deployment diagrams', link: '/deployment' },
+          { text: 'Profile diagrams', link: '/profile' },
         ],
       },
       {
