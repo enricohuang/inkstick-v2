@@ -12,5 +12,37 @@
       "edges.0.to": "Entry",
       "edges.0.kind": "generalization"
     }
+  },
+  {
+    "chapter": "class",
+    "source": "class-reservations.ink",
+    "practice": "reservation-limit.ink",
+    "before": "\"0..*\"",
+    "after": "\"0..1\"",
+    "expect": {
+      "edges.1.from": "Account",
+      "edges.1.to": "Reservation",
+      "edges.1.sourceMultiplicity": "1",
+      "edges.1.targetMultiplicity": "0..1",
+      "edges.0.kind": "generalization",
+      "edges.0.to": "Reservation"
+    }
+  },
+  {
+    "chapter": "sequence",
+    "source": "sequence.ink",
+    "practice": "lookup-without-result.ink",
+    "before": "Library --> Reader: found",
+    "after": "Library --> Reader: no match",
+    "expect": {
+      "events.0.label": "lookup",
+      "events.1": {
+        "type": "message",
+        "from": "Library",
+        "to": "Reader",
+        "label": "no match",
+        "kind": "reply"
+      }
+    }
   }
 ]

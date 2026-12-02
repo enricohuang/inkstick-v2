@@ -5,14 +5,16 @@ import reservations from '../docs/previews/class-reservations.png';
 
 # Class diagrams
 
-Use a Class diagram to show the kinds of objects in a system, the information
-and operations they expose, and how they relate. Start with two kinds of
-publication, then apply the same notation to parcel reservations.
+What information does a reservation need, and how many reservations can
+one account hold? A Class diagram answers questions about kinds of things
+and how they are related. Start with the arrow you saw in
+[Quickstart](./quickstart.md), then use that notation for a parcel locker.
 
 ## Declare two classes
 
 Run the commands in this chapter from the [built checkout](./quickstart.md).
-This example says that an Article is a specialized kind of Entry.
+In this picture, each box names a kind of thing. Start at Article and
+follow the line to the triangular tip at Entry.
 
 <<< ../examples/class.ink
 
@@ -25,20 +27,22 @@ node dist/cli.js render examples/class.ink --renderer inkstick --scale 2 --no-me
   caption="The hollow triangle points to Entry, the more general class." />
 
 - `diagram class` selects the Class reader.
-- `class "Article" as Article` declares the displayed caption and the ID used
-  by relationships. The two happen to match here. A caption can contain spaces
-  while its alias stays short.
-- `Article --|> Entry` creates a generalization from Article to Entry.
-  Read the triangle end for the general class wherever the boxes are placed.
+- In `class "Article" as Article`, the quoted name is the caption in the box.
+  The alias after `as` is the ID used by relationships. The two names can
+  differ, as in the [caption exercise](./concepts.md#change-a-caption).
+- Read `Article --|> Entry` as “an Article is a kind of Entry.” This
+  relationship is called **generalization**. The hollow triangle identifies
+  the general class wherever the boxes are placed.
 
 [OMG UML 2.5.1 §§9.2.3.2 and 9.2.4.2](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [PlantUML-compatible Class spelling](https://plantuml.com/class-diagram)
 
 ## Describe parcel reservations
 
-A pickup account can hold several parcel reservations. A priority reservation
-is a specialized reservation. This example adds typed attributes, operations,
-and a directed association with a multiplicity at each end.
+A pickup account can hold several parcel reservations. A priority
+reservation is a special kind of reservation. When you read the picture,
+start with the class names at the top of their boxes. Then read the two
+lines that reach Parcel reservation and compare their arrowheads.
 
 <<< ../examples/class-reservations.ink
 
@@ -52,22 +56,53 @@ node dist/cli.js render examples/class-reservations.ink --renderer inkstick --sc
 
 ### Read the member compartments
 
-Braces enclose member rows. `- customerId: String` is a private attribute
-with type `String`. `+ requestPickup(parcelId: String): Reservation` is a
-public operation with one typed parameter and return type `Reservation`.
-Parentheses identify an operation, including empty parentheses in
-`isExpired()`. In the picture, look for attributes above operations in
-each class box. [Member presentation guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/member-presentation.md)
+Inside a class box, the upper member compartment lists **attributes**,
+the values an object can hold. The lower compartment lists **operations**,
+the actions you can ask of it. In source, braces enclose both kinds of row.
+
+- `- customerId: String` declares a private text value. The prefix `-`
+  marks private visibility, and `String` is its type.
+- `+ requestPickup(parcelId: String): Reservation` declares a public
+  operation. It takes a text parcel ID and returns a reservation. The
+  parentheses list its inputs. An operation with no inputs, such as
+  `isExpired()`, still has the parentheses.
+
+The figure can use visibility icons for the `-` and `+` prefixes.
+[Member presentation guide](https://github.com/enricohuang/inkstick-v2/blob/main/docs/member-presentation.md)
 
 ### Read the association ends
 
-In `Account "1" --> "0..*" Reservation : holds`, the quotes attach the
-multiplicities to the adjacent classes. The `1` at Account means exactly one
-account for each reservation. The `0..*` at Reservation means zero or more
-reservations for each account. The open arrow points toward the Reservation
-end and the text after the colon labels the association. The separate hollow
-triangle identifies the general class for Priority.
+An **association** connects objects of two classes. The label after the
+colon names the connection. In `Account "1" --> "0..*" Reservation : holds`,
+the open arrow points to Reservation. The hollow triangle on the other line
+still means that Priority specializes Reservation.
+
+The range at an association end is its **multiplicity**. Pick one object
+from the opposite end to read each number.
+
+| Pick one | Read at the opposite end | Meaning |
+| --- | --- | --- |
+| Parcel reservation | `1` beside Pickup account | The reservation belongs to exactly one account. |
+| Pickup account | `0..*` beside Parcel reservation | The account can hold zero or more reservations. |
+
 [OMG UML 2.5.1 §11.5.4](https://www.omg.org/spec/UML/2.5.1/PDF)
+
+### Try an account with at most one reservation
+
+```sh
+mkdir -p output
+cp examples/class-reservations.ink output/reservation-limit.ink
+```
+
+In the copied file, change `"0..*"` to `"0..1"` on the holds line.
+
+```sh
+node dist/cli.js render output/reservation-limit.ink -o output/reservation-limit.svg
+```
+
+Check that the Reservation end now reads `0..1`, meaning an account may
+have no reservation or one reservation. The Account end still reads `1`
+and the triangle for Priority still points to Reservation.
 
 ## Inspect the canonical relationship
 
@@ -93,3 +128,6 @@ The fields use IDs from `as`, so a change to a quoted caption leaves the
 ends intact. Model endpoints and layout direction are separate. See
 [core concepts](./concepts.md#model-semantics-and-layout) and the
 [equivalent JSON and JavaScript inputs](./authoring.md).
+
+Use [Object diagrams](./object.md) to show one particular account and the
+objects it is linked to at a specific moment.

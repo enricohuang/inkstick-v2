@@ -5,9 +5,9 @@ import pickup from '../docs/previews/sequence-parcel-pickup.png';
 
 # Sequence diagrams
 
-Use a Sequence diagram when the order of messages matters. Read the
-interaction downward. The columns identify participants, and the rows
-show when each call or reply occurs relative to the other events.
+Who sends the first message, and what comes back? Use a Sequence diagram
+when you need to answer that question. Find the people or systems named
+across the top, then read the arrows down the page.
 
 ## Look up an item
 
@@ -24,18 +24,38 @@ node dist/cli.js render examples/sequence.ink --renderer inkstick --scale 2 --no
   alt="Reader and Library each have a vertical lifeline. A solid lookup arrow points from Reader to Library and a dashed found arrow points back."
   caption="The lookup comes first. The dashed reply below it returns to Reader." />
 
-A `participant` appears as a box over a dashed lifeline. Use the alias to
-address the participant in a message. With arrows pointing right in the
-source, the sender is on the left of the arrow token and the receiver is
-on the right. `->` sends a call and `-->` sends a reply in this form.
-The drawing points toward the receiver even when its column is to the
-left of the sender.
+A **participant** is a person or system taking part. The dashed vertical
+line under its name is its **lifeline**, which gives each message a place
+along the interaction. The line `Reader -> Library: lookup` uses the
+aliases to say who sends the call and who receives it. The text after the
+colon becomes the arrow's caption.
+
+Now read `Library --> Reader: found`. The dashed reply arrowhead points to
+Reader. The reply's lower position shows that it happens after the call.
+The visual arrow can point left or right depending on the participants'
+positions.
+
+### Try a lookup that finds nothing
+
+```sh
+mkdir -p output
+cp examples/sequence.ink output/lookup-without-result.ink
+```
+
+Replace `Library --> Reader: found` with `Library --> Reader: no match`.
+
+```sh
+node dist/cli.js render output/lookup-without-result.ink -o output/lookup-without-result.svg
+```
+
+Check the lower arrow. Its caption reads **no match**, it stays dashed,
+and its arrowhead still points to Reader.
 
 ## Model a parcel pickup
 
-A recipient scans a code at a locker terminal. The pickup service checks
-it against a parcel register and asks the terminal to open a compartment
-or request a replacement code.
+Follow a scan at a parcel locker from top to bottom. The first four arrows
+show the same check in every case. The large frame underneath shows how
+the interaction continues when the code is approved or expired.
 
 <<< ../examples/sequence-parcel-pickup.ink
 
@@ -57,21 +77,20 @@ Aliases such as `Pickup` keep the message lines short.
 
 ### Send messages and show the service working
 
-`autonumber` adds a number to each message caption in source order.
-`activate Pickup` starts the service's execution span after it receives
-`Verify code`. `deactivate Pickup` ends it after the alternatives.
-Look for a narrow bar on the service lifeline across the register lookup
-and both alternatives. The reply from Register points left in the rendered
-scene because Register is the last column.
+`autonumber` adds a number to each message caption in source order. The
+narrow bar on the Pickup lifeline is an **activation**, the span during
+which that participant is working. It starts at `activate Pickup` after
+the service receives `Verify code` and ends at `deactivate Pickup` after
+both alternatives.
 
 ### Show alternate outcomes
 
-`alt Code approved` begins a combined fragment with an operand for
-approved codes. `else Code expired` begins the next operand, separated
-by a dashed horizontal rule, and `end` closes the frame. The approved
-path records the collection and prompts pickup. The expired path requests
-a new code. The captions describe the guards for human readers. The
-renderer lays out the alternatives shown by the source.
+Read the frame as two possible groups of messages. Each group is an
+**operand**, and its label gives the **guard**, or condition for following it.
+In the source, `alt Code approved` opens the frame, `else Code expired`
+starts the next group, and `end` closes it. Follow the upper group to see
+the collection recorded or the lower group to see the request for a new
+code. UML calls the whole frame a combined fragment.
 [OMG UML 2.5.1 Chapter 17](https://www.omg.org/spec/UML/2.5.1/PDF) ·
 [PlantUML-compatible Sequence spelling](https://plantuml.com/sequence-diagram)
 
@@ -86,6 +105,9 @@ The compiled JSON has ordered `participants` and `events`. Each message
 stores the sender and receiver's aliases. The alternative keeps separate
 operand event lists. Use `compile` to inspect those facts before changing
 the drawing style.
+
+Use a [Communication diagram](./communication.md) to emphasize who is
+connected to whom, or a [Timing diagram](./timing.md) to show measured time.
 
 Try a [nested loop](https://github.com/enricohuang/inkstick-v2/blob/main/examples/sequence-branches.ink),
 [interaction references across pages](https://github.com/enricohuang/inkstick-v2/blob/main/examples/sequence-references.ink),
