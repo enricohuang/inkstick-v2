@@ -22,6 +22,9 @@ To trace numbered connections between named participants, try the
 To measure how long a signal stayed in a state, use the ruler in the
 [Timing chapter](./timing.md#follow-a-cold-storage-monitor).
 
+For a guided comparison of four views, follow
+[One system, several diagrams](./one-system-several-diagrams.md).
+
 ## Structure
 
 Use structural diagrams to show what the system contains. Choose a

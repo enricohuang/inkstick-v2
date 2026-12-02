@@ -22,7 +22,7 @@ node dist/cli.js render examples/class.ink --renderer inkstick --scale 2 --no-me
 node dist/cli.js render examples/class.ink --renderer excalidraw --scale 2 --no-metadata -o output/class-excalidraw.png
 ```
 
-<div class="renderer-comparison">
+<div class="figure-comparison">
   <DiagramFigure :src="inkstickFigure" :width="288"
     alt="Article specializes Entry, drawn with the Inkstick renderer."
     caption="Inkstick renderer, with Kalam lettering." />

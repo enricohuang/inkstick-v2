@@ -483,5 +483,21 @@
         "label": "lookup"
       }
     }
+  },
+  {
+    "chapter": "concepts",
+    "source": "class-citation.ink",
+    "figure": "class-citation.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "class",
+      "nodes.0.id": "Article",
+      "nodes.0.label": "News article",
+      "nodes.1.id": "Entry",
+      "edges.0.from": "Article",
+      "edges.0.to": "Entry",
+      "edges.0.kind": "directed-association",
+      "edges.0.label": "cites"
+    }
   }
 ]

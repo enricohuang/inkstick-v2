@@ -1,12 +1,15 @@
 <script setup>
+import originalFigure from '../docs/previews/class.png';
 import renamedFigure from '../docs/previews/class-headline.png';
+import citationFigure from '../docs/previews/class-citation.png';
 import styledFigure from '../docs/previews/class-headline-excalidraw.png';
 </script>
 
-# Core concepts
+# From source to drawing {#core-concepts}
 
 In [Quickstart](./quickstart.md), you drew Article as one kind of Entry.
-Now change what the first box says and follow what happens to the arrow.
+Use those two boxes to try three changes. Rename a box, give the arrow
+a different meaning, and draw the same relationship in a different style.
 
 ## Source and canonical model
 
@@ -38,9 +41,14 @@ snippet renders the checked-in version used for the figure.
 node dist/cli.js render examples/class-headline.ink --renderer inkstick --scale 2 --no-metadata -o output/class-headline.png
 ```
 
-<DiagramFigure :src="renamedFigure" :width="288"
-  alt="News article points with a hollow triangle to Entry."
-  caption="Read News article on the box. The relationship still uses the ID Article." />
+<div class="figure-comparison">
+  <DiagramFigure :src="originalFigure" :width="220"
+    alt="Article points with a hollow triangle to Entry."
+    caption="Before the edit, the upper box says Article." />
+  <DiagramFigure :src="renamedFigure" :width="220"
+    alt="News article points with a hollow triangle to Entry."
+    caption="After the edit, the caption changes and the triangle stays at Entry." />
+</div>
 
 The text in quotation marks is the **caption** a reader sees. The short
 name after `as` is the **alias**. Inkstick uses that name as the element's
@@ -66,26 +74,67 @@ three formats.
 ## Model semantics and layout
 
 A **relationship** records which elements are connected and what the
-connection means. Generalization points from the more specific class to
-the more general one. In this example, read the hollow triangle for the
-Entry end. **Layout** determines where the boxes fit on the page.
+connection means. **Layout** chooses where the boxes go and how the lines
+reach them. In these examples, the arrowhead shows the kind of relationship.
 
-Draw the checked-in version of the renamed example with a different
-**renderer**, the part of Inkstick that measures the labels and draws the
-picture.
+### Change what the arrow means
+
+The renamed example still says a News article is a kind of Entry.
+Try describing a citation instead. Copy the renamed source from the
+[built checkout](./quickstart.md).
 
 ```sh
+mkdir -p output
+cp examples/class-headline.ink output/class-citation.ink
+```
+
+In the copy, replace `Article --|> Entry` with `Article --> Entry : cites`,
+then save the file.
+
+```sh
+node dist/cli.js render output/class-citation.ink -o output/class-citation.svg
+node dist/cli.js compile output/class-citation.ink -o output/class-citation.json
+```
+
+Expect an open arrowhead at Entry and the label **cites**. The two class
+IDs are the same, but the model now gives the edge the kind
+`directed-association` and the label `cites`. Compare your edit with
+the full source below.
+
+<<< ../examples/class-citation.ink
+
+```sh
+node dist/cli.js render examples/class-citation.ink --renderer inkstick --scale 2 --no-metadata -o output/class-citation.png
+```
+
+<DiagramFigure :src="citationFigure" :width="260"
+  alt="News article connects to Entry with an open arrowhead and the label cites."
+  caption="The line now says a News article cites an Entry. The two boxes still have the same captions." />
+
+### Switch the renderer
+
+Return to the renamed source with the original relationship. A
+**renderer** measures the labels and draws the picture. These two commands
+use the same input and draw it in two styles.
+
+```sh
+node dist/cli.js render examples/class-headline.ink --renderer inkstick --scale 2 --no-metadata -o output/class-headline.png
 node dist/cli.js render examples/class-headline.ink --renderer excalidraw --scale 2 --no-metadata -o output/class-headline-excalidraw.png
 ```
 
-<DiagramFigure :src="styledFigure" :width="288"
-  alt="The same News article and Entry boxes drawn with the Excalidraw renderer. The triangle still points to Entry."
-  caption="The lettering and strokes change. Follow the triangle to the same Entry box." />
+<div class="figure-comparison">
+  <DiagramFigure :src="renamedFigure" :width="220"
+    alt="News article points with a hollow triangle to Entry in the Inkstick style."
+    caption="The Inkstick renderer draws the renamed classes and their original generalization." />
+  <DiagramFigure :src="styledFigure" :width="220"
+    alt="News article points with a hollow triangle to Entry in the Excalidraw style."
+    caption="The Excalidraw renderer changes lettering and strokes. The triangle still points to Entry." />
+</div>
 
-The name edit changed the model's displayed label. The renderer choice
-changed how the same model was drawn. A **theme** supplies base colors and
-other appearance defaults, and a **seed** makes sketch strokes repeatable
-with the same input and rendering options. Explore those controls in
+Switching the renderer leaves the model's captions, IDs, and relationship
+intact. A **theme** supplies base colors and other appearance defaults,
+and a **seed** makes sketch strokes repeatable with the same input and
+rendering options. Explore those controls in
 [Rendering and exports](./exports.md).
 
 ## Schema version and UML edition

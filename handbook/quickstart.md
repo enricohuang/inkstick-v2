@@ -85,6 +85,6 @@ The installed package provides `inkstick`, `inkstick-mcp`, and the
 `@inkstick/core` JavaScript entry point. Replace `node dist/cli.js` with
 `inkstick` in the following examples when the binary is on your path.
 
-Continue with [core concepts](./concepts.md) to see why the same diagram can
-come from several inputs. The [Class chapter](./class.md) builds on this example
-with attributes, operations, and associations.
+Continue with [How to read a diagram](./read-a-diagram.md) to see what an
+arrow can tell you. To try an edit right away, go to
+[Change a caption](./concepts.md#change-a-caption).
