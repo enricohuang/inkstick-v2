@@ -1,0 +1,37 @@
+[
+  {
+    "chapter": "class",
+    "source": "class.ink",
+    "figure": "class.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "class",
+      "edges.0": {
+        "from": "Article",
+        "to": "Entry",
+        "kind": "generalization",
+        "layout": { "direction": "down", "priority": "normal" }
+      }
+    }
+  },
+  {
+    "chapter": "class",
+    "source": "class-reservations.ink",
+    "figure": "class-reservations.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "class",
+      "nodes.0.attributes.0": { "visibility": "private", "name": "customerId", "type": "String" },
+      "nodes.0.operations.0.type": "Reservation",
+      "nodes.0.operations.0.parameters": ["parcelId: String"],
+      "edges.0.from": "Priority",
+      "edges.0.to": "Reservation",
+      "edges.0.kind": "generalization",
+      "edges.1.from": "Account",
+      "edges.1.to": "Reservation",
+      "edges.1.kind": "directed-association",
+      "edges.1.sourceMultiplicity": "1",
+      "edges.1.targetMultiplicity": "0..*"
+    }
+  }
+]

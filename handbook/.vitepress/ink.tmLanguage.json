@@ -1,0 +1,36 @@
+{
+  "name": "ink",
+  "scopeName": "source.ink",
+  "patterns": [
+    {
+      "name": "comment.line.apostrophe.ink",
+      "match": "^\\s*'.*$"
+    },
+    {
+      "name": "string.quoted.double.ink",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        { "name": "constant.character.escape.ink", "match": "\\\\." }
+      ]
+    },
+    {
+      "name": "keyword.control.ink",
+      "match": "(?i)^\\s*(?:@(?:start|end)uml\\b|@(?![a-z_])(?=[-+\\d])|(?:alt|else|end|opt|loop|par|group|break|critical|fork|again|if|elseif|endif|repeat|while|endwhile|start|stop|kill|detach|activate|deactivate|autonumber|ref|return|newpage)\\b)"
+    },
+    {
+      "name": "storage.modifier.ink",
+      "match": "^[ \\t]*[+#~-](?=\\s*[A-Za-z])"
+    },
+    {
+      "name": "keyword.operator.arrow.ink",
+      "match": "(?<!\\S)-(?=\\s)|(?:<\\|?|[o*](?=-))?(?:-{2,}|\\.{2,}|-(?=>))(?:[lrud](?=-)-+)?(?:\\|?>{1,2}|[o*](?![a-zA-Z_0-9]))?"
+    },
+    {
+      "name": "storage.type.ink",
+      "match": "(?i)^\\s*(?:diagram|title|class|interface|abstract|enum|object|package|namespace|component|node|artifact|usecase|rectangle|state|actor|participant|boundary|control|entity|database|collections|queue|robust|concise|binary|analog|clock|theme|skinparam|note)\\b"
+    },
+    { "name": "keyword.other.ink", "match": "\\b(?:as|has|is|then|extends|implements)\\b" },
+    { "name": "constant.numeric.ink", "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b" }
+  ]
+}

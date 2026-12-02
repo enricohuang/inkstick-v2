@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress';
+import inkGrammar from './ink.tmLanguage.json' with { type: 'json' };
 
 const pagesPath = process.env.PAGES_BASE_PATH?.replace(/\/$/, '') ?? '';
 const repository = 'https://github.com/enricohuang/inkstick-v2';
@@ -8,6 +9,9 @@ export default defineConfig({
   description: 'Learn to author, validate, and render UML diagrams and flowcharts with Inkstick.',
   base: `${pagesPath}/`,
   lastUpdated: true,
+  markdown: {
+    languages: [inkGrammar],
+  },
   themeConfig: {
     nav: [
       { text: 'Quickstart', link: '/quickstart' },
@@ -20,12 +24,18 @@ export default defineConfig({
           { text: 'Handbook', link: '/' },
           { text: 'Quickstart', link: '/quickstart' },
           { text: 'Core concepts', link: '/concepts' },
+          { text: 'Text, JSON, and JavaScript', link: '/authoring' },
         ],
       },
       {
-        text: 'Write diagrams',
+        text: 'Structure',
         items: [
-          { text: 'Text, JSON, and JavaScript', link: '/authoring' },
+          { text: 'Class diagrams', link: '/class' },
+        ],
+      },
+      {
+        text: 'Interactions',
+        items: [
           { text: 'Sequence tutorial', link: '/sequence' },
           { text: 'Diagram coverage', link: '/coverage' },
         ],
