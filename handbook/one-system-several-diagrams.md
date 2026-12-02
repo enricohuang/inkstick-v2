@@ -25,7 +25,7 @@ verification and a request for help relate to collection.
   alt="The recipient is outside the parcel locker boundary and connects to Collect parcel. Verify pickup code and Request help sit inside the boundary."
   caption="The oval at the end of the recipient’s line names their goal." />
 
-[See the Use Case source and render command](./use-case.md#show-the-recipient-s-goals).
+[See the Use Case source and render command](./diagrams/use-case/examples.md#show-the-recipient-s-goals).
 
 ## What work happens before the door opens?
 
@@ -38,7 +38,7 @@ the attempt gets recorded.
   alt="The workflow checks the pickup code, then opens the locker for yes or asks for another code for no. Both branches lead to recording the attempt."
   caption="The code check comes before opening the locker. Both paths continue to Record the attempt." />
 
-[See the Activity source and render command](./activity.md#choose-one-path-at-a-decision).
+[See the Activity source and render command](./diagrams/activity/examples.md#choose-one-path-at-a-decision).
 
 ## What condition is the locker in while it waits?
 
@@ -52,7 +52,7 @@ returns the locker to Locked.
   alt="Locked and Door open are connected by a guarded scan transition and a closing transition back to Locked."
   caption="Locked is the condition while the door waits for a scan with an active code." />
 
-[See the State source and render command](./state.md#open-and-close-a-locker-door).
+[See the State source and render command](./diagrams/state/examples.md#open-and-close-a-locker-door).
 
 ## Who checks the code, and what do they send?
 
@@ -65,7 +65,7 @@ the frame groups the replies for approved and expired codes.
   alt="Four lifelines show the scan, verification request, and register lookup above the approved and expired-code paths."
   caption="The terminal sends Verify code to the pickup service. The following arrows show who supplies the result and who acts on it." />
 
-[See the Sequence source and render command](./sequence.md#model-a-parcel-pickup).
+[See the Sequence source and render command](./diagrams/sequence/examples.md#model-a-parcel-pickup).
 
 ## Try choosing a view
 

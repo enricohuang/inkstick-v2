@@ -448,6 +448,7 @@
   },
   {
     "chapter": "communication",
+    "page": "diagrams/communication/examples.md",
     "source": "communication.json",
     "figure": "communication.png",
     "renderer": "inkstick",
@@ -462,6 +463,7 @@
   },
   {
     "chapter": "interaction-overview",
+    "page": "diagrams/interaction-overview/examples.md",
     "source": "interaction-overview.json",
     "figure": "interaction-overview.png",
     "renderer": "inkstick",
@@ -485,7 +487,23 @@
     }
   },
   {
+    "chapter": "interaction-overview",
+    "page": "diagrams/interaction-overview/examples.md",
+    "source": "interaction-overview-decline.json",
+    "figure": "interaction-overview-decline.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "interaction-overview",
+      "edges.2.from": "Ready",
+      "edges.2.to": "End",
+      "edges.2.guard": "declined",
+      "edges.3.to": "Confirm",
+      "edges.3.guard": "accepted"
+    }
+  },
+  {
     "chapter": "timing",
+    "page": "diagrams/timing/examples.md",
     "source": "timing-categorical.ink",
     "figure": "timing-categorical.png",
     "renderer": "inkstick",
@@ -507,6 +525,7 @@
   },
   {
     "chapter": "timing",
+    "page": "diagrams/timing/examples.md",
     "source": "timing.json",
     "figure": "timing.png",
     "renderer": "inkstick",
@@ -526,6 +545,31 @@
       "constraints.0.to": {
         "track": "car",
         "at": 10
+      }
+    }
+  },
+  {
+    "chapter": "timing",
+    "page": "diagrams/timing/examples.md",
+    "source": "timing-clock.ink",
+    "figure": "timing-clock.png",
+    "renderer": "inkstick",
+    "expect": {
+      "type": "timing",
+      "unit": "ms",
+      "timeAxis": "manual",
+      "timeTicks.2": {
+        "at": 8,
+        "label": "read"
+      },
+      "tracks.0.mode": "clock",
+      "tracks.0.clock.period": 4,
+      "tracks.0.clock.pulse": 1,
+      "tracks.0.clock.offset": 2,
+      "tracks.1.changes.1.state": "high",
+      "tracks.2.changes.1": {
+        "at": 8,
+        "state": "Accepted"
       }
     }
   },
@@ -643,6 +687,7 @@
   },
   {
     "chapter": "communication",
+    "page": "diagrams/communication/examples.md",
     "source": "communication-lookup.json",
     "figure": "communication-lookup.png",
     "renderer": "inkstick",

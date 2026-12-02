@@ -23,7 +23,7 @@ Entry.” UML calls it **generalization**.
 The source line is `Article --|> Entry`. The `|>` at the Entry end
 specifies the triangle you see. If a new layout moves the boxes, read
 the triangle to find the general class.
-[See the Class source and render command](./class.md#declare-two-classes).
+[See the Class source and render command](./diagrams/class/examples.md#declare-two-classes).
 
 ## Read a Sequence arrow
 
@@ -40,7 +40,7 @@ sends to Library. Then read the reply beneath it.
 The source line `Library --> Reader: found` gives the sender, receiver,
 and caption for the reply. In the figure its arrow points left, because
 Reader is the participant on the left.
-[See the Sequence source and render command](./sequence.md#look-up-an-item).
+[See the Sequence source and render command](./diagrams/sequence/examples.md#look-up-an-item).
 
 ## Check what you read
 

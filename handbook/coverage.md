@@ -1,8 +1,10 @@
 # Diagram coverage
 
-Choose a diagram by the question it should answer. Each chapter shows the
-source, a reproduction command, and the rendered result. The starter input
-column identifies the examples' authoring format.
+Choose a diagram by the question it should answer. Start with the
+[diagram tour](./diagram-tour.md) for a comparison, or use the tables
+below to check supported features and input formats. Each family has a
+reading guide, a syntax or JSON reference, and worked examples with a
+render command and the result.
 
 ## Follow a parcel through the book
 

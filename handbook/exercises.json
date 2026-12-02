@@ -83,6 +83,7 @@
   },
   {
     "chapter": "interaction-overview",
+    "page": "diagrams/interaction-overview/examples.md",
     "source": "interaction-overview.json",
     "practice": "declined-reservation.json",
     "before": "{\"from\": \"Ready\", \"to\": \"Search\", \"kind\": \"control-flow\", \"guard\": \"retry\"}",
@@ -97,6 +98,7 @@
   },
   {
     "chapter": "timing",
+    "page": "diagrams/timing/examples.md",
     "source": "timing-categorical.ink",
     "practice": "door-opens-later.ink",
     "before": "@0",

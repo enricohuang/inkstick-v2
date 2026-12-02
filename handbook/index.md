@@ -48,7 +48,7 @@ a [Sequence diagram](./sequence.md) answers a question about order.
 A parcel locker has two possible responses to a scan. Follow the shared
 messages first, then the branch for an approved or expired code. See how
 the book builds from the short exchange above to the
-[complete parcel pickup example](./sequence.md#model-a-parcel-pickup).
+[complete parcel pickup example](./diagrams/sequence/examples.md#model-a-parcel-pickup).
 
 <DiagramFigure :src="pickupFigure" :width="644"
   alt="Four named columns and numbered arrows show a scan, parcel lookup, and approved and expired-code branches."

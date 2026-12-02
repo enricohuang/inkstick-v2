@@ -1,62 +1,41 @@
 <script setup>
-import figure1 from '../docs/previews/communication.png';
-import lookupFigure from '../docs/previews/communication-lookup.png';
+import lookup from '../docs/previews/communication-lookup.png';
+import hold from '../docs/previews/communication.png';
 </script>
 
 # Communication diagrams
 
-Which participants need to talk to each other? A Communication diagram
-puts the people and parts of a system on the page as boxes or symbols,
-then shows messages between them. Read the arrows for who talks to whom
-and the number prefixes for how the messages are grouped.
+Which people and software parts exchange messages? A Communication
+diagram puts those collaborators on the page and places messages on
+the paths between them. Read each arrowhead to find the recipient and
+each numbered prefix to see where the message fits in the exchange.
+
+**Overview** · [Syntax reference](./diagrams/communication/syntax.md) · [Examples and use cases](./diagrams/communication/examples.md)
 
 ## Show the lookup as a connection
 
-Run the commands from the [built checkout](./quickstart.md). Start with
-the lookup request from the [short Sequence example](./sequence.md#look-up-an-item).
-In this JSON, `nodes` names the participants and `edges` lists the
-messages. Each `from` and `to` uses a node ID.
+Start at Reader and follow the arrow labeled **1 lookup**. It points
+to Library, which receives that message. Its prefix identifies the
+message's place in the exchange.
 
-<<< ../examples/communication-lookup.json
+<DiagramFigure :src="lookup" :width="600"
+  alt="The Reader actor sends a lookup to the Library component. The arrow has a prefix of 1."
+  caption="Message 1 travels from Reader to Library along their connection." />
 
-```sh
-node dist/cli.js render examples/communication-lookup.json --renderer inkstick --scale 2 --no-metadata -o output/communication-lookup.png
-```
-
-<DiagramFigure :src="lookupFigure" :width="600"
-  alt="A line labeled 1 lookup connects the Reader actor to the Library component."
-  caption="The numbered label ties the lookup request to the connection between Reader and Library." />
-
-In the edge, `from: "Reader"` identifies the sender and `to: "Library"`
-identifies the receiver. The `sequence` string supplies the `1` next
-to the message label. In the Sequence example, read down the page to
-see the message and its reply.
+[Run the lookup example](./diagrams/communication/examples.md#show-the-lookup-as-a-connection).
 
 ## Trace a library hold
 
-A lending desk receives a new message from a patron and calls the catalog.
-In the full JSON, look for the edge whose `from` is `patron`, whose
-`to` is `desk`, and whose `sequence` is `1`. That is the first
-arrow to read in the picture.
+Find message `1` from Patron to LendingDesk. The two arrows between the
+desk and Catalog have a shared dotted prefix, `1.10`. The suffixes
+`a` and `b` distinguish concurrent threads. The condition
+`[available]` belongs to the message returning to the desk.
 
-<<< ../examples/communication.json
+<DiagramFigure :src="hold"
+  alt="Patron requests a hold at LendingDesk. Two arrows between LendingDesk and Catalog show an availability check and an available-guarded record hold."
+  caption="Follow the arrows and sequence expressions. Their locations help show who is connected." />
 
-```sh
-node dist/cli.js render examples/communication.json --renderer inkstick --scale 2 --no-metadata -o output/communication.png
-```
-
-<DiagramFigure :src="figure1"
-  alt="A Patron actor sends requestHold to the LendingDesk. The desk checks availability with Catalog, and Catalog sends a guarded recordHold message back."
-  caption="Start at message 1 from Patron. Follow the arrows and the nested prefixes between the desk and catalog." />
-
-Follow message `1` from Patron to the desk. Both catalog messages share
-the dotted prefix `1.10`, which groups them under request `1`. The
-letters `a` and `b` identify concurrent threads at that level.
-`[available]` gives the condition on the message back to the desk.
-Inkstick displays the authored `sequence` string beside the message label.
-
-In this source each directed path is a message. For an unmarked
-collaborator connection, use the `link` edge kind. Use a
-[Timing diagram](./timing.md) when the reader needs to measure how much
-time passes.
+The numbers carry the sequence information here. For a conversation
+read from top to bottom, see [Sequence diagrams](./sequence.md).
+[Run the complete library hold example](./diagrams/communication/examples.md#trace-a-library-hold).
 [OMG UML 2.5.1 §17.9](https://www.omg.org/spec/UML/2.5.1/PDF)
