@@ -1,0 +1,16 @@
+[
+  {
+    "chapter": "concepts",
+    "source": "class.ink",
+    "practice": "class-headline.ink",
+    "before": "class \"Article\" as Article",
+    "after": "class \"News article\" as Article",
+    "expect": {
+      "nodes.0.id": "Article",
+      "nodes.0.label": "News article",
+      "edges.0.from": "Article",
+      "edges.0.to": "Entry",
+      "edges.0.kind": "generalization"
+    }
+  }
+]

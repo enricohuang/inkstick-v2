@@ -398,5 +398,27 @@
       "edges.0.from": "Article",
       "edges.0.to": "Entry"
     }
+  },
+  {
+    "chapter": "concepts",
+    "source": "class-headline.ink",
+    "figure": "class-headline.png",
+    "renderer": "inkstick",
+    "expect": {
+      "nodes.0.label": "News article",
+      "nodes.0.id": "Article",
+      "edges.0.to": "Entry",
+      "edges.0.kind": "generalization"
+    }
+  },
+  {
+    "chapter": "concepts",
+    "source": "class-headline.ink",
+    "figure": "class-headline-excalidraw.png",
+    "renderer": "excalidraw",
+    "expect": {
+      "edges.0.from": "Article",
+      "edges.0.to": "Entry"
+    }
   }
 ]

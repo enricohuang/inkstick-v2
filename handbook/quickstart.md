@@ -1,7 +1,21 @@
+<script setup>
+import firstFigure from '../docs/previews/class.png';
+</script>
+
 # Quickstart
 
-Use Node.js 22 or later. Build from the repository to use the CLI and follow the
-examples in this handbook.
+Draw two boxes and an arrow from Article to Entry. Read it as “an article
+is a kind of entry.” Each box names a kind of thing, which UML calls a
+**class**. The triangular arrow shows the more general class.
+
+<DiagramFigure :src="firstFigure" :width="240"
+  alt="Two boxes labeled Article and Entry, with the triangle at the Entry end of the arrow."
+  caption="Your first diagram. Article specializes Entry." />
+
+## Render your first diagram
+
+Open a terminal. Use Node.js 22 or later, as reported by `node --version`.
+Clone the repository and build the command-line tool.
 
 ```sh
 git clone https://github.com/enricohuang/inkstick-v2.git
@@ -10,28 +24,27 @@ npm ci
 npm run build
 ```
 
-Run the rest of the commands from the checkout root.
-
-## Render your first diagram
-
-The example declares two classes. The generalization arrow points from
-`Article`, the specific class, to `Entry`, the general class.
+Stay in the `inkstick-v2` directory. The file `examples/class.ink` is the
+source for the diagram above. The two `class` lines name the boxes.
+`--|>` is the text spelling for the triangular arrow, called
+**generalization**.
 
 <<< ../examples/class.ink
 
-Render the [checked-in source](https://github.com/enricohuang/inkstick-v2/blob/main/examples/class.ink)
-and open `output/class.svg` in a browser.
+Run this command from that same directory.
 
 ```sh
 node dist/cli.js render examples/class.ink -o output/class.svg
 ```
 
-<img class="handbook-diagram" src="../docs/previews/class.png" alt="Article has a generalization arrow pointing to Entry" width="288" height="436">
+Open `output/class.svg` in your browser or file manager. Check that the
+triangle is at Entry. This checkpoint tells you both the build and the
+first render worked.
 
 ## Validate and inspect the model
 
-Use `validate` to check an input and `compile` to read the canonical model the
-renderer receives. The JSON can be passed back to `render`.
+Once the image opens, use `validate` to check the input and `compile` to
+see the JSON Inkstick draws from. The JSON can also be passed to `render`.
 
 ```sh
 node dist/cli.js validate examples/class.ink --json
@@ -39,8 +52,10 @@ node dist/cli.js compile examples/class.ink -o output/class.model.json
 node dist/cli.js render output/class.model.json -o output/class-from-json.svg
 ```
 
-For a syntax diagnostic, start with the reported source location and hint. Use
-`diagram FAMILY` when text could be read as more than one diagram family.
+The unchanged file reports `"ok": true` and an empty diagnostics list.
+If you get a syntax error after editing, start with its line, column, and
+hint. Use `diagram FAMILY` to select a reader when the text could describe
+more than one kind of diagram.
 [Compact reader selection](https://github.com/enricohuang/inkstick-v2/blob/main/docs/compact-reader-selection.md)
 
 ## Install from a local archive
