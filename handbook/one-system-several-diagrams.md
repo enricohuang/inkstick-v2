@@ -12,6 +12,8 @@ code, opens a compartment if it is approved, or asks for a new code if it
 has expired. Choose a view by deciding what you want to learn about that
 story. Each figure opens at full size when you select it.
 
+For a quick guide to picking a view, see the [diagram tour](./diagram-tour.md).
+
 ## What can the recipient do?
 
 Start with a **Use Case diagram** for the recipient's goals. Find the

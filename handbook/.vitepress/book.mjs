@@ -6,6 +6,7 @@ export const book = [
     items: [
       { text: 'Install and render a first diagram', link: '/quickstart' },
       { text: 'How to read a diagram', link: '/read-a-diagram' },
+      { text: 'Tour the diagrams Inkstick supports', link: '/diagram-tour' },
       { text: 'One system, several diagrams', link: '/one-system-several-diagrams' },
       { text: 'From source to drawing', link: '/concepts' },
       { text: 'Text, JSON, and JavaScript', link: '/authoring' },
@@ -14,7 +15,7 @@ export const book = [
   {
     text: 'Part II. Describe structure',
     description: 'Use those building blocks to name the parts of a system and show how they fit.',
-    start: 6,
+    start: 7,
     items: [
       { text: 'Class diagrams', link: '/class' },
       { text: 'Object diagrams', link: '/object' },
@@ -28,7 +29,7 @@ export const book = [
   {
     text: 'Part III. Describe behavior',
     description: 'Follow what happens when someone uses the system and how its state changes.',
-    start: 13,
+    start: 14,
     items: [
       { text: 'Use Case diagrams', link: '/use-case' },
       { text: 'Activity diagrams', link: '/activity' },
@@ -39,7 +40,7 @@ export const book = [
   {
     text: 'Part IV. Describe interactions and time',
     description: 'Follow the messages behind that behavior and read when each change happens.',
-    start: 17,
+    start: 18,
     items: [
       { text: 'Sequence diagrams', link: '/sequence' },
       { text: 'Communication diagrams', link: '/communication' },
@@ -50,7 +51,7 @@ export const book = [
   {
     text: 'Part V. Publish and integrate diagrams',
     description: 'Share the drawing or render it as part of a repeatable workflow.',
-    start: 21,
+    start: 22,
     items: [
       { text: 'Rendering and exports', link: '/exports' },
       { text: 'CLI, SDK, and MCP', link: '/tools' },

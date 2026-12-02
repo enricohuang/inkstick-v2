@@ -54,5 +54,5 @@ Reader is the participant on the left.
    arrowhead to Reader.
 :::
 
-Next, follow [one system through several diagrams](./one-system-several-diagrams.md)
-to see how each picture answers a different question.
+Next, [tour the diagrams Inkstick supports](./diagram-tour.md) to
+choose a view for your question.

@@ -11,7 +11,7 @@ hero:
       link: /quickstart
     - theme: alt
       text: Choose a diagram
-      link: /coverage#follow-a-parcel-through-the-book
+      link: /diagram-tour
 ---
 
 <script setup>
