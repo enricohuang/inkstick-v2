@@ -40,11 +40,3 @@ outside Pickup is at the level of the whole machine.
 Use an [Activity diagram](./activity.md) for work such as checking
 a code and recording the attempt.
 [OMG UML 2.5.1 §§14.2.3–14.2.4](https://www.omg.org/spec/UML/2.5.1/PDF)
-
-## Check your reading
-
-What happens on the opening transition if someone scans an expired code?
-
-::: details Read the answer
-The scan supplies the trigger, but the guard `[code active]` is false. That transition cannot fire, so the door stays Locked in this two-state example.
-:::

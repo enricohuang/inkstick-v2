@@ -65,11 +65,3 @@ exactly one account.
 [Compile the reservation model and inspect its endpoints](./diagrams/class/examples.md#inspect-the-canonical-relationship).
 Use [Object diagrams](./object.md) when the question concerns a named
 account and one specific reservation linked to it.
-
-## Check your reading
-
-Can a pickup account exist before it has a reservation?
-
-::: details Read the answer
-Yes. Start with one Pickup account and look across the **holds** line. The lower bound of `0..*` at Parcel reservation allows that account to have zero reservations. The `1` at the account end answers a different question about the owner of each reservation.
-:::

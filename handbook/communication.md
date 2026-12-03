@@ -39,11 +39,3 @@ The numbers carry the sequence information here. For a conversation
 read from top to bottom, see [Sequence diagrams](./sequence.md).
 [Run the complete library hold example](./diagrams/communication/examples.md#trace-a-library-hold).
 [OMG UML 2.5.1 §17.9](https://www.omg.org/spec/UML/2.5.1/PDF)
-
-## Check your reading
-
-Who receives the message labeled 1.10b[available]?
-
-::: details Read the answer
-Start at Catalog and follow the arrowhead to LendingDesk. The bracketed condition applies to that message. The shared dotted prefix places it within the hold request.
-:::

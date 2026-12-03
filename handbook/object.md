@@ -41,11 +41,3 @@ types and the number of reservations any account may hold.
 
 [Run the reservation snapshot](./diagrams/object/examples.md#see-a-reservation-as-a-snapshot).
 [OMG UML 2.5.1 §9.8](https://www.omg.org/spec/UML/2.5.1/PDF)
-
-## Check your reading
-
-Does the link from acct42 to r17 tell you how many reservations an account may hold?
-
-::: details Read the answer
-It shows one link in this snapshot. To find the allowed count for an account, read the multiplicity at the reservation end in the [Class view](./class.md#read-the-association-ends).
-:::

@@ -38,11 +38,3 @@ the scan and when to continue.
 [Run the barcode retry example](./diagrams/flowchart/examples.md#retry-an-unreadable-barcode).
 Use [Activity](./activity.md#join-parallel-parcel-checks) when the
 workflow needs UML fork and join notation.
-
-## Check your reading
-
-If the first barcode scan fails, where does the procedure resume?
-
-::: details Read the answer
-Trace **retry** from the decision diamond back to **Read the barcode**. The parcel is already in the procedure. Only the **readable** branch leads to recording the pickup.
-:::

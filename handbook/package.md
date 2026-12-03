@@ -26,11 +26,3 @@ Nesting establishes where a definition belongs. Use
 [Run the nested package example](./diagrams/package/examples.md#nest-packages-and-cross-a-boundary)
 or [read the import and merge example](./diagrams/package/examples.md#show-an-import-and-a-merge).
 [OMG UML 2.5.1 §§12.2–12.3](https://www.omg.org/spec/UML/2.5.1/PDF)
-
-## Check your reading
-
-Does Catalog belong to Shelf because its arrow reaches Book?
-
-::: details Read the answer
-Catalog sits outside the Library frame. Trace the nested frames to find where Book belongs, then trace the dashed arrow to see which definition Catalog uses.
-:::
