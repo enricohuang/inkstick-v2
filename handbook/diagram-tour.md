@@ -100,24 +100,6 @@ opens at 0 and closes at 3 on the diagram's scale.
 | Which whole exchange happens after the lookup, and when do we retry it? | [Interaction Overview](./interaction-overview.md) | Interaction reference boxes joined by flows with branch conditions. |
 | When did the door contact change, and how long did it stay open? | [Timing](./timing.md) | Tracks aligned to a time ruler. |
 
-## Which view would you choose?
-
-1. Someone asks, “What should the locker do after an invalid scan?” Then
-   they ask, “Does the door stay locked while we wait for another scan?”
-   Which picture would you use for each?
-2. A teammate knows the reply came after the request, but needs to read
-   how much time passed before a status change. Which view would help?
-
-::: details Check your choices
-
-1. Use Activity to follow the work after the scan, including asking for
-   another code. Use State to show what keeps the door locked and which
-   event allows it to open.
-2. Use Timing. Read the times on the ruler at the request and the change
-   and subtract them. Sequence gives you the order of the messages.
-
-:::
-
 Next, [follow one parcel pickup through several diagrams](./one-system-several-diagrams.md).
 For input formats and supported features, consult
 [Coverage and troubleshooting](./coverage.md).

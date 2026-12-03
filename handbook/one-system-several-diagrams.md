@@ -67,17 +67,5 @@ the frame groups the replies for approved and expired codes.
 
 [See the Sequence source and render command](./diagrams/sequence/examples.md#model-a-parcel-pickup).
 
-## Try choosing a view
-
-1. You want to show the extra step a recipient follows when their code fails.
-2. You want to show the condition the door returns to when it closes.
-
-::: details Check your answers
-1. Begin with **Activity**. Follow the **no** branch from the code check
-   to Ask for another code.
-2. Begin with **State**. Follow the **close door** arrow from Door open
-   to Locked.
-:::
-
 Next, see [how source turns into a drawing](./concepts.md) and try changing
 what a diagram says.

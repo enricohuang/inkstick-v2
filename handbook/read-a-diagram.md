@@ -42,17 +42,5 @@ and caption for the reply. In the figure its arrow points left, because
 Reader is the participant on the left.
 [See the Sequence source and render command](./diagrams/sequence/examples.md#look-up-an-item).
 
-## Check what you read
-
-1. Suppose Entry moves above Article and keeps the hollow triangle.
-   Which one is the general class?
-2. Who receives **found**, and when does it occur relative to **lookup**?
-
-::: details Check your answers
-1. Entry. The triangle identifies the general class wherever the boxes sit.
-2. Reader receives **found** after sending **lookup**. Follow the lower
-   arrowhead to Reader.
-:::
-
 Next, [tour the diagrams Inkstick supports](./diagram-tour.md) to
 choose a view for your question.
